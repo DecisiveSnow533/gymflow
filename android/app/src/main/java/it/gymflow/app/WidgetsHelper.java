@@ -344,20 +344,13 @@ public final class WidgetsHelper {
       final String todayKey = key(now);
       final int todayDow = now.get(Calendar.DAY_OF_WEEK) - 1;      // 0 = Dom, come Date.getDay()
 
-      // scheda per giorno della settimana
+      // scheda per giorno della settimana (piano che si ripete) + eccezioni di un giorno preciso (yyyy-mm-dd; null = riposo)
       Entry[] sched = new Entry[7];
       JSONObject sch = root.optJSONObject("schedule");
-      int planned = 0;
       if (sch != null) {
-        for (int d = 0; d < 7; d++) {
-          JSONObject e = sch.optJSONObject(String.valueOf(d));
-          if (e == null) continue;
-          Entry en = new Entry();
-          en.id = e.optString("id", ""); en.name = e.optString("name", "Allenamento");
-          en.time = e.optString("time", ""); en.count = e.optInt("count", 0); en.mins = e.optInt("mins", 0);
-          sched[d] = en; planned++;
-        }
+        for (int d = 0; d < 7; d++) sched[d] = parseEntry(sch.optJSONObject(String.valueOf(d)));
       }
+      final JSONObject ovr = root.optJSONObject("overrides");
 
       // sessioni: conteggio per giorno e settimane (lunedi') con almeno una sessione
       Map<String, Integer> perDay = new HashMap<>();
@@ -377,17 +370,17 @@ public final class WidgetsHelper {
       // settimana corrente (lunedi' -> domenica)
       Calendar mon = (Calendar) now.clone();
       mon.add(Calendar.DAY_OF_MONTH, -((todayDow + 6) % 7));
-      m.weekGoal = planned;
       for (int i = 0; i < 7; i++) {
         Calendar c = (Calendar) mon.clone();
         c.add(Calendar.DAY_OF_MONTH, i);
+        if (entryFor(sched, ovr, c) != null) m.weekGoal++;
         String k = key(c);
         Integer n = perDay.get(k);
         Day d = m.days[i];
         d.today = k.equals(todayKey);
         if (n != null && n > 0) { d.state = Day.DONE; m.weekDone += n; }
         else if (d.today) d.state = Day.TODAY;
-        else if (sched[(i + 1) % 7] != null) d.state = k.compareTo(todayKey) > 0 ? Day.PLANNED : Day.MISSED;
+        else if (entryFor(sched, ovr, c) != null) d.state = k.compareTo(todayKey) > 0 ? Day.PLANNED : Day.MISSED;
         else d.state = Day.REST;
       }
 
@@ -398,14 +391,15 @@ public final class WidgetsHelper {
 
       // allenamento in corso
       JSONObject active = root.optJSONObject("active");
-      Entry todayEntry = sched[todayDow];
+      Entry todayEntry = entryFor(sched, ovr, now);
       boolean doneToday = perDay.containsKey(todayKey);
 
       // prossimo allenamento (primo giorno futuro con scheda; fra 7 giorni e' lo stesso giorno della settimana prossima)
       Entry next = null; int nextDow = -1;
-      for (int i = 1; i <= 7 && next == null; i++) {
-        int dow = (todayDow + i) % 7;
-        if (sched[dow] != null) { next = sched[dow]; nextDow = dow; }
+      for (int i = 1; i <= 21 && next == null; i++) {
+        Calendar c = (Calendar) now.clone(); c.add(Calendar.DAY_OF_MONTH, i);
+        Entry e = entryFor(sched, ovr, c);
+        if (e != null) { next = e; nextDow = c.get(Calendar.DAY_OF_WEEK) - 1; }
       }
       String nextShort = next == null ? "" : DAY_ABBR[nextDow] + " · " + next.name + (next.time.isEmpty() ? "" : " · " + next.time);
 
@@ -441,6 +435,21 @@ public final class WidgetsHelper {
         m.cta = "Crea"; m.route = "plan";
       }
       return m;
+    }
+
+    private static Entry parseEntry(JSONObject e) {
+      if (e == null) return null;
+      Entry en = new Entry();
+      en.id = e.optString("id", ""); en.name = e.optString("name", "Allenamento");
+      en.time = e.optString("time", ""); en.count = e.optInt("count", 0); en.mins = e.optInt("mins", 0);
+      return en;
+    }
+
+    /** Allenamento previsto in un giorno: l'eccezione di quella data (se c'è) altrimenti il piano settimanale. */
+    private static Entry entryFor(Entry[] sched, JSONObject ovr, Calendar c) {
+      String k = key(c);
+      if (ovr != null && ovr.has(k)) return parseEntry(ovr.optJSONObject(k));   // null = riposo solo quel giorno
+      return sched[c.get(Calendar.DAY_OF_WEEK) - 1];
     }
 
     private static String detail(Entry e) {

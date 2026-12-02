@@ -7,7 +7,7 @@ Il diario di allenamento che stavi cercando: gratis, senza account, senza pubbli
 ## Funzioni
 
 - **Guida iniziale** di 30 secondi: scegli quanti giorni ti alleni e ottieni già un programma pronto (Full Body, Upper/Lower o Push/Pull/Legs).
-- **Piano settimanale** con giorni, orari e promemoria; schede modificabili con oltre 130 esercizi e la possibilità di crearne di tuoi.
+- **Piano settimanale** con giorni, orari e promemoria, e allenamenti di una **data precisa** ("solo questo venerdì" oppure "ogni venerdì"), anche per le prossime settimane; schede modificabili con oltre 130 esercizi e la possibilità di crearne di tuoi.
 - **Allenamento** pensato per una mano sola: serie con peso e ripetizioni, valori dell'ultima volta già proposti, **timer di recupero** automatico, calcolatore dei dischi, serie di riscaldamento, note.
 - **Record personali** dal primo allenamento e **riepilogo dettagliato** con la variazione in percentuale su ogni esercizio rispetto all'ultima volta.
 - **Progressi**: grafici del carico, dell'andamento per esercizio, dei muscoli allenati, della frequenza e del peso corporeo.

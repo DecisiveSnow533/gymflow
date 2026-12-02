@@ -72,32 +72,54 @@
   let syncTimer = null;
   function syncAlarms() { clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 400); }
 
+  const ONCE_BASE = 1000, HORIZON = 35;   // avvisi singoli: id 1000..1034 (prossime 5 settimane)
   async function doSync() {
     try {
-      await LN.cancel({ notifications: [0, 1, 2, 3, 4, 5, 6].map(d => ({ id: ALARM_BASE + d })) });
+      const ids = [0, 1, 2, 3, 4, 5, 6].map(d => ({ id: ALARM_BASE + d }));
+      for (let i = 0; i < HORIZON; i++) ids.push({ id: ONCE_BASE + i });
+      await LN.cancel({ notifications: ids });
       if (perm !== 'granted') return;
-      const sch = (Store.state.schedule) || {}, list = [];
+      const S = Store.state, routines = S.routines || [], list = [];
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      // giorni della settimana toccati da un'eccezione "solo quel giorno" nelle prossime 5 settimane: per questi niente ripetizione
+      const special = new Set();
+      Object.keys(S.overrides || {}).forEach(k => { const d = new Date(k + 'T12:00:00'); if (d >= today && d < new Date(today.getTime() + HORIZON * 864e5)) special.add(d.getDay()); });
+      const hhmm = (h, m) => pad(h) + ':' + pad(m);
+      const body = (lead, t) => lead ? `Tra ${lead} min (${t}) · Pronto ad allenarti?` : `È ora (${t}) · Pronto ad allenarti?`;
+      // piano settimanale: notifica che si ripete ogni settimana
       for (let d = 0; d < 7; d++) {
-        const e = sch[d]; if (!e || !e.alarm || !e.routineId) continue;
-        const routine = (Store.state.routines || []).find(r => r.id === e.routineId); if (!routine) continue;
+        if (special.has(d)) continue;
+        const e = (S.schedule || {})[d]; if (!e || !e.alarm || !e.routineId) continue;
+        const routine = routines.find(r => r.id === e.routineId); if (!routine) continue;
         const m = /^(\d{1,2}):(\d{2})/.exec(e.time || '18:00'); if (!m) continue;
         const lead = Math.max(0, parseInt(e.lead, 10) || 0);
         let mins = (+m[1]) * 60 + (+m[2]) - lead, day = d;
         if (mins < 0) { mins += 1440; day = (d + 6) % 7; }
-        const hhmm = pad(+m[1]) + ':' + pad(+m[2]);
         list.push({
-          id: ALARM_BASE + d,
-          title: 'Palestra — ' + routine.name,
-          body: lead ? `Tra ${lead} min (${hhmm}) · Pronto ad allenarti?` : `È ora (${hhmm}) · Pronto ad allenarti?`,
-          channelId: CH_ALARM,
-          extra: { routineId: routine.id },
+          id: ALARM_BASE + d, title: 'Palestra — ' + routine.name, body: body(lead, hhmm(+m[1], +m[2])),
+          channelId: CH_ALARM, extra: { routineId: routine.id },
           schedule: { on: { weekday: day + 1, hour: Math.floor(mins / 60), minute: mins % 60 }, allowWhileIdle: true, repeats: true }
+        });
+      }
+      // giorni con eccezioni: avvisi singoli sulle date precise (rispettano "solo questo giorno" e "riposo solo questo giorno")
+      const now = Date.now();
+      for (let i = 0; i < HORIZON; i++) {
+        const date = new Date(today.getTime() + i * 864e5);
+        if (!special.has(date.getDay())) continue;
+        const e = Store.entryOn(date); if (!e || !e.alarm || !e.routineId) continue;
+        const routine = routines.find(r => r.id === e.routineId); if (!routine) continue;
+        const m = /^(\d{1,2}):(\d{2})/.exec(e.time || '18:00'); if (!m) continue;
+        const lead = Math.max(0, parseInt(e.lead, 10) || 0);
+        const fire = new Date(date); fire.setHours(+m[1], +m[2], 0, 0); fire.setTime(fire.getTime() - lead * 60000);
+        if (fire.getTime() <= now) continue;
+        list.push({
+          id: ONCE_BASE + i, title: 'Palestra — ' + routine.name, body: body(lead, hhmm(+m[1], +m[2])),
+          channelId: CH_ALARM, extra: { routineId: routine.id }, schedule: { at: fire, allowWhileIdle: true }
         });
       }
       if (list.length) await LN.schedule({ notifications: list });
     } catch (e) { console.warn('syncAlarms', e); }
   }
-
   // ---------- timer di recupero in background ----------
   async function restToBackground() {
     try {
@@ -114,7 +136,7 @@
     LN.addListener('localNotificationActionPerformed', ev => {
       const id = ev && ev.notification && ev.notification.id;
       const rid = ev && ev.notification && ev.notification.extra && ev.notification.extra.routineId;
-      if (window.App && id >= ALARM_BASE && id < ALARM_BASE + 7) App.navigate('workout', rid ? { routineId: rid } : {});
+      if (window.App && ((id >= ALARM_BASE && id < ALARM_BASE + 7) || (id >= 1000 && id < 1100))) App.navigate('workout', rid ? { routineId: rid } : {});
     });
   } catch (e) { }
 

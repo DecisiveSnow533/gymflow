@@ -228,3 +228,16 @@
   .plan-enter > *, .plan-flash, .plan-pk-check.pop { animation: none !important; }
   .plan-rt-top, .plan-alarm-banner, .plan-pk-check, .plan-pk-check svg, .plan-remind-chev, .plan-more > summary::after, .plan-new, .plan-go, .plan-sd, .plan-check, .plan-pill, .plan-swatch, .plan-pk-ic { transition: none !important; }
 }
+
+/* ---------- giorni di una sola volta, settimane successive, scelta nella finestra del giorno ---------- */
+.plan-wk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 0; }
+.plan-wk-title { flex: 1; text-align: center; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.plan-wk-head .icon-btn { min-width: 44px; min-height: 44px; }
+.plan-wk-head .icon-btn[disabled] { opacity: .3; pointer-events: none; }
+/* una sola volta: il puntino è un anello vuoto invece che pieno */
+.plan-sd.once .plan-sd-c { background: transparent; box-shadow: inset 0 0 0 2px var(--rc, var(--accent)); }
+.plan-sd.today.on.once .plan-sd-c { background: transparent; box-shadow: inset 0 0 0 2px var(--accent-fg, #fff); }
+.plan-scope-wrap { display: flex; flex-direction: column; gap: 8px; }
+.plan-scope { width: 100%; }
+.plan-scope > button { flex: 1; min-height: 44px; }
+.plan-scope-note { margin: 0; font-size: 13px; line-height: 1.4; }

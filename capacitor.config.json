@@ -2,7 +2,7 @@
   "appId": "it.gymflow.app",
   "appName": "GymFlow",
   "webDir": "www",
-  "backgroundColor": "#000000",
+  "backgroundColor": "#0B0C10",
   "android": { "allowMixedContent": false },
   "plugins": {
     "LocalNotifications": { "iconColor": "#0A84FF" }

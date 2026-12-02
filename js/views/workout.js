@@ -203,7 +203,7 @@
     const root = h('div', { class: 'wk-root wk-start' });
     root.append(h('div', { class: 'wk-start-top' },
       h('button', { class: 'wk-min', type: 'button', 'aria-label': 'Indietro', onClick: () => App.navigate('home') }, ic('chevron-left', 22))));
-    const sched = S.schedule && S.schedule[new Date().getDay()];
+    const sched = Store.entryOn(new Date());   // eccezione di oggi oppure piano settimanale
     const tr = sched && S.routines.find(r => r.id === sched.routineId);
     const setsOf = r => (r.exercises || []).reduce((t, e) => t + (e.sets || 0), 0);
     const exName = id => { const e = Store.exercise(id); return e ? e.name : ''; };

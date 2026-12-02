@@ -25,7 +25,7 @@
     return diff === 0 ? 'Oggi' : diff === 1 ? 'Domani' : cap(fmt.date(d, { weekday: 'short' }).replace('.', ''));
   }
   function hasPlan() {
-    return Object.values(Store.state.schedule || {}).some(e => e && routineById(e.routineId));
+    return Store.hasAnyPlan();
   }
   /** prossimo allenamento in programma (dal giorno dopo se skipToday) */
   function nextWorkout(skipToday) {
@@ -36,9 +36,9 @@
       }
     } catch (e) { /* ignora */ }
     const now = new Date();
-    for (let i = skipToday ? 1 : 0; i <= 7; i++) {
+    for (let i = skipToday ? 1 : 0; i <= 21; i++) {
       const d = new Date(now); d.setDate(d.getDate() + i);
-      const e = (Store.state.schedule || {})[String(d.getDay())];
+      const e = Store.entryOn(d);
       const r = e && routineById(e.routineId);
       if (!r) continue;
       const [hh, mm] = (e.time || '18:30').split(':').map(Number);
@@ -161,7 +161,7 @@
       return el;
     }
     // 4) allenamento previsto oggi
-    const entry = (st.schedule || {})[String(now.getDay())];
+    const entry = Store.entryOn(now);   // eccezione di oggi oppure piano settimanale
     const r = entry && routineById(entry.routineId);
     if (r) {
       const n = (r.exercises || []).length;
@@ -210,7 +210,7 @@
       const d = new Date(mon); d.setDate(d.getDate() + i);
       const key = Store.dayKey(d);
       const sess = sessions().filter(s => Store.dayKey(s.date) === key);
-      const e = (Store.state.schedule || {})[String((i + 1) % 7)];
+      const e = Store.entryOn(d);
       const planned = !!(e && routineById(e.routineId));
       const isToday = key === Store.dayKey(now);
       const cls = sess.length ? 'done' : planned ? (d < today0 ? 'missed' : 'plan') : '';
@@ -232,7 +232,7 @@
     let streak = 0, w = new Date(mon);
     if (!weekHas(w)) w.setDate(w.getDate() - 7);
     while (weekHas(w) && streak < 520) { streak++; w.setDate(w.getDate() - 7); }
-    const goal = Object.values(Store.state.schedule || {}).filter(e => e && routineById(e.routineId)).length;
+    let goal = 0; for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); const e = Store.entryOn(d); if (e && routineById(e.routineId)) goal++; }
     return { count, goal, streak };
   }
   function buildStats(now, shown, bag) {
@@ -274,7 +274,7 @@
     const rows = [];
     for (let i = 1; i <= 14 && rows.length < 3; i++) {
       const d = new Date(now); d.setDate(d.getDate() + i);
-      const e = (Store.state.schedule || {})[String(d.getDay())], r = e && routineById(e.routineId);
+      const e = Store.entryOn(d), r = e && routineById(e.routineId);
       if (!r) continue;
       rows.push(h('button', { class: 'home-lrow', type: 'button', onClick: () => App.navigate('workout', { routineId: r.id }) },
         h('span', { class: 'home-sq', style: r.color ? '--tone:' + r.color : null }, ic('dumbbell', 20)),

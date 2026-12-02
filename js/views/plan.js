@@ -76,7 +76,10 @@
   }
   function daysOfRoutine(id) {
     const sch = S().schedule || {};
-    return DOW.filter(d => sch[d] && sch[d].routineId === id).map(d => DAYS[d].slice(0, 3));
+    const weekly = DOW.filter(d => sch[d] && sch[d].routineId === id).map(d => DAYS[d].slice(0, 3));
+    const today = Store.dayKey(new Date()), ov = S().overrides || {};
+    const once = Object.keys(ov).sort().filter(k => k >= today && ov[k] && ov[k].routineId === id).slice(0, 2).map(k => { const dt = new Date(k + 'T12:00:00'); return dt.getDate() + ' ' + App.fmt.date(dt, { month: 'short' }).replace('.', ''); });
+    return weekly.concat(once);
   }
   function whenText(date) {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0);
@@ -103,7 +106,7 @@
 
   // ---------- vista ----------
   function render(container) {
-    let editor = null, firstPaint = true, reorder = false;
+    let editor = null, firstPaint = true, reorder = false, weekOff = 0;   // weekOff: 0 = questa settimana, 1.. = prossime
     const unsub = Store.on(() => { if (!editor) draw(); });
 
     function save(reason) { Store.save(reason || 'change'); }
@@ -128,19 +131,26 @@
       container.append(root);
     }
 
-    // ----- striscia settimana -----
+    // ----- striscia settimana (con date vere: si può programmare anche la settimana prossima) -----
     function weekStrip() {
-      const sch = S().schedule || {};
-      const now = new Date(), todayDow = now.getDay();
-      const mon = Store.startOfWeek(now);
+      const now = new Date(), todayKey = Store.dayKey(now);
+      const mon = Store.startOfWeek(now); mon.setDate(mon.getDate() + 7 * weekOff);
       const nw = window.Alarms && Alarms.nextWorkout ? Alarms.nextWorkout() : null;
+      const sun = new Date(mon); sun.setDate(sun.getDate() + 6);
+      const title = weekOff === 0 ? 'Questa settimana' : weekOff === 1 ? 'Prossima settimana'
+        : `${mon.getDate()} ${App.fmt.date(mon, { month: 'short' }).replace('.', '')} – ${sun.getDate()} ${App.fmt.date(sun, { month: 'short' }).replace('.', '')}`;
+      const head = h('div', { class: 'plan-wk-head' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Settimana precedente', disabled: weekOff <= 0, onClick: () => { weekOff--; draw(); }, html: icon('chevron-left', 20) }),
+        h('div', { class: 'plan-wk-title' }, title),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Settimana successiva', disabled: weekOff >= 3, onClick: () => { weekOff++; draw(); }, html: icon('chevron-right', 20) }));
       const strip = h('div', { class: 'plan-strip', role: 'group', 'aria-label': 'Settimana' });
       DOW.forEach((d, i) => {
-        const e = sch[d]; const r = e && e.routineId ? routineById(e.routineId) : null;
         const date = new Date(mon); date.setDate(date.getDate() + i);
+        const e = Store.entryOn(date); const r = e && e.routineId ? routineById(e.routineId) : null;
+        const isToday = Store.dayKey(date) === todayKey, once = Store.hasOverride(date);
         const b = h('button', {
-          type: 'button', class: 'plan-sd' + (d === todayDow ? ' today' : '') + (r ? ' on' : ''), onClick: () => openDay(d),
-          'aria-label': DAYS[d] + (r ? ': ' + r.name + ' alle ' + ((e && e.time) || '18:00') : ': riposo') + (d === todayDow ? ' (oggi)' : '')
+          type: 'button', class: 'plan-sd' + (isToday ? ' today' : '') + (r ? ' on' : '') + (once ? ' once' : ''), onClick: () => openDay(date),
+          'aria-label': DAYS[d] + ' ' + date.getDate() + (r ? ': ' + r.name + ' alle ' + ((e && e.time) || '18:00') + (once ? ' (solo questo giorno)' : '') : ': riposo') + (isToday ? ' (oggi)' : '')
         },
           h('span', { class: 'plan-sd-l' }, SHORT[d]),
           h('span', { class: 'plan-sd-n num' }, String(date.getDate())),
@@ -149,21 +159,31 @@
         strip.append(b);
       });
       return h('div', { class: 'plan-week plan-card' },
-        strip,
+        head, strip,
         h('p', { class: 'plan-week-cap' }, h('span', { class: 'plan-sq sm' }, ic('calendar', 16)), h('span', {}, nw
           ? [h('span', { class: 'muted' }, 'Prossimo: '), h('strong', {}, whenText(nw.date) + ' · ' + nw.routine.name)]
           : h('span', { class: 'muted' }, 'Tocca un giorno per scegliere scheda e orario.'))));
     }
 
-    // ----- sheet giorno -----
-    function openDay(d) {
+    // ----- sheet giorno: "solo questo giorno" oppure "ogni <giorno>" -----
+    function openDay(date) {
+      const day0 = new Date(date); day0.setHours(0, 0, 0, 0);
+      const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+      if (day0 < today0) { App.toast('Questo giorno è già passato'); return; }
+      const d = day0.getDay(), dayName = DAYS[d], dayLow = dayName.toLowerCase();
+      const dateTxt = `${day0.getDate()} ${App.fmt.date(day0, { month: 'long' })}`;
       const sch = (S().schedule = S().schedule || {});
-      const cur = sch[d];
+      const weekly = sch[d] && routineById(sch[d].routineId) ? sch[d] : null;
+      const had = Store.hasOverride(day0);
+      const cur = Store.entryOn(day0);
+      let scope = (had || weekly) ? 'once' : 'weekly';          // se il giorno ha già un allenamento ripetuto si modifica di solito solo quella volta
       let routineId = cur && routineById(cur.routineId) ? cur.routineId : null;
       let time = (cur && cur.time) || '18:00';
       let alarm = cur ? !!cur.alarm : true;
       let lead = cur ? leadOf(cur) : 30;
 
+      const scopeSeg = h('div', { class: 'segmented plan-scope' });
+      const scopeNote = h('p', { class: 'muted plan-note plan-scope-note' });
       const choices = h('div', { class: 'list plan-choices plan-sheet-list' });
       const extra = h('div', { class: 'stack plan-day-extra' });
       const timeInput = h('input', { class: 'input', type: 'time', value: time, 'aria-label': 'Orario', onInput: ev => { if (ev.target.value) time = ev.target.value; } });
@@ -172,6 +192,12 @@
       const leadWrap = h('div', { class: 'plan-lead-wrap' }, leadSeg);
 
       function paint() {
+        scopeSeg.innerHTML = '';
+        [['once', 'Solo questo giorno'], ['weekly', `Ogni ${dayLow}`]].forEach(([k, label]) =>
+          scopeSeg.append(h('button', { type: 'button', class: scope === k ? 'active' : '', onClick: () => { scope = k; App.haptic(6); paint(); } }, label)));
+        scopeNote.textContent = scope === 'once'
+          ? `Vale solo per ${dayLow} ${dateTxt}. Il piano settimanale non cambia.`
+          : `Cambia il piano di ogni ${dayLow}, da ${dayLow === 'domenica' ? 'questa' : 'questo'} in poi.`;
         choices.innerHTML = '';
         const item = (id, title, sub, dot) => h('button', { type: 'button', class: 'list-item plan-choice' + (routineId === id ? ' on' : ''), onClick: () => { routineId = id; App.haptic(6); paint(); } },
           dot,
@@ -191,28 +217,35 @@
           h('label', { class: 'list-item plan-opt' }, h('span', { class: 'plan-sq' }, ic('bell', 20)),
             h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ricordami'), h('span', { class: 'li-sub' }, 'Avviso prima dell’allenamento')),
             h('span', { class: 'switch' }, swInput, h('span'))),
-          leadWrap),
-        h('p', { class: 'muted plan-note' }, 'L’avviso arriva mentre l’app è aperta. Per una sveglia sempre attiva usa “Promemoria e calendario”.'));
-      const body = h('div', { class: 'stack plan-day-body' }, choices, extra);
+          leadWrap));
+      const body = h('div', { class: 'stack plan-day-body' }, h('div', { class: 'plan-scope-wrap' }, scopeSeg, scopeNote), choices, extra);
       if (!routines().length) body.prepend(h('p', { class: 'muted' }, 'Non hai ancora nessuna scheda. Creane una, poi assegnala a un giorno.'));
       paint();
 
-      App.sheet({
-        title: h('span', { class: 'plan-sheet-t' }, DAYS[d]), body,
-        actions: [
-          {
-            label: 'Salva', kind: 'primary', onClick: () => {
-              if (!routineId) delete sch[d];
-              else sch[d] = { routineId, time: time || '18:00', alarm, lead };
-              save('change'); App.toast(routineId ? `${DAYS[d]} aggiornato` : `${DAYS[d]}: riposo`);
-              if (routineId && alarm && window.Notification && Notification.permission === 'default') setTimeout(() => App.toast('Abilita le notifiche per ricevere l’avviso'), 2400);
+      const actions = [{
+        label: 'Salva', kind: 'primary', onClick: () => {
+          const entry = { routineId, time: time || '18:00', alarm, lead };
+          let msg;
+          if (scope === 'once') {
+            if (!routineId) { Store.setOverride(day0, weekly ? 'rest' : null); msg = `${dayName} ${dateTxt}: riposo`; }
+            else {
+              const same = weekly && weekly.routineId === routineId && (weekly.time || '18:00') === entry.time && !!weekly.alarm === alarm && leadOf(weekly) === lead;
+              Store.setOverride(day0, same ? null : entry);
+              msg = `${dayName} ${dateTxt}: ${routineById(routineId).name}`;
             }
-          },
-          { label: 'Annulla', kind: 'ghost' }
-        ]
-      });
+          } else {
+            if (Store.hasOverride(day0)) Store.setOverride(day0, null);   // la modifica ripetuta sostituisce l'eccezione di questo giorno
+            if (!routineId) delete sch[d]; else sch[d] = entry;
+            save('change'); msg = routineId ? `Ogni ${dayLow}: ${routineById(routineId).name}` : `Ogni ${dayLow}: riposo`;
+          }
+          App.toast(msg);
+          if (routineId && alarm && window.Notification && Notification.permission === 'default') setTimeout(() => App.toast('Abilita le notifiche per ricevere l’avviso'), 2400);
+        }
+      }];
+      if (had) actions.push({ label: 'Torna al piano settimanale', kind: 'secondary', onClick: () => { Store.setOverride(day0, null); App.toast('Tornato al piano settimanale'); } });
+      actions.push({ label: 'Annulla', kind: 'ghost' });
+      App.sheet({ title: h('span', { class: 'plan-sheet-t' }, `${dayName} ${dateTxt}`), body, actions });
     }
-
     // ----- schede -----
     function routinesBlock() {
       const rs = routines();
@@ -280,6 +313,7 @@
         S().routines = routines().filter(x => x.id !== r.id);
         const sch = S().schedule || {};
         Object.keys(sch).forEach(k => { if (sch[k] && sch[k].routineId === r.id) delete sch[k]; });
+        const ov = S().overrides || {}; Object.keys(ov).forEach(k => { if (ov[k] && ov[k].routineId === r.id) delete ov[k]; });
         if (after) after();
         save('change'); App.toast('Scheda eliminata');
       });

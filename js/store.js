@@ -6,7 +6,8 @@
     settings: { theme: 'light', accent: '#0A84FF', radius: 'lg', font: 'system', glass: true, unit: 'kg', restDefault: 90, haptics: true, sound: true, name: '' },
     routines: [],          // {id,name,color,notes,exercises:[{exId,sets,reps,weight,rest}]}
     customExercises: [],   // {id,name,muscle,equipment,custom:true}
-    schedule: {},          // chiave = getDay() "0".."6" (0=Dom) -> {routineId,time:"18:30",alarm:true,lead:30}
+    schedule: {},          // chiave = getDay() "0".."6" (0=Dom) -> {routineId,time:"18:30",alarm:true,lead:30}  (piano che si ripete ogni settimana)
+    overrides: {},         // chiave = "YYYY-MM-DD" -> {routineId,time,alarm,lead} (solo quel giorno) oppure {skip:true} (riposo solo quel giorno)
     sessions: [],          // vedi CONTRACT.md
     bodyweight: [],        // {date:"YYYY-MM-DD", kg}
     active: null           // allenamento in corso (vedi CONTRACT.md)
@@ -80,6 +81,33 @@
       const asc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
       asc.forEach((s, i) => { s.prs = this.sessionPRs(s, asc.slice(0, i)); });
       state.settings.prsV2 = true; this.save('change');
+    },
+
+    // ---------- piano: cosa c'è in una data ----------
+    /** Allenamento previsto in una data: prima l'eccezione di quel giorno, poi il piano settimanale. Ritorna {routineId,time,alarm,lead,once?} o null (riposo). */
+    entryOn(date) {
+      const d = new Date(date), o = state.overrides && state.overrides[this.dayKey(d)];
+      if (o) return o.skip || !o.routineId ? null : { ...o, once: true };
+      const e = state.schedule && state.schedule[String(d.getDay())];
+      return e && e.routineId ? e : null;
+    },
+    /** Imposta l'allenamento di un solo giorno. entry = {routineId,time,alarm,lead} | 'rest' (riposo solo quel giorno) | null (torna al piano settimanale) */
+    setOverride(date, entry) {
+      state.overrides = state.overrides || {}; const k = this.dayKey(date);
+      if (entry === null || entry === undefined) delete state.overrides[k];
+      else state.overrides[k] = entry === 'rest' ? { skip: true } : { routineId: entry.routineId, time: entry.time || '18:00', alarm: !!entry.alarm, lead: entry.lead || 0 };
+      this.pruneOverrides(); this.save('change');
+    },
+    hasOverride(date) { return !!(state.overrides && state.overrides[this.dayKey(date)]); },
+    /** Toglie le eccezioni più vecchie di 14 giorni */
+    pruneOverrides() {
+      if (!state.overrides) return; const lim = this.dayKey(new Date(Date.now() - 14 * 864e5));
+      Object.keys(state.overrides).forEach(k => { if (k < lim) delete state.overrides[k]; });
+    },
+    /** Esiste almeno un allenamento previsto (settimanale o di un giorno preciso)? */
+    hasAnyPlan() {
+      const ok = e => e && e.routineId && state.routines.some(r => r.id === e.routineId);
+      return Object.values(state.schedule || {}).some(ok) || Object.values(state.overrides || {}).some(ok);
     },
 
     // ---------- unità ----------

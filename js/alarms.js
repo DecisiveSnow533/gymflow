@@ -25,9 +25,9 @@
     try {
       const now = from ? new Date(from) : new Date();
       const sch = schedule();
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 22; i++) {
         const day = new Date(now); day.setDate(day.getDate() + i); day.setHours(0, 0, 0, 0);
-        const e = sch[day.getDay()];
+        const e = Store.entryOn(day);   // eccezione di quel giorno oppure piano settimanale
         if (!e || !e.routineId) continue;
         const routine = routineOf(e.routineId);
         if (!routine) continue;
@@ -48,7 +48,7 @@
   function check() {
     try {
       const now = new Date();
-      const e = schedule()[now.getDay()];
+      const e = Store.entryOn(now);
       if (!e || !e.alarm || !e.routineId) return;
       const routine = routineOf(e.routineId); if (!routine) return;
       const start = at(now, e.time || '18:00');
@@ -116,6 +116,13 @@
   const stamp = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
   const stampUTC = d => d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + 'T' + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + pad(d.getUTCSeconds()) + 'Z';
 
+  /** date (di questo giorno della settimana) in cui il piano ripetuto è sostituito da un'eccezione: il calendario le salta */
+  function exdatesFor(day, e) {
+    const ov = Store.state.overrides || {}, todayKey = Store.dayKey(new Date()), out = [];
+    Object.keys(ov).forEach(k => { if (k < todayKey) return; const d = new Date(k + 'T12:00:00'); if (d.getDay() === day) out.push('EXDATE:' + stamp(at(d, e.time || '18:00'))); });
+    return out;
+  }
+
   function buildICS() {
     const now = new Date(); const sch = schedule();
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GymFlow//Piano allenamenti//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:GymFlow'];
@@ -135,10 +142,24 @@
         'DTSTART:' + stamp(start),
         'DTEND:' + stamp(end),
         'RRULE:FREQ=WEEKLY;BYDAY=' + BYDAY[day],
+        ...exdatesFor(day, e),
         'SUMMARY:' + icsEsc('Palestra — ' + routine.name),
         'DESCRIPTION:' + icsEsc(((routine.exercises || []).length) + ' esercizi · ' + DAYS[day] + (routine.notes ? ' · ' + routine.notes : '')),
         'CATEGORIES:GymFlow');
       if (e.alarm) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('Palestra — ' + routine.name), 'TRIGGER:-PT' + leadOf(e) + 'M', 'END:VALARM');
+      lines.push('END:VEVENT'); count++;
+    });
+    // allenamenti di una sola volta (eccezioni impostate su un giorno preciso)
+    const ov = Store.state.overrides || {}, todayKey = Store.dayKey(now);
+    Object.keys(ov).sort().forEach(k => {
+      const o = ov[k]; if (k < todayKey || !o || o.skip || !o.routineId) return;
+      const routine = routineOf(o.routineId); if (!routine) return;
+      const d = new Date(k + 'T12:00:00'), start = at(d, o.time || '18:00');
+      const dur = Math.min(180, Math.max(30, ((routine.exercises || []).length || 6) * 8));
+      lines.push('BEGIN:VEVENT', 'UID:gymflow-once-' + k + '-' + String(routine.id).replace(/[^\w-]/g, '') + '@gymflow.app',
+        'DTSTAMP:' + stampUTC(now), 'DTSTART:' + stamp(start), 'DTEND:' + stamp(new Date(start.getTime() + dur * 60000)),
+        'SUMMARY:' + icsEsc('Palestra — ' + routine.name), 'DESCRIPTION:' + icsEsc(((routine.exercises || []).length) + ' esercizi · ' + DAYS[d.getDay()]), 'CATEGORIES:GymFlow');
+      if (o.alarm) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('Palestra — ' + routine.name), 'TRIGGER:-PT' + leadOf(o) + 'M', 'END:VALARM');
       lines.push('END:VEVENT'); count++;
     });
     lines.push('END:VCALENDAR');

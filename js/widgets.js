@@ -51,7 +51,16 @@
       active = { name: a.name || (r && r.name) || 'Allenamento libero', startedAt: a.startedAt || Date.parse(a.date) || 0 };
     }
 
-    return { v: 1, name: (st.settings && st.settings.name) || '', schedule, sessions, active };
+    // eccezioni di un giorno preciso (settimana scorsa e prossime 4 settimane): null = riposo solo quel giorno
+    const overrides = {}, ov = st.overrides || {};
+    for (let i = -7; i <= 28; i++) {
+      const dt = new Date(); dt.setDate(dt.getDate() + i);
+      const k = Store.dayKey(dt); const o = ov[k]; if (!o) continue;
+      const r = !o.skip && o.routineId && routines.find(x => x.id === o.routineId);
+      overrides[k] = r ? { id: r.id, name: r.name || 'Allenamento', time: o.time || '', count: (r.exercises || []).length, mins: estMinutes(r) } : null;
+    }
+
+    return { v: 1, name: (st.settings && st.settings.name) || '', schedule, overrides, sessions, active };
   }
 
   function push() {
