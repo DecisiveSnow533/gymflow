@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_next_name">Prossimo allenamento</string>
+    <string name="widget_next_desc">L\'allenamento di oggi o il prossimo in programma, con un tocco per iniziare.</string>
+    <string name="widget_streak_name">Costanza</string>
+    <string name="widget_streak_desc">Da quante settimane di fila ti alleni. Si scalda man mano che cresce.</string>
+    <string name="widget_week_name">Settimana</string>
+    <string name="widget_week_desc">I giorni della settimana con gli allenamenti fatti, quelli di oggi e quelli previsti.</string>
+
+    <!-- testi di esempio (anteprima nel selettore dei widget) -->
+    <string name="widget_next_sample_label">OGGI · 18:30</string>
+    <string name="widget_next_sample_title">Push</string>
+    <string name="widget_next_sample_sub">6 esercizi · ~40 min</string>
+    <string name="widget_next_sample_cta">Inizia</string>
+    <string name="widget_streak_sample_caption">settimane di fila</string>
+    <string name="widget_week_title">Questa settimana</string>
+    <string name="widget_week_sample_count">2 di 3</string>
+    <string name="widget_streak_title">Costanza</string>
+</resources>

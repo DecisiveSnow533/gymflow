@@ -1,0 +1,262 @@
+/* GymFlow — shell: router, tab bar, helper UI (h, sheet, confirm, toast). */
+(function () {
+  const views = {};
+  let cleanup = null, currentName = null, sheetCount = 0;
+
+  // 4 tab. 'workout' e 'welcome' sono schermate a tutto schermo (senza tab bar), raggiunte da Oggi / Piano.
+  const TABS = [
+    { id: 'home', label: 'Oggi', icon: 'home' },
+    { id: 'plan', label: 'Piano', icon: 'calendar' },
+    { id: 'progress', label: 'Progressi', icon: 'chart' },
+    { id: 'settings', label: 'Profilo', icon: 'user' }
+  ];
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function append(el, kids) {
+    kids.flat(Infinity).forEach(k => { if (k == null || k === false) return; el.append(k.nodeType ? k : document.createTextNode(String(k))); });
+  }
+  /** h('div',{class:'card',onClick:fn}, child, 'testo', [..]) */
+  function h(tag, attrs, ...kids) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'html') el.innerHTML = v;
+      else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+      else if (['value', 'checked', 'disabled', 'selected', 'type', 'placeholder', 'min', 'max', 'step', 'inputMode', 'id', 'title', 'href'].includes(k)) { try { el[k] = v; } catch (e) { el.setAttribute(k, v); } }
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    append(el, kids);
+    return el;
+  }
+
+  function icon(name, size = 22) { return window.Icons ? window.Icons.svg(name, size) : ''; }
+
+  // ---------- formattazione ----------
+  const fmt = {
+    num(n, d = 1) { return (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d }); },
+    /** secondi -> "m:ss" oppure "h:mm:ss" */
+    time(sec) { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60; return hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; },
+    /** secondi -> "1 h 05 min" / "42 min" */
+    dur(sec) { const m = Math.round(sec / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; },
+    date(d, opts = { weekday: 'long', day: 'numeric', month: 'long' }) { return new Date(d).toLocaleDateString('it-IT', opts); },
+    weight(kg) { return fmt.num(Store.toDisplay(kg), 1) + ' ' + Store.unit(); }
+  };
+
+  // ---------- tasto Indietro (Android/browser): chiude sheet ed editor invece di cambiare pagina ----------
+  // pushBack(fn) aggiunge una voce alla history; se l'utente preme Indietro viene chiamata fn (che chiude l'elemento).
+  // Il valore restituito va chiamato quando l'elemento si chiude da solo (pulsante, azione): toglie la voce senza cambiare pagina.
+  const backStack = []; let ignorePop = 0;
+  function pushBack(fn) {
+    const id = Date.now() + Math.random();
+    backStack.push({ id, fn }); history.pushState({ gfBack: id }, '');
+    return () => {
+      const i = backStack.findIndex(b => b.id === id); if (i < 0) return;
+      backStack.splice(i, 1);
+      // dopo un istante: se nel frattempo si è navigato altrove (es. la sheet apre un'altra pagina) la voce non è più in cima
+      // e NON si torna indietro (cambierebbe pagina); altrimenti si toglie la voce senza che l'utente se ne accorga
+      setTimeout(() => { if (history.state && history.state.gfBack === id) { ignorePop++; history.back(); } }, 0);
+    };
+  }
+  window.addEventListener('popstate', () => {
+    if (ignorePop > 0) { ignorePop--; return; }
+    const top = backStack.pop(); if (top) top.fn();
+  });
+
+  // ---------- sheet / confirm / toast ----------
+  /** App.sheet({title, body:Node|string, actions:[{label,kind:'primary'|'danger'|'',onClick(close)}], onClose}) -> {el,body,close} */
+  function sheet(opts = {}) {
+    const root = $('#overlay-root');
+    const body = h('div', { class: 'sheet-body' });
+    if (typeof opts.body === 'string') body.innerHTML = opts.body; else if (opts.body) body.append(opts.body);
+    const acts = (opts.actions || []).map(a => h('button', {
+      class: 'btn ' + (a.kind || 'secondary') + ' block',
+      onClick: () => { const r = a.onClick ? a.onClick(close) : undefined; if (r !== false && !a.keepOpen) close(); }
+    }, a.label));
+    const el = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
+      h('div', { class: 'sheet-handle' }),
+      opts.title ? h('div', { class: 'sheet-title' }, opts.title) : null,
+      body,
+      acts.length ? h('div', { class: 'sheet-actions' }, acts) : null);
+    const backdrop = h('div', { class: 'sheet-backdrop' }, el);
+    let closed = false, fromBack = false;
+    const releaseBack = pushBack(() => { fromBack = true; close(); });
+    function close() {
+      if (closed) return; closed = true;
+      if (!fromBack) releaseBack();
+      document.removeEventListener('keydown', onKey);
+      backdrop.classList.remove('open');
+      if (--sheetCount <= 0) { sheetCount = 0; document.body.classList.remove('no-scroll'); }
+      setTimeout(() => backdrop.remove(), 300);
+      if (opts.onClose) opts.onClose();
+    }
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    backdrop.addEventListener('mousedown', e => { if (e.target === backdrop) close(); });
+    document.addEventListener('keydown', onKey);
+    root.append(backdrop); sheetCount++; document.body.classList.add('no-scroll');
+    requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('open')));
+    return { el, body, close, backdrop };
+  }
+  /** App.confirm({title,message,confirmLabel,danger}) -> Promise<boolean> */
+  function confirm(o = {}) {
+    return new Promise(res => {
+      let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+      sheet({
+        title: o.title || 'Sei sicuro?', body: o.message ? h('p', { class: 'muted' }, o.message) : '',
+        actions: [{ label: o.confirmLabel || 'Conferma', kind: o.danger ? 'danger' : 'primary', onClick: () => fin(true) }, { label: 'Annulla', kind: 'ghost', onClick: () => fin(false) }],
+        onClose: () => fin(false)
+      });
+    });
+  }
+  let toastTimer;
+  function toast(msg, o = {}) {
+    const root = $('#overlay-root'); $$('.toast', root).forEach(t => t.remove());
+    const t = h('div', { class: 'toast ' + (o.kind || '') }, msg); root.append(t);
+    requestAnimationFrame(() => t.classList.add('show'));
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, o.ms || 2200);
+  }
+  function haptic(ms = 12) {
+    // il browser blocca la vibrazione finché l'utente non ha toccato la pagina: evitiamo l'avviso in console
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    if (Store.state.settings.haptics && navigator.vibrate) navigator.vibrate(ms);
+  }
+
+  // ---------- router ----------
+  function parseHash() {
+    const raw = location.hash.replace(/^#\/?/, ''); const [name, qs] = raw.split('?');
+    return { name: name || 'home', params: Object.fromEntries(new URLSearchParams(qs || '')) };
+  }
+  function navigate(name, params) {
+    const qs = params && Object.keys(params).length ? '?' + new URLSearchParams(params) : '';
+    const target = '#/' + name + qs;
+    if (location.hash === target) route(); else location.hash = target;
+  }
+  function buildTabbar() {
+    const nav = $('#tabbar'); nav.innerHTML = '';
+    TABS.forEach(t => nav.append(h('a', { class: 'tab', 'data-tab': t.id, href: '#/' + t.id },
+      h('span', { class: 'tab-icon', html: icon(t.icon, 26) }), h('span', { class: 'tab-label' }, t.label))));
+    markTabs();
+  }
+  function markTabs() {
+    $$('#tabbar .tab').forEach(a => {
+      const id = a.dataset.tab;
+      a.classList.toggle('active', id === currentName);
+    });
+    // l'indicatore (pillola di vetro) scivola sotto la tab attiva
+    const idx = TABS.findIndex(t => t.id === currentName), nav = $('#tabbar');
+    if (nav) { nav.style.setProperty('--i', Math.max(idx, 0)); nav.style.setProperty('--n', TABS.length); nav.classList.toggle('no-active', idx < 0); }
+  }
+
+  // ---------- barra "Allenamento in corso" (visibile fuori dalla schermata allenamento) ----------
+  let liveEl = null, liveTimer = null;
+  function buildLive() {
+    liveEl = h('button', { class: 'livebar', type: 'button', 'aria-label': 'Riprendi allenamento', onClick: () => navigate('workout') },
+      h('span', { class: 'livebar-dot' }),
+      h('span', { class: 'livebar-main' }, h('span', { class: 'livebar-title' }), h('span', { class: 'livebar-sub' }, 'Allenamento in corso')),
+      h('span', { class: 'livebar-time num' }),
+      h('span', { class: 'livebar-go', html: icon('chevron-right', 18) }));
+    $('#app').append(liveEl);
+  }
+  function updateLive() {
+    if (!liveEl) return;
+    const a = Store.state.active;
+    // nella Home la card hero ("Riprendi allenamento") fa già lo stesso lavoro
+    const show = !!a && currentName !== 'workout' && currentName !== 'welcome' && currentName !== 'home';
+    liveEl.classList.toggle('show', show);
+    document.body.classList.toggle('has-live', show);
+    document.documentElement.style.setProperty('--live-bar-h', show ? '60px' : '0px');
+    clearInterval(liveTimer); liveTimer = null;
+    if (!show) return;
+    $('.livebar-title', liveEl).textContent = a.name || 'Allenamento libero';
+    const tick = () => { const t = $('.livebar-time', liveEl); if (t && Store.state.active) t.textContent = fmt.time((Date.now() - (Store.state.active.startedAt || Date.now())) / 1000); };
+    tick(); liveTimer = setInterval(tick, 1000);
+  }
+
+  function needsOnboarding() {
+    const s = Store.state;
+    if (s.settings.onboarded) return false;
+    if (s.routines.length || s.sessions.length) { s.settings.onboarded = true; Store.save('change'); return false; }  // utente esistente
+    return true;
+  }
+
+  // Tipo di transizione tra due schermate: cambio tab (avanti/indietro), apertura/chiusura a tutto schermo, dissolvenza
+  const isFull = n => n === 'workout' || n === 'welcome';
+  const tabIdx = id => TABS.findIndex(t => t.id === id);
+  function transitionKind(prev, next) {
+    if (!prev || prev === next) return null;
+    if (isFull(next) && !isFull(prev)) return 'up';
+    if (isFull(prev) && !isFull(next)) return 'down';
+    if (tabIdx(prev) >= 0 && tabIdx(next) >= 0) return tabIdx(next) > tabIdx(prev) ? 'fwd' : 'back';
+    return 'fade';
+  }
+  let firstRoute = true;
+
+  function route() {
+    const { name: rawName, params } = parseHash();
+    const name = rawName;
+    if (name !== 'welcome' && views.welcome && needsOnboarding()) { location.replace('#/welcome'); return; }
+    const v = views[name] || views.home, next = views[name] ? name : 'home', prev = currentName;
+    const kind = firstRoute ? null : transitionKind(prev, next); firstRoute = false;
+    const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+    currentName = next;
+    if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
+    const root = $('#view');
+    root.querySelectorAll('.screen.leaving').forEach(g => g.remove());   // navigazioni ravvicinate: niente "fantasmi" rimasti
+    // Transizioni TUTTE "a mano" (niente View Transitions: niente livelli speciali né snapshot, quindi niente sovrapposizioni
+    // con la tab bar e niente doppie animazioni). La pagina vecchia resta dov'era come "fantasma" e viene tolta a fine animazione.
+    const old = root.querySelector('.screen');
+    const manual = !!old && !!kind && !reduce;
+    if (manual) {
+      old.classList.add('leaving', 'dir-' + kind);
+      old.style.top = (-window.scrollY) + 'px';          // resta visivamente dov'era anche se la pagina era scrollata
+      setTimeout(() => old.remove(), 420);
+    } else root.innerHTML = '';
+    // 'no-rise' = niente ingresso a cascata dei figli (altrimenti ripartirebbe a fine transizione: la pagina "si ricaricherebbe")
+    const screen = h('section', { class: 'screen' + (manual ? ' no-rise entering dir-' + kind : ''), 'data-view': currentName });
+    root.append(screen);
+    if (manual) setTimeout(() => screen.classList.remove('entering', 'dir-' + kind), 440);
+    setTimeout(() => screen.classList.add('no-rise'), 700);
+    if (!v) screen.append(h('div', { class: 'empty' }, 'Sezione in arrivo…'));
+    else {
+      try { const r = v.render(screen, params); cleanup = typeof r === 'function' ? r : null; }
+      catch (e) { console.error(e); screen.append(h('div', { class: 'empty' }, 'Errore: ' + e.message)); }
+    }
+    document.body.dataset.view = currentName; markTabs(); updateLive(); window.scrollTo(0, 0);
+  }
+  // animazione di apertura (#launch in index.html): resta almeno 1,2 s dall'avvio, poi si dissolve e viene rimossa
+  function hideLaunch() {
+    const el = document.getElementById('launch'); if (!el) return;
+    const wait = Math.max(0, 1200 - performance.now());
+    setTimeout(() => { el.classList.add('done'); setTimeout(() => el.remove(), 700); }, wait);
+  }
+
+  const App = {
+    $, $$, h, esc, icon, fmt, sheet, confirm, toast, haptic, navigate, pushBack,
+    /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
+    registerView(name, v) { views[name] = v; },
+    rerender: route,
+    get current() { return currentName; },
+    start() {
+      if (window.Theme) Theme.init();
+      if (!Store.state.settings.prsV2) Store.recomputePRs();   // migrazione: record anche per gli allenamenti già salvati
+      buildTabbar(); buildLive();
+      Store.on((s, reason) => { if (reason === 'session' || reason === 'active' || reason === 'import' || reason === 'reset') updateLive(); });
+      window.addEventListener('hashchange', route);
+      if (window.Alarms) Alarms.init();
+      if (window.RestTimer && RestTimer.init) RestTimer.init();
+      route();
+      hideLaunch();
+      // Service worker solo fuori da localhost (in sviluppo la cache nasconderebbe le modifiche)
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        if (['localhost', '127.0.0.1'].includes(location.hostname)) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+        else navigator.serviceWorker.register('sw.js').catch(() => { });
+      }
+    }
+  };
+  window.App = App;
+})();

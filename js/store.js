@@ -1,0 +1,101 @@
+/* GymFlow — data layer. Tutti i pesi sono salvati SEMPRE in kg. */
+(function () {
+  const KEY = 'gymflow.v1';
+  const DEFAULTS = () => ({
+    v: 1,
+    settings: { theme: 'light', accent: '#0A84FF', radius: 'lg', font: 'system', glass: true, unit: 'kg', restDefault: 90, haptics: true, sound: true, name: '' },
+    routines: [],          // {id,name,color,notes,exercises:[{exId,sets,reps,weight,rest}]}
+    customExercises: [],   // {id,name,muscle,equipment,custom:true}
+    schedule: {},          // chiave = getDay() "0".."6" (0=Dom) -> {routineId,time:"18:30",alarm:true,lead:30}
+    sessions: [],          // vedi CONTRACT.md
+    bodyweight: [],        // {date:"YYYY-MM-DD", kg}
+    active: null           // allenamento in corso (vedi CONTRACT.md)
+  });
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) { const s = JSON.parse(raw), d = DEFAULTS(); return { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; }
+    } catch (e) { console.warn('Store load', e); }
+    return DEFAULTS();
+  }
+
+  let state = load();
+  const subs = new Set();
+
+  const Store = {
+    get state() { return state; },
+    save(reason = 'change') {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.warn('Store save', e); }
+      subs.forEach(fn => { try { fn(state, reason); } catch (e) { console.error(e); } });
+    },
+    /** Sottoscrive i cambiamenti. Ritorna la funzione per annullare. */
+    on(fn) { subs.add(fn); return () => subs.delete(fn); },
+    uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); },
+
+    // ---------- esercizi ----------
+    allExercises() { return [...(window.GF_EXERCISES || []), ...state.customExercises]; },
+    exercise(id) { return this.allExercises().find(e => e.id === id) || { id, name: id, muscle: 'Altro', equipment: '' }; },
+
+    // ---------- sessioni ----------
+    addSession(s) { state.sessions.push(s); state.sessions.sort((a, b) => b.date.localeCompare(a.date)); this.save('session'); },
+    deleteSession(id) { state.sessions = state.sessions.filter(s => s.id !== id); this.save('session'); },
+    // carico totale = peso × ripetizioni delle serie vere (il riscaldamento non conta, coerente con i confronti)
+    sessionVolume(s) { return s.entries.reduce((t, e) => t + e.sets.reduce((u, x) => u + (x.done === false || x.type === 'warmup' ? 0 : (x.weight || 0) * (x.reps || 0)), 0), 0); },
+    /** Storico di un esercizio, dal più recente: [{sessionId,date,sets:[...]}] */
+    history(exId) {
+      return [...state.sessions].sort((a, b) => b.date.localeCompare(a.date)).flatMap(s => {
+        const sets = s.entries.filter(e => e.exId === exId).flatMap(e => e.sets.filter(x => x.done !== false));
+        return sets.length ? [{ sessionId: s.id, date: s.date, sets }] : [];
+      });
+    },
+    lastSets(exId) { const h = this.history(exId); return h.length ? h[0].sets : []; },
+    est1RM(w, r) { return !w || !r ? 0 : r === 1 ? w : w * (1 + r / 30); },
+    /** Record personali (kg): {weight, e1rm}; excludeSessionId per confrontare una sessione appena fatta */
+    records(exId, excludeSessionId) {
+      let weight = 0, e1rm = 0, bwReps = 0;   // bwReps = max ripetizioni a corpo libero (peso 0)
+      this.history(exId).forEach(h => { if (h.sessionId === excludeSessionId) return; h.sets.forEach(x => { if (x.type === 'warmup') return; weight = Math.max(weight, x.weight || 0); e1rm = Math.max(e1rm, this.est1RM(x.weight, x.reps)); if (!x.weight) bwReps = Math.max(bwReps, x.reps || 0); }); });
+      return { weight, e1rm, bwReps };
+    },
+    /** Esercizi in cui la sessione ha stabilito un record (la prima volta conta: si parte da zero) */
+    sessionPRs(s, before) {
+      const out = [];
+      s.entries.forEach(e => {
+        let bw = 0, be = 0, br = 0, hit = false;
+        before.forEach(h => h.entries.filter(x => x.exId === e.exId).forEach(x => x.sets.forEach(y => {
+          if (y.done === false || y.type === 'warmup') return;
+          bw = Math.max(bw, y.weight || 0); be = Math.max(be, this.est1RM(y.weight, y.reps)); if (!y.weight) br = Math.max(br, y.reps || 0);
+        })));
+        e.sets.forEach(y => {
+          if (y.done === false || y.type === 'warmup' || !y.reps) return;
+          if (y.weight) { const v = this.est1RM(y.weight, y.reps); if (y.weight > bw + 1e-6 || v > be + 1e-6) { hit = true; bw = Math.max(bw, y.weight); be = Math.max(be, v); } }
+          else if (y.reps > br) { hit = true; br = y.reps; }
+        });
+        if (hit) out.push(e.exId);
+      });
+      return out;
+    },
+    /** Ricalcola s.prs di tutte le sessioni in ordine cronologico (una tantum, per i dati salvati prima della correzione) */
+    recomputePRs() {
+      const asc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
+      asc.forEach((s, i) => { s.prs = this.sessionPRs(s, asc.slice(0, i)); });
+      state.settings.prsV2 = true; this.save('change');
+    },
+
+    // ---------- unità ----------
+    unit() { return state.settings.unit === 'lb' ? 'lb' : 'kg'; },
+    toDisplay(kg) { if (kg == null) return 0; return this.unit() === 'lb' ? Math.round(kg * 2.20462 * 10) / 10 : Math.round(kg * 100) / 100; },
+    fromDisplay(v) { v = parseFloat(String(v).replace(',', '.')) || 0; return this.unit() === 'lb' ? Math.round(v / 2.20462 * 100) / 100 : v; },
+
+    // ---------- date ----------
+    dayKey(d = new Date()) { d = new Date(d); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); },
+    /** Lunedì 00:00 della settimana di d */
+    startOfWeek(d = new Date()) { d = new Date(d); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; },
+
+    // ---------- backup ----------
+    exportJSON() { return JSON.stringify(state, null, 2); },
+    importJSON(str) { const s = JSON.parse(str); if (!s || typeof s !== 'object' || !Array.isArray(s.sessions)) throw new Error('File non valido'); const d = DEFAULTS(); state = { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; this.save('import'); },
+    reset() { state = DEFAULTS(); this.save('reset'); }
+  };
+  window.Store = Store;
+})();

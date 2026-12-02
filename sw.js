@@ -1,0 +1,27 @@
+/* GymFlow service worker: cache-first offline, aggiornamento in background. */
+const CACHE = 'gymflow-v2';
+const ASSETS = [
+  './', 'index.html', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
+  'css/theme.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/shell.css', 'css/glass.css', 'css/modern.css', 'css/responsive.css',
+  'js/icons.js', 'js/store.js', 'js/exercises.js', 'js/app.js', 'js/theme.js', 'js/charts.js', 'js/rest-timer.js',
+  'js/native.js', 'js/alarms.js', 'js/exercise-picker.js', 'js/demo.js', 'js/widgets.js',
+  'js/views/home.js', 'js/views/plan.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js', 'js/views/onboarding.js'
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => { })))).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(caches.match(e.request).then(hit => {
+    const net = fetch(e.request).then(r => { if (r.ok) caches.open(CACHE).then(c => c.put(e.request, r.clone())); return r; }).catch(() => hit);
+    return hit || net;
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./index.html')));
+});

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colori dei widget della Home (tema scuro) -->
+<resources>
+    <color name="widget_card">#1A1B21</color>
+    <color name="widget_text">#F5F5F7</color>
+    <color name="widget_text2">#A8A8B0</color>
+    <color name="widget_text2_strong">#D6D6DB</color>
+    <color name="widget_accent">#0A84FF</color>
+    <color name="widget_accent_text">#5AB0FF</color>
+    <color name="widget_today_soft">#2B0A84FF</color>
+    <color name="widget_missed">#3C3D45</color>
+    <color name="widget_flame_idle">#6E6E78</color>
+    <!-- la card "Prossimo allenamento" resta scura anche nel tema chiaro -->
+    <color name="widget_hero">#0B0C10</color>
+    <color name="widget_hero_text">#FFFFFF</color>
+    <color name="widget_hero_text2">#B8FFFFFF</color>
+    <color name="widget_hero_label">#A6FFFFFF</color>
+</resources>

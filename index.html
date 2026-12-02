@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="auto">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GymFlow">
+  <title>GymFlow</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/plan.css">
+  <link rel="stylesheet" href="css/workout.css">
+  <link rel="stylesheet" href="css/progress.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <link rel="stylesheet" href="css/onboarding.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/glass.css">
+  <link rel="stylesheet" href="css/modern.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+  <!-- animazione di apertura: logo che compare, manubrio che si disegna, poi dissolvenza verso l'app (la chiude App.start) -->
+  <style>
+    #launch{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#0B0C10;overflow:hidden;transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1);}
+    #launch::before{content:"";position:absolute;inset:-20%;background:radial-gradient(45% 35% at 50% 46%,rgba(10,132,255,.34),transparent 70%);animation:l-glow 1.6s ease-out both}
+    #launch.done{opacity:0;transform:scale(1.06);pointer-events:none}
+    .l-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px}
+    .l-logo{position:relative;width:104px;height:104px;border-radius:30px;background:linear-gradient(145deg,#3DA2FF,#0A60FF);display:grid;place-items:center;box-shadow:0 22px 60px rgba(10,132,255,.5);animation:l-pop .8s cubic-bezier(.34,1.5,.5,1) both}
+    .l-logo::after{content:"";position:absolute;inset:-2px;border-radius:32px;border:2px solid rgba(255,255,255,.55);animation:l-ring 1.3s .35s ease-out both}
+    .l-logo svg{width:58px;height:58px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round}
+    .l-logo svg path{stroke-dasharray:30;stroke-dashoffset:30;animation:l-draw .7s .35s ease-out forwards}
+    .l-logo svg path:nth-child(2),.l-logo svg path:nth-child(4){animation-delay:.5s}
+    .l-logo svg path:nth-child(3),.l-logo svg path:nth-child(5){animation-delay:.6s}
+    .l-name{color:#fff;font:700 30px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.035em;animation:l-up .7s .3s cubic-bezier(.2,.8,.2,1) both}
+    .l-tag{margin-top:-8px;color:rgba(255,255,255,.55);font:500 14px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;animation:l-up .7s .45s cubic-bezier(.2,.8,.2,1) both}
+    @keyframes l-pop{from{opacity:0;transform:scale(.55) rotate(-8deg)}to{opacity:1;transform:none}}
+    @keyframes l-ring{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.55)}}
+    @keyframes l-draw{to{stroke-dashoffset:0}}
+    @keyframes l-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    @keyframes l-glow{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+    @media (prefers-reduced-motion:reduce){#launch *,#launch::before,#launch::after,.l-logo::after{animation-duration:.01s!important;animation-delay:0s!important}}
+  </style>
+  <div id="launch" aria-hidden="true">
+    <div class="l-wrap">
+      <div class="l-logo"><svg viewBox="0 0 24 24"><path d="M8 12h8"/><path d="M6.5 8.5v7"/><path d="M4.5 10v4"/><path d="M17.5 8.5v7"/><path d="M19.5 10v4"/></svg></div>
+      <div class="l-name">GymFlow</div>
+      <div class="l-tag">Il tuo diario di allenamento</div>
+    </div>
+  </div>
+  <div id="ambient" aria-hidden="true"></div>
+  <div id="app">
+    <main id="view"></main>
+    <nav class="tabbar" id="tabbar" aria-label="Navigazione"></nav>
+  </div>
+  <div id="overlay-root"></div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/exercises.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/rest-timer.js"></script>
+  <script src="js/native.js"></script>
+  <script src="js/alarms.js"></script>
+  <script src="js/exercise-picker.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/widgets.js"></script>
+  <script src="js/views/home.js"></script>
+  <script src="js/views/plan.js"></script>
+  <script src="js/views/workout.js"></script>
+  <script src="js/views/progress.js"></script>
+  <script src="js/views/settings.js"></script>
+  <script src="js/views/onboarding.js"></script>
+  <script>App.start();</script>
+</body>
+</html>

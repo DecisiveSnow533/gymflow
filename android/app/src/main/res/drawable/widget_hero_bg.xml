@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_hero" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <!-- alone accent in alto a destra, come nella card hero dell'app -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.95"
+                android:centerY="0.0"
+                android:gradientRadius="220dp"
+                android:startColor="#400A84FF"
+                android:endColor="#000A84FF" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</layer-list>

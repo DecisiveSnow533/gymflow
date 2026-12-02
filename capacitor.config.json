@@ -1,0 +1,10 @@
+{
+  "appId": "it.gymflow.app",
+  "appName": "GymFlow",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "LocalNotifications": { "iconColor": "#0A84FF" }
+  }
+}

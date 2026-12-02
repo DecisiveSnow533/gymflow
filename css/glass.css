@@ -1,0 +1,59 @@
+/* GymFlow — materiali traslucidi in stile iPhone (vetro smerigliato). Caricato per ultimo.
+   Si disattiva con Profilo → Aspetto → Vetro (html[data-glass="off"]). */
+
+:root, html[data-theme="light"] {
+  --gl-bg: rgba(250, 250, 252, .56);
+  --gl-bg-strong: rgba(250, 250, 252, .70);
+  --gl-line: rgba(0, 0, 0, .10);
+  --gl-hi: rgba(255, 255, 255, .70);
+  --gl-blur: saturate(200%) blur(30px);
+}
+html[data-theme="dark"] {
+  --gl-bg: rgba(30, 31, 36, .54);
+  --gl-bg-strong: rgba(34, 35, 40, .68);
+  --gl-line: rgba(255, 255, 255, .12);
+  --gl-hi: rgba(255, 255, 255, .10);
+  --gl-blur: saturate(190%) blur(30px);
+}
+
+/* ---- barra in basso: il contenuto scorre sotto e si intravede ---- */
+html:not([data-glass="off"]) .tabbar {
+  background: var(--gl-bg) !important;
+  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+  border-top: .5px solid var(--gl-line) !important;
+  box-shadow: inset 0 .5px 0 var(--gl-hi);
+}
+
+/* ---- sheet e menu: vetro che sfoca ciò che sta dietro ---- */
+html:not([data-glass="off"]) .sheet-backdrop.open { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); background: rgba(0, 0, 0, .26); }
+html:not([data-glass="off"]) .sheet {
+  background: var(--gl-bg-strong) !important;
+  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+  border-top: .5px solid var(--gl-hi);
+}
+
+/* ---- avvisi, barra "allenamento in corso", timer di recupero ---- */
+html:not([data-glass="off"]) .toast {
+  background: rgba(40, 40, 46, .72) !important; color: #fff;
+  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+}
+html:not([data-glass="off"]) .livebar {
+  background: color-mix(in srgb, var(--accent) 76%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
+  box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .35);
+}
+html:not([data-glass="off"]) .rt-pill,
+html:not([data-glass="off"]) .rt-card {
+  background: var(--gl-bg-strong) !important;
+  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+  border: .5px solid var(--gl-line);
+}
+html:not([data-glass="off"]) .wk-head {
+  background: var(--gl-bg) !important;
+  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+}
+
+/* ---- il tab attivo della sidebar su desktop resta leggibile ---- */
+@media (min-width: 900px) {
+  html:not([data-glass="off"]) .tabbar { border-top: 0 !important; border-right: .5px solid var(--gl-line); }
+}

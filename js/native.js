@@ -1,0 +1,142 @@
+/* GymFlow — ponte con Android (Capacitor). Si attiva SOLO dentro l'app nativa; nel browser non fa nulla.
+   - Sveglie del piano: notifiche settimanali ripetute, gestite dal sistema (suonano anche ad app chiusa)
+   - Timer di recupero: notifica nativa se blocchi lo schermo / esci dall'app durante il recupero
+   - Sostituisce Notification del browser (che nel WebView Android non esiste) così il resto del codice resta invariato */
+(function () {
+  const cap = window.Capacitor;
+  if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
+
+  // ---------- tutto schermo: misure reali delle barre di sistema / incavo fotocamera (le manda MainActivity) ----------
+  const GN = cap.Plugins && cap.Plugins.GymNative;
+  window.GFApplyInsets = (t, r, b, l, ime) => {
+    const s = document.documentElement.style;
+    s.setProperty('--safe-t', t + 'px'); s.setProperty('--safe-r', r + 'px');
+    s.setProperty('--safe-l', l + 'px'); s.setProperty('--safe-b', (ime ? 0 : b) + 'px');
+    document.documentElement.dataset.ime = ime ? 'on' : 'off';
+  };
+  if (GN) {
+    GN.getInsets().then(i => window.GFApplyInsets(i.top, i.right, i.bottom, i.left, i.ime)).catch(() => { });
+    // icone della barra di stato scure sul tema chiaro, chiare sullo scuro
+    const bars = () => GN.setBars({ light: document.documentElement.dataset.theme !== 'dark' }).catch(() => { });
+    new MutationObserver(bars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    bars();
+  }
+
+  const LN = cap.Plugins && cap.Plugins.LocalNotifications;
+  if (!LN) { console.warn('LocalNotifications non disponibile'); return; }
+
+  const CH_ALARM = 'gymflow-alarms', CH_REST = 'gymflow-rest';
+  const REST_ID = 200, ALARM_BASE = 101;       // sveglie: 101..107 (giorno+101)
+  let perm = 'default';
+
+  // ---------- Notification (polyfill per il WebView) ----------
+  function mapPerm(p) { return p === 'granted' ? 'granted' : p === 'denied' ? 'denied' : 'default'; }
+  async function refreshPerm() { try { perm = mapPerm((await LN.checkPermissions()).display); } catch (e) { } return perm; }
+
+  async function ensureExactAlarms() {
+    try {
+      const r = await LN.checkExactNotificationSetting();
+      if (r && r.exact_alarm !== 'granted') {
+        if (window.App) App.toast('Per sveglie puntuali consenti "Sveglie e promemoria"', { ms: 4500 });
+        await LN.changeExactNotificationSetting();
+      }
+    } catch (e) { }
+  }
+
+  function Poly(title, opts) {
+    opts = opts || {};
+    LN.schedule({ notifications: [{ id: 300 + Math.floor(Math.random() * 600), title: String(title), body: opts.body || '', channelId: CH_REST, schedule: { at: new Date(Date.now() + 500) } }] }).catch(() => { });
+  }
+  Object.defineProperty(Poly, 'permission', { get: () => perm });
+  Poly.requestPermission = async function (cb) {
+    let p = 'default';
+    try { p = mapPerm((await LN.requestPermissions()).display); } catch (e) { }
+    perm = p; if (p === 'granted') { await ensureExactAlarms(); syncAlarms(); }
+    if (typeof cb === 'function') cb(p);
+    return p;
+  };
+  try { window.Notification = Poly; } catch (e) { Object.defineProperty(window, 'Notification', { value: Poly, configurable: true }); }
+
+  // ---------- canali ----------
+  async function setup() {
+    try {
+      await LN.createChannel({ id: CH_ALARM, name: 'Sveglie allenamento', description: 'Promemoria prima dell\'allenamento', importance: 5, visibility: 1, vibration: true });
+      await LN.createChannel({ id: CH_REST, name: 'Recupero e avvisi', description: 'Fine del tempo di recupero', importance: 5, visibility: 1, vibration: true });
+    } catch (e) { }
+    await refreshPerm();
+    syncAlarms();
+  }
+
+  // ---------- sveglie del piano ----------
+  const pad = n => String(n).padStart(2, '0');
+  let syncTimer = null;
+  function syncAlarms() { clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 400); }
+
+  async function doSync() {
+    try {
+      await LN.cancel({ notifications: [0, 1, 2, 3, 4, 5, 6].map(d => ({ id: ALARM_BASE + d })) });
+      if (perm !== 'granted') return;
+      const sch = (Store.state.schedule) || {}, list = [];
+      for (let d = 0; d < 7; d++) {
+        const e = sch[d]; if (!e || !e.alarm || !e.routineId) continue;
+        const routine = (Store.state.routines || []).find(r => r.id === e.routineId); if (!routine) continue;
+        const m = /^(\d{1,2}):(\d{2})/.exec(e.time || '18:00'); if (!m) continue;
+        const lead = Math.max(0, parseInt(e.lead, 10) || 0);
+        let mins = (+m[1]) * 60 + (+m[2]) - lead, day = d;
+        if (mins < 0) { mins += 1440; day = (d + 6) % 7; }
+        const hhmm = pad(+m[1]) + ':' + pad(+m[2]);
+        list.push({
+          id: ALARM_BASE + d,
+          title: 'Palestra — ' + routine.name,
+          body: lead ? `Tra ${lead} min (${hhmm}) · Pronto ad allenarti?` : `È ora (${hhmm}) · Pronto ad allenarti?`,
+          channelId: CH_ALARM,
+          extra: { routineId: routine.id },
+          schedule: { on: { weekday: day + 1, hour: Math.floor(mins / 60), minute: mins % 60 }, allowWhileIdle: true, repeats: true }
+        });
+      }
+      if (list.length) await LN.schedule({ notifications: list });
+    } catch (e) { console.warn('syncAlarms', e); }
+  }
+
+  // ---------- timer di recupero in background ----------
+  async function restToBackground() {
+    try {
+      if (perm !== 'granted' || !window.RestTimer || !RestTimer.active()) return;
+      const ms = RestTimer.remaining() * 1000; if (ms < 1500) return;
+      await LN.schedule({ notifications: [{ id: REST_ID, title: 'Recupero finito', body: 'Via! Prossima serie', channelId: CH_REST, schedule: { at: new Date(Date.now() + ms), allowWhileIdle: true } }] });
+    } catch (e) { }
+  }
+  async function restToForeground() { try { await LN.cancel({ notifications: [{ id: REST_ID }] }); } catch (e) { } }
+  document.addEventListener('visibilitychange', () => { document.hidden ? restToBackground() : restToForeground(); });
+
+  // ---------- tap sulla notifica → apre l'app sulla scheda giusta ----------
+  try {
+    LN.addListener('localNotificationActionPerformed', ev => {
+      const id = ev && ev.notification && ev.notification.id;
+      const rid = ev && ev.notification && ev.notification.extra && ev.notification.extra.routineId;
+      if (window.App && id >= ALARM_BASE && id < ALARM_BASE + 7) App.navigate('workout', rid ? { routineId: rid } : {});
+    });
+  } catch (e) { }
+
+  // ---------- file (backup JSON, .ics): il WebView non scarica da <a download>, usiamo il menu Condividi di Android ----------
+  const FS = cap.Plugins.Filesystem, SH = cap.Plugins.Share;
+  if (FS && SH) {
+    const origClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download && /^blob:/.test(this.href)) {
+        const name = this.download;
+        fetch(this.href).then(r => r.blob()).then(b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(b); }))
+          .then(data => FS.writeFile({ path: name, data, directory: 'CACHE' }))
+          .then(f => SH.share({ title: name, files: [f.uri], dialogTitle: 'Salva o condividi' }))
+          .catch(e => { if (window.App && !/cancel/i.test(String(e && e.message))) App.toast('Impossibile salvare il file'); });
+        return;
+      }
+      return origClick.apply(this, arguments);
+    };
+  }
+
+  window.GFNative = { isNative: true, syncAlarms };
+  Store.on((s, reason) => { if (reason === 'change' || reason === 'import' || reason === 'reset') syncAlarms(); });
+  document.addEventListener('DOMContentLoaded', setup);
+  if (document.readyState !== 'loading') setup();
+})();

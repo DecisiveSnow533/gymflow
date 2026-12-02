@@ -1,0 +1,185 @@
+/* GymFlow — v5 "moderno": navigazione flottante in vetro, sfondo con aloni, transizioni di pagina, token e classi condivise.
+   Caricato per ultimo. Proprietà: coordinatore (non modificare dalle viste). */
+
+/* =========================================================
+   Token condivisi (Revolut / Apple Fitness)
+   ========================================================= */
+:root {
+  --ink: #0B0C10;                 /* card "inchiostro": scura anche in tema chiaro */
+  --ink-2: #1A1B21;
+  --ink-fg: #FFFFFF;
+  --ink-fg-2: rgba(255, 255, 255, .64);
+  --ink-line: rgba(255, 255, 255, .10);
+  --pos: #0B7A37; --pos-bg: rgba(18, 161, 80, .14);      /* contrasto AA (≥4.5:1) anche a 12-13px */
+  --neg: #C42B36; --neg-bg: rgba(229, 72, 77, .13);
+  --glow: color-mix(in srgb, var(--accent) 42%, transparent);
+  --spring: cubic-bezier(.34, 1.35, .5, 1);
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 28px rgba(16, 24, 40, .06);
+  --nav-glass: rgba(255, 255, 255, .58);
+  --nav-edge: rgba(255, 255, 255, .75);
+  --nav-pill: color-mix(in srgb, var(--accent) 14%, transparent);
+  --nav-shadow: 0 16px 40px rgba(16, 24, 40, .16), 0 2px 8px rgba(16, 24, 40, .06);
+}
+html[data-theme="dark"] {
+  --ink: #101116; --ink-2: #1D1E25;
+  --pos: #4ADE80; --pos-bg: rgba(74, 222, 128, .16);
+  --neg: #FF7B82; --neg-bg: rgba(255, 123, 130, .16);
+  --card-shadow: none;
+  --nav-glass: rgba(40, 41, 48, .56);
+  --nav-edge: rgba(255, 255, 255, .13);
+  --nav-pill: rgba(255, 255, 255, .13);
+  --nav-shadow: 0 16px 40px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .3);
+}
+
+/* classi di utilità condivise */
+.hero-dark {
+  position: relative; overflow: hidden; isolation: isolate;
+  border-radius: 28px; padding: 22px; color: var(--ink-fg);
+  background: var(--ink);
+  background-image:
+    radial-gradient(120% 90% at 100% 0%, var(--glow), transparent 62%),
+    radial-gradient(80% 70% at 0% 110%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
+  box-shadow: 0 18px 40px rgba(11, 12, 16, .22);
+}
+html[data-theme="dark"] .hero-dark { box-shadow: inset 0 0 0 1px var(--ink-line); }
+.hero-dark .muted, .hero-dark .hd-sub { color: var(--ink-fg-2); }
+.big-num { font-size: 52px; line-height: 1; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.big-num small { font-size: 18px; font-weight: 600; letter-spacing: -.01em; opacity: .65; margin-left: 4px; }
+.delta { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; background: var(--fill); color: var(--fg-2); }
+.delta.up { background: var(--pos-bg); color: var(--pos); }
+.delta.down { background: var(--neg-bg); color: var(--neg); }
+.hero-dark .delta { background: rgba(255, 255, 255, .12); color: #fff; }
+.hero-dark .delta.up { background: rgba(60, 220, 130, .18); color: #5EE6A0; }
+.hero-dark .delta.down { background: rgba(255, 110, 115, .18); color: #FF8A8E; }
+.pills { display: inline-flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--fill); }
+.pills > button { border: 0; background: none; color: var(--fg-2); font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: background .25s var(--spring), color .2s; -webkit-tap-highlight-color: transparent; }
+.pills > button.active { background: var(--bg-elev); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.hero-dark .pills { background: rgba(255, 255, 255, .10); }
+.hero-dark .pills > button { color: rgba(255, 255, 255, .68); }
+.hero-dark .pills > button.active { background: #fff; color: #0B0C10; }
+
+/* =========================================================
+   Sfondo con aloni: dà al vetro qualcosa da sfocare
+   ========================================================= */
+#ambient {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(70% 38% at 100% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%),
+    radial-gradient(60% 34% at 0% 100%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 74%);
+}
+html[data-theme="dark"] #ambient {
+  background:
+    radial-gradient(70% 38% at 100% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%),
+    radial-gradient(60% 34% at 0% 100%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 74%);
+}
+
+/* =========================================================
+   Barra di navigazione flottante in vetro (mobile)
+   ========================================================= */
+@media (max-width: 899px) {
+  :root { --tabbar-h: 96px; }
+  .tabbar {
+    position: fixed !important; top: auto !important;
+    left: 14px !important; right: 14px !important; width: auto !important;
+    bottom: calc(var(--safe-b, 0px) + 12px) !important; height: 66px !important;
+    padding: 6px !important; margin: 0 !important;
+    display: flex !important; align-items: stretch; gap: 0;
+    border-radius: 34px !important;
+    background: var(--nav-glass) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(220%) !important; backdrop-filter: blur(26px) saturate(220%) !important;
+    border: 1px solid var(--nav-edge) !important;
+    box-shadow: var(--nav-shadow), inset 0 1px 0 var(--nav-edge) !important;
+    z-index: 70;
+  }
+  /* pillola che scivola sotto la tab attiva (con rimbalzo morbido) */
+  .tabbar::before {
+    content: ''; position: absolute; top: 6px; bottom: 6px; left: 6px;
+    width: calc((100% - 12px) / var(--n, 4)); border-radius: 28px;
+    background: var(--nav-pill);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+    transform: translateX(calc(var(--i, 0) * 100%));
+    transition: transform .55s var(--spring), opacity .2s;
+  }
+  .tabbar.no-active::before { opacity: 0; }
+  .tab {
+    position: relative; z-index: 1; flex: 1 1 0; min-width: 0;
+    display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: none !important; border-radius: 28px; color: var(--fg-2);
+    transition: color .25s, transform .2s var(--spring);
+  }
+  .tab:active { transform: scale(.92); }
+  .tab .tab-icon { display: grid; place-items: center; }
+  .tab .tab-icon svg { width: 24px; height: 24px; stroke-width: 1.7; }
+  .tab .tab-label { font-size: 10.5px; font-weight: 650; letter-spacing: .01em; }
+  .tab.active { color: var(--accent-text, var(--accent)); }
+  .tab.active .tab-icon { animation: gf-tab-pop .5s var(--spring); }
+  @keyframes gf-tab-pop { 0% { transform: scale(.78) translateY(2px); } 100% { transform: none; } }
+  /* barra "allenamento in corso" sopra la capsula */
+  .livebar { bottom: calc(var(--safe-b, 0px) + 12px + 66px + 10px) !important; }
+  /* schermate a tutto schermo: niente tab bar (deve battere il display:flex !important sopra) */
+  body[data-view="workout"] .tabbar,
+  body[data-view="welcome"] .tabbar { display: none !important; }
+  body[data-view="workout"], body[data-view="welcome"] { --tabbar-h: 0px; }
+}
+
+
+
+/* =========================================================
+   Transizioni di pagina — TUTTE "a mano" (nessuna View Transition).
+   - cambio tab: prima esce la pagina vecchia, POI entra la nuova (mai due pagine visibili insieme);
+   - allenamento/guida: pannello opaco che sale dal basso sopra la pagina; alla chiusura scende;
+   - la tab bar è un normale elemento fisso (z-index 70) e resta SEMPRE sopra a tutto.
+   ========================================================= */
+#view { position: relative; }
+#view > .screen.leaving { position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none; }
+/* senza ingresso a cascata né animazione propria sulle pagine già mostrate / arrivate da una transizione */
+#view > .screen.no-rise, #view > .screen.no-rise > * { animation: none !important; }
+/* schermate a tutto schermo: fondo opaco proprio (servono per coprire la pagina sotto durante lo scorrimento) */
+#view > .screen[data-view="workout"], #view > .screen[data-view="welcome"] { background: var(--bg); min-height: 100vh; min-height: 100dvh; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* cambio tab */
+  #view > .screen.no-rise.leaving.dir-fwd  { animation: gf-g-l .14s ease-in both !important; }
+  #view > .screen.no-rise.leaving.dir-back { animation: gf-g-r .14s ease-in both !important; }
+  #view > .screen.no-rise.leaving.dir-fade { animation: gf-g-f .14s ease-in both !important; }
+  #view > .screen.no-rise.entering.dir-fwd  { animation: gf-e-r .3s cubic-bezier(.2, .8, .2, 1) .1s both !important; }
+  #view > .screen.no-rise.entering.dir-back { animation: gf-e-l .3s cubic-bezier(.2, .8, .2, 1) .1s both !important; }
+  #view > .screen.no-rise.entering.dir-fade { animation: gf-e-f .26s ease-out .1s both !important; }
+  /* apertura a tutto schermo: il pannello sale, la pagina sotto si abbassa leggermente */
+  #view > .screen.no-rise.leaving.dir-up  { animation: gf-g-dim .38s cubic-bezier(.2, .8, .2, 1) both !important; }
+  #view > .screen.no-rise.entering.dir-up { position: relative; z-index: 3; animation: gf-e-up .38s cubic-bezier(.2, .8, .2, 1) both !important; }
+  /* chiusura: il pannello scende e rivela la pagina sotto */
+  #view > .screen.no-rise.leaving.dir-down  { z-index: 3; animation: gf-g-down .34s cubic-bezier(.5, 0, .9, .5) both !important; }
+  #view > .screen.no-rise.entering.dir-down { animation: gf-e-back .34s ease-out both !important; }
+
+  @keyframes gf-g-l { to { opacity: 0; transform: translate3d(-12px, 0, 0); } }
+  @keyframes gf-g-r { to { opacity: 0; transform: translate3d(12px, 0, 0); } }
+  @keyframes gf-g-f { to { opacity: 0; } }
+  @keyframes gf-e-r { from { opacity: 0; transform: translate3d(18px, 0, 0); } }
+  @keyframes gf-e-l { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
+  @keyframes gf-e-f { from { opacity: 0; } }
+  @keyframes gf-g-dim  { to { transform: scale(.95); opacity: .55; } }
+  @keyframes gf-e-up   { from { transform: translate3d(0, 100vh, 0); } }
+  @keyframes gf-g-down { to { transform: translate3d(0, 100vh, 0); } }
+  @keyframes gf-e-back { from { transform: scale(.95); opacity: .55; } }
+
+  /* ingresso morbido dei contenuti alla PRIMA apertura dell'app (breve, leggero) */
+  #view > .screen > * { animation: gf-rise .36s cubic-bezier(.2, .8, .2, 1) both; }
+  #view > .screen > *:nth-child(2) { animation-delay: .03s; }
+  #view > .screen > *:nth-child(3) { animation-delay: .06s; }
+  #view > .screen > *:nth-child(4) { animation-delay: .09s; }
+  #view > .screen > *:nth-child(n+5) { animation-delay: .12s; }
+  @keyframes gf-rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) { .tabbar::before, .tab, .tab .tab-icon { transition: none; animation: none; } }
+/* l'avviso "è ora di allenarti" non deve coprire l'intestazione dell'allenamento (Termina) né la guida iniziale */
+body[data-view="workout"] .plan-alarm-banner,
+body[data-view="welcome"] .plan-alarm-banner { display: none !important; }
+/* =========================================================
+   Niente barre di scorrimento (verticale a destra, orizzontale in basso) e niente scorrimento laterale durante i cambi pagina
+   ========================================================= */
+html, body, #app, #view { overflow-x: clip; max-width: 100%; }
+html { scrollbar-width: none; -ms-overflow-style: none; }
+* { scrollbar-width: none; }
+*::-webkit-scrollbar, html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; background: transparent; }
+html { overscroll-behavior-y: none; }

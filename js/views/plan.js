@@ -1,0 +1,498 @@
+/* GymFlow — vista "Piano": striscia settimana, schede, editor. Espone anche i modelli (GF_TEMPLATES) usati dall'onboarding. */
+(function () {
+  const { h, icon } = App;
+  const DOW = [1, 2, 3, 4, 5, 6, 0];                // Lun → Dom (chiave schedule = getDay())
+  const DAYS = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
+  const SHORT = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
+  const COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#FF453A', '#BF5AF2', '#64D2FF', '#FF375F', '#FFD60A'];
+  const LEADS = [[0, 'Alla partenza'], [15, '15 min'], [30, '30 min'], [60, '60 min']];
+
+  // ---------- modelli di scheda (condivisi con l'onboarding) ----------
+  // ex: [exId, serie, ripetizioni, recupero s]
+  const RAW = [
+    {
+      id: 'fullbody', name: 'Full Body', desc: 'Tutto il corpo ad ogni allenamento', days: [2, 3], routines: [
+        ['Full Body A', '#0A84FF', [['squat', 3, 8, 120], ['panca-piana', 3, 8, 120], ['rematore-manubrio', 3, 10, 90], ['lento-avanti-manubri', 3, 10, 90], ['stacco-rumeno-manubri', 3, 10, 90], ['crunch', 3, 15, 60]]],
+        ['Full Body B', '#30D158', [['leg-press', 3, 10, 120], ['panca-inclinata-manubri', 3, 10, 90], ['lat-machine', 3, 10, 90], ['alzate-laterali', 3, 15, 60], ['hip-thrust', 3, 10, 90], ['crunch-cavi', 3, 15, 60]]]
+      ]
+    },
+    {
+      id: 'upperlower', name: 'Upper / Lower', desc: 'Parte alta e parte bassa a giorni alterni', days: [4], routines: [
+        ['Upper', '#0A84FF', [['panca-piana', 4, 8, 120], ['rematore-bilanciere', 4, 8, 120], ['lento-avanti-manubri', 3, 10, 90], ['lat-machine', 3, 10, 90], ['curl-manubri', 3, 12, 60], ['pushdown-cavi', 3, 12, 60]]],
+        ['Lower', '#30D158', [['squat', 4, 8, 150], ['stacco-rumeno', 3, 10, 120], ['leg-press', 3, 12, 120], ['leg-curl-sdraiato', 3, 12, 75], ['hip-thrust', 3, 10, 90], ['calf-raise-in-piedi', 4, 15, 60]]]
+      ]
+    },
+    {
+      id: 'ppl', name: 'Push / Pull / Legs', desc: 'Spinta, trazione e gambe', days: [5, 6], routines: [
+        ['Push', '#0A84FF', [['panca-piana', 4, 8, 120], ['panca-inclinata-manubri', 3, 10, 90], ['lento-avanti-manubri', 3, 10, 90], ['alzate-laterali', 3, 15, 60], ['pushdown-cavi', 3, 12, 60], ['french-press', 3, 10, 60]]],
+        ['Pull', '#30D158', [['trazioni', 4, 8, 120], ['rematore-bilanciere', 4, 8, 120], ['pulley-basso', 3, 10, 90], ['face-pull', 3, 15, 60], ['curl-bilanciere', 3, 10, 60], ['curl-a-martello', 3, 12, 60]]],
+        ['Legs', '#FF9F0A', [['squat', 4, 8, 150], ['stacco-rumeno', 3, 10, 120], ['leg-press', 3, 12, 120], ['leg-curl-sdraiato', 3, 12, 75], ['calf-raise-in-piedi', 4, 15, 60], ['crunch-cavi', 3, 15, 60]]]
+      ]
+    },
+    {
+      id: 'home', name: 'Corpo libero', desc: 'Senza attrezzi, anche a casa', days: [2, 3, 4], routines: [
+        ['Corpo libero', '#BF5AF2', [['push-up', 3, 12, 60], ['squat-corpo-libero', 3, 15, 60], ['affondi-camminati', 3, 12, 60], ['dip-panca', 3, 12, 60], ['glute-bridge', 3, 15, 45], ['mountain-climber', 3, 20, 45]]]
+      ]
+    }
+  ];
+  const TEMPLATES = RAW.map(t => ({
+    id: t.id, name: t.name, desc: t.desc, days: t.days,
+    routines: t.routines.map(([name, color, ex]) => ({ name, color, exercises: ex.map(([exId, sets, reps, rest]) => ({ exId, sets, reps, weight: 0, rest })) }))
+  }));
+  window.GF_TEMPLATES = TEMPLATES;
+  /** Crea oggetti Routine reali (id nuovi) da un modello. */
+  window.GF_makeRoutines = function (tpl) {
+    return tpl.routines.map((tr, i) => ({
+      id: Store.uid() + i, name: tr.name, color: tr.color || COLORS[i % COLORS.length], notes: tr.notes || '',
+      exercises: tr.exercises.map(e => ({ ...e }))
+    }));
+  };
+
+  let remindOpen = false;
+
+  // ---------- helpers ----------
+  const ic = (n, s) => h('span', { class: 'icon', html: icon(n, s || 20) });
+  const S = () => Store.state;
+  const routines = () => (Array.isArray(S().routines) ? S().routines : []);
+  const routineById = id => routines().find(r => r.id === id) || null;
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const numStr = v => String(Math.round(v * 100) / 100).replace('.', ',');
+  const parseNum = s => parseFloat(String(s).replace(',', '.'));
+  const leadOf = e => { const n = parseInt(e && e.lead, 10); return isFinite(n) && n > 0 ? n : 0; };
+  const colorOf = r => (r && r.color) || 'var(--accent)';
+  const abbr = n => {
+    n = String(n || '').trim(); if (!n) return '?';
+    const w = n.split(/\s+/);
+    return w.length > 1 ? w.slice(0, 3).map(x => x[0]).join('').toUpperCase() : n.slice(0, 3).toUpperCase();
+  };
+  function musclesOf(r) {
+    const out = [];
+    (r.exercises || []).forEach(e => { const m = Store.exercise(e.exId).muscle; if (m && m !== 'Altro' && !out.includes(m)) out.push(m); });
+    return out;
+  }
+  function musclesText(r) {
+    const m = musclesOf(r); if (!m.length) return '';
+    return m.slice(0, 3).join(', ') + (m.length > 3 ? ` +${m.length - 3}` : '');
+  }
+  function daysOfRoutine(id) {
+    const sch = S().schedule || {};
+    return DOW.filter(d => sch[d] && sch[d].routineId === id).map(d => DAYS[d].slice(0, 3));
+  }
+  function whenText(date) {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const d0 = new Date(date); d0.setHours(0, 0, 0, 0);
+    const diff = Math.round((d0 - t0) / 86400000);
+    const hhmm = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+    return (diff === 0 ? 'Oggi' : diff === 1 ? 'Domani' : DAYS[date.getDay()]) + ' alle ' + hhmm;
+  }
+
+  /** stepper: − input + ; onChange(valore numerico) */
+  function stepper(value, o) {
+    const { step = 1, min = 0, max = 9999, dec = 0, label = '', onChange } = o;
+    const fix = v => { if (!isFinite(v)) v = min; v = Math.min(max, Math.max(min, v)); return dec ? Math.round(v * 100) / 100 : Math.round(v); };
+    const input = h('input', { type: 'text', inputMode: dec ? 'decimal' : 'numeric', value: numStr(value), 'aria-label': label, class: 'num' });
+    const set = v => { v = fix(v); input.value = numStr(v); onChange && onChange(v); };
+    const cur = () => { const v = parseNum(input.value); return isFinite(v) ? v : value; };
+    input.addEventListener('change', () => set(parseNum(input.value)));
+    input.addEventListener('focus', () => { try { input.select(); } catch (e) { } });
+    return h('div', { class: 'stepper' },
+      h('button', { type: 'button', 'aria-label': 'Diminuisci ' + label, onClick: () => { App.haptic(6); set(cur() - step); } }, '−'),
+      input,
+      h('button', { type: 'button', 'aria-label': 'Aumenta ' + label, onClick: () => { App.haptic(6); set(cur() + step); } }, '+'));
+  }
+
+  // ---------- vista ----------
+  function render(container) {
+    let editor = null, firstPaint = true, reorder = false;
+    const unsub = Store.on(() => { if (!editor) draw(); });
+
+    function save(reason) { Store.save(reason || 'change'); }
+
+    function draw() {
+      const y = window.scrollY;
+      container.innerHTML = '';
+      try { editor ? drawEditor() : drawMain(); }
+      catch (e) { console.error(e); container.append(h('div', { class: 'empty' }, 'Errore nel Piano: ' + e.message)); }
+      if (!firstPaint) window.scrollTo(0, y);
+      firstPaint = false;
+    }
+
+    // ===== schermata unica =====
+    function drawMain() {
+      const root = h('div', { class: 'plan-root stack plan-enter' });
+      root.append(h('h1', { class: 'large-title plan-title' }, 'Piano'));
+      const rs = routines();
+      if (rs.length) root.append(weekStrip());
+      root.append(routinesBlock());
+      root.append(remindBlock());
+      container.append(root);
+    }
+
+    // ----- striscia settimana -----
+    function weekStrip() {
+      const sch = S().schedule || {};
+      const now = new Date(), todayDow = now.getDay();
+      const mon = Store.startOfWeek(now);
+      const nw = window.Alarms && Alarms.nextWorkout ? Alarms.nextWorkout() : null;
+      const strip = h('div', { class: 'plan-strip', role: 'group', 'aria-label': 'Settimana' });
+      DOW.forEach((d, i) => {
+        const e = sch[d]; const r = e && e.routineId ? routineById(e.routineId) : null;
+        const date = new Date(mon); date.setDate(date.getDate() + i);
+        const b = h('button', {
+          type: 'button', class: 'plan-sd' + (d === todayDow ? ' today' : '') + (r ? ' on' : ''), onClick: () => openDay(d),
+          'aria-label': DAYS[d] + (r ? ': ' + r.name + ' alle ' + ((e && e.time) || '18:00') : ': riposo') + (d === todayDow ? ' (oggi)' : '')
+        },
+          h('span', { class: 'plan-sd-l' }, SHORT[d]),
+          h('span', { class: 'plan-sd-n num' }, String(date.getDate())),
+          h('span', { class: 'plan-sd-c' }));
+        b.style.setProperty('--rc', colorOf(r)); b.style.setProperty('--i', i);
+        strip.append(b);
+      });
+      return h('div', { class: 'plan-week plan-card' },
+        strip,
+        h('p', { class: 'plan-week-cap' }, h('span', { class: 'plan-sq sm' }, ic('calendar', 16)), h('span', {}, nw
+          ? [h('span', { class: 'muted' }, 'Prossimo: '), h('strong', {}, whenText(nw.date) + ' · ' + nw.routine.name)]
+          : h('span', { class: 'muted' }, 'Tocca un giorno per scegliere scheda e orario.'))));
+    }
+
+    // ----- sheet giorno -----
+    function openDay(d) {
+      const sch = (S().schedule = S().schedule || {});
+      const cur = sch[d];
+      let routineId = cur && routineById(cur.routineId) ? cur.routineId : null;
+      let time = (cur && cur.time) || '18:00';
+      let alarm = cur ? !!cur.alarm : true;
+      let lead = cur ? leadOf(cur) : 30;
+
+      const choices = h('div', { class: 'list plan-choices plan-sheet-list' });
+      const extra = h('div', { class: 'stack plan-day-extra' });
+      const timeInput = h('input', { class: 'input', type: 'time', value: time, 'aria-label': 'Orario', onInput: ev => { if (ev.target.value) time = ev.target.value; } });
+      const swInput = h('input', { type: 'checkbox', checked: alarm, 'aria-label': 'Ricordami', onChange: ev => { alarm = ev.target.checked; paint(); } });
+      const leadSeg = h('div', { class: 'segmented plan-lead' });
+      const leadWrap = h('div', { class: 'plan-lead-wrap' }, leadSeg);
+
+      function paint() {
+        choices.innerHTML = '';
+        const item = (id, title, sub, dot) => h('button', { type: 'button', class: 'list-item plan-choice' + (routineId === id ? ' on' : ''), onClick: () => { routineId = id; App.haptic(6); paint(); } },
+          dot,
+          h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, title), sub ? h('div', { class: 'li-sub' }, sub) : null),
+          h('span', { class: 'li-trailing plan-check' + (routineId === id ? ' on' : ''), html: icon('check', 16) }));
+        choices.append(item(null, 'Riposo', 'Nessun allenamento', h('span', { class: 'plan-sq rest' }, ic('moon', 20))));
+        routines().forEach(r => choices.append(item(r.id, r.name, `${(r.exercises || []).length === 1 ? '1 esercizio' : (r.exercises || []).length + ' esercizi'}${musclesText(r) ? ' · ' + musclesText(r) : ''}`, h('span', { class: 'plan-sq tone', style: '--tone:' + colorOf(r) }, ic('dumbbell', 20)))));
+        extra.classList.toggle('hidden', !routineId);
+        leadSeg.innerHTML = '';
+        LEADS.forEach(([n, label]) => leadSeg.append(h('button', { type: 'button', class: lead === n ? 'active' : '', onClick: () => { lead = n; paint(); } }, label)));
+        leadWrap.classList.toggle('hidden', !alarm);
+      }
+
+      extra.append(
+        h('div', { class: 'list plan-sheet-list plan-opts' },
+          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'plan-sq' }, ic('clock', 20)), h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ora')), timeInput),
+          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'plan-sq' }, ic('bell', 20)),
+            h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ricordami'), h('span', { class: 'li-sub' }, 'Avviso prima dell’allenamento')),
+            h('span', { class: 'switch' }, swInput, h('span'))),
+          leadWrap),
+        h('p', { class: 'muted plan-note' }, 'L’avviso arriva mentre l’app è aperta. Per una sveglia sempre attiva usa “Promemoria e calendario”.'));
+      const body = h('div', { class: 'stack plan-day-body' }, choices, extra);
+      if (!routines().length) body.prepend(h('p', { class: 'muted' }, 'Non hai ancora nessuna scheda. Creane una, poi assegnala a un giorno.'));
+      paint();
+
+      App.sheet({
+        title: h('span', { class: 'plan-sheet-t' }, DAYS[d]), body,
+        actions: [
+          {
+            label: 'Salva', kind: 'primary', onClick: () => {
+              if (!routineId) delete sch[d];
+              else sch[d] = { routineId, time: time || '18:00', alarm, lead };
+              save('change'); App.toast(routineId ? `${DAYS[d]} aggiornato` : `${DAYS[d]}: riposo`);
+              if (routineId && alarm && window.Notification && Notification.permission === 'default') setTimeout(() => App.toast('Abilita le notifiche per ricevere l’avviso'), 2400);
+            }
+          },
+          { label: 'Annulla', kind: 'ghost' }
+        ]
+      });
+    }
+
+    // ----- schede -----
+    function routinesBlock() {
+      const rs = routines();
+      const wrap = h('div', { class: 'plan-sec' });
+      if (!rs.length) {
+        wrap.append(h('div', { class: 'plan-empty plan-card' },
+          h('div', { class: 'plan-empty-ic', html: icon('dumbbell', 26) }),
+          h('div', { class: 'empty-title' }, 'Crea la tua prima scheda'),
+          h('p', { class: 'muted' }, 'Una scheda è l’elenco degli esercizi di un allenamento. Parti da un modello già pronto o creane una tua.'),
+          h('button', { class: 'btn primary lg plan-pill', type: 'button', onClick: openTemplates }, ic('grid', 18), 'Scegli un modello'),
+          h('button', { class: 'btn ghost', type: 'button', onClick: () => openEditor(null) }, ic('plus', 18), 'Crea da zero')));
+        return wrap;
+      }
+      wrap.append(h('div', { class: 'plan-sect-head' }, h('h2', { class: 'plan-sect-title' }, 'Le mie schede'), h('span', { class: 'plan-sect-n num' }, String(rs.length))));
+      wrap.append(h('div', { class: 'plan-rtlist' }, rs.map((r, i) => routineCard(r, i))));
+      wrap.append(h('div', { class: 'plan-newrow' },
+        h('button', { class: 'plan-new', type: 'button', onClick: () => openEditor(null) }, h('span', { class: 'plan-new-ic' }, ic('plus', 22)), h('span', {}, 'Nuova scheda')),
+        h('button', { class: 'plan-new', type: 'button', onClick: openTemplates }, h('span', { class: 'plan-new-ic' }, ic('grid', 20)), h('span', {}, 'Da un modello'))));
+      return wrap;
+    }
+
+    function routineCard(r, i) {
+      const n = (r.exercises || []).length;
+      const days = daysOfRoutine(r.id);
+      const card = h('div', { class: 'plan-rt plan-card' },
+        h('div', {
+          class: 'plan-rt-top', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + (r.name || 'scheda'),
+          onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.key === 'Enter') openEditor(r.id); }
+        },
+          h('div', { class: 'plan-rt-main' },
+            h('div', { class: 'plan-rt-title' }, r.name || 'Senza nome'),
+            h('div', { class: 'plan-rt-sub' }, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}${musclesText(r) ? ' · ' + musclesText(r) : ''}`))),
+        h('button', { class: 'icon-btn plan-rt-more', type: 'button', 'aria-label': 'Altre azioni', onClick: ev => { ev.stopPropagation(); openMenu(r); }, html: icon('dots', 20) }),
+        h('div', { class: 'plan-rt-foot' },
+          days.length ? h('div', { class: 'plan-rt-days' }, ic('calendar', 14), h('span', {}, days.join(' · '))) : h('span', { class: 'spacer' }),
+          h('button', { class: 'plan-go', type: 'button', 'aria-label': 'Inizia ' + r.name, disabled: !n, onClick: () => App.navigate('workout', { routineId: r.id }) }, ic('play', 14), 'Inizia')));
+      card.style.setProperty('--rc', colorOf(r));
+      return card;
+    }
+
+    function openMenu(r) {
+      const item = (label, ico, fn, danger) => h('button', {
+        type: 'button', class: 'list-item plan-menu-item' + (danger ? ' danger' : ''),
+        onClick: () => { sh.close(); setTimeout(fn, 120); }
+      }, h('span', { class: 'plan-sq' + (danger ? ' danger' : ''), html: icon(ico, 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, label)));
+      const sh = App.sheet({
+        title: r.name || 'Scheda',
+        body: h('div', { class: 'list plan-sheet-list' },
+          item('Modifica', 'edit', () => openEditor(r.id)),
+          item('Duplica', 'copy', () => duplicateRoutine(r)),
+          item('Elimina', 'trash', () => deleteRoutine(r), true)),
+        actions: [{ label: 'Annulla', kind: 'ghost' }]
+      });
+    }
+
+    function duplicateRoutine(r, after) {
+      const list = (S().routines = routines());
+      const copy = clone(r); copy.id = Store.uid(); copy.name = ((r.name || 'Scheda').trim() || 'Scheda') + ' (copia)';
+      list.push(copy); if (after) after();
+      save('change'); App.toast('Scheda duplicata');
+    }
+    function deleteRoutine(r, after) {
+      return App.confirm({ title: 'Eliminare la scheda?', message: `“${r.name || 'Senza nome'}” verrà eliminata e rimossa dal piano settimanale. Lo storico degli allenamenti resta intatto.`, confirmLabel: 'Elimina', danger: true }).then(ok => {
+        if (!ok) return;
+        S().routines = routines().filter(x => x.id !== r.id);
+        const sch = S().schedule || {};
+        Object.keys(sch).forEach(k => { if (sch[k] && sch[k].routineId === r.id) delete sch[k]; });
+        if (after) after();
+        save('change'); App.toast('Scheda eliminata');
+      });
+    }
+
+    // ----- modelli -----
+    function openTemplates() {
+      const sh = App.sheet({
+        title: 'Da un modello',
+        body: h('div', { class: 'stack' },
+          h('p', { class: 'muted plan-note' }, 'Schede già pronte: potrai modificarle come vuoi.'),
+          h('div', { class: 'list plan-sheet-list' }, TEMPLATES.map(t => h('button', { type: 'button', class: 'list-item plan-menu-item', onClick: () => { sh.close(); createFromTemplate(t); } },
+            h('span', { class: 'plan-sq', html: icon('dumbbell', 20) }),
+            h('div', { class: 'li-main' },
+              h('div', { class: 'li-title' }, t.name),
+              h('div', { class: 'li-sub' }, `${t.routines.length} ${t.routines.length === 1 ? 'scheda' : 'schede'} · ${t.desc}`)),
+            h('span', { class: 'li-trailing muted', html: icon('plus', 18) }))))),
+        actions: [{ label: 'Annulla', kind: 'ghost' }]
+      });
+    }
+    function createFromTemplate(t) {
+      const list = (S().routines = routines());
+      const base = list.length;
+      window.GF_makeRoutines(t).forEach((r, i) => { r.color = COLORS[(base + i) % COLORS.length]; list.push(r); });
+      firstPaint = true;
+      save('change'); App.toast(t.routines.length > 1 ? `${t.routines.length} schede create` : 'Scheda creata', { kind: 'success' });
+    }
+
+    // ----- promemoria e calendario (richiudibile) -----
+    function remindBlock() {
+      const supported = 'Notification' in window;
+      const perm = supported ? Notification.permission : 'unsupported';
+      const inner = h('div', { class: 'stack plan-remind-in' });
+      if (supported && perm === 'default') {
+        inner.append(h('button', {
+          class: 'btn secondary block', type: 'button', onClick: () => {
+            const done = () => { App.toast(Notification.permission === 'granted' ? 'Notifiche abilitate' : 'Notifiche non abilitate'); firstPaint = false; draw(); };
+            try { const r = Notification.requestPermission(done); if (r && r.then) r.then(done); } catch (e) { done(); }
+          }
+        }, ic('bell', 18), ' Abilita notifiche'));
+      } else if (supported && perm === 'granted') {
+        inner.append(h('div', { class: 'plan-ok-row' }, ic('check', 18), h('span', {}, 'Notifiche attive')));
+      }
+      if (!window.GFNative) {
+        inner.append(h('button', { class: 'btn secondary block', type: 'button', onClick: () => window.Alarms && Alarms.exportICS() }, ic('calendar', 18), ' Aggiungi al calendario (.ics)'));
+      }
+      const note = window.GFNative
+        ? 'Gli avvisi sono gestiti dal sistema e suonano anche ad app chiusa.'
+        : 'Le notifiche partono solo mentre GymFlow è aperto o in background: un sito web non può impostare sveglie di sistema. '
+        + 'Per una vera sveglia, importa il file .ics nel calendario del telefono: l’avviso suonerà anche con l’app chiusa.'
+        + (perm === 'denied' ? ' (Le notifiche sono bloccate nelle impostazioni del browser.)' : !supported ? ' (Questo browser non supporta le notifiche.)' : '');
+      inner.append(h('p', { class: 'muted plan-note' }, note));
+      const det = h('details', { class: 'plan-remind plan-card' },
+        h('summary', {}, h('span', { class: 'plan-sq plan-remind-ico', html: icon('bell', 20) }), h('span', { class: 'plan-remind-t' }, 'Promemoria e calendario'), h('span', { class: 'plan-remind-chev', html: icon('chevron-down', 18) })),
+        inner);
+      if (remindOpen) det.setAttribute('open', '');
+      det.addEventListener('toggle', () => { remindOpen = det.open; });
+      return det;
+    }
+
+    // ===== EDITOR =====
+    function openEditor(id) {
+      const r = id ? routineById(id) : null;
+      const draft = r ? clone(r) : { id: Store.uid(), name: '', color: COLORS[routines().length % COLORS.length], notes: '', exercises: [] };
+      if (!Array.isArray(draft.exercises)) draft.exercises = [];
+      editor = { draft, isNew: !r, snap: JSON.stringify(draft), rel: null };
+      armBack();
+      reorder = false; firstPaint = true; draw(); window.scrollTo(0, 0);
+    }
+
+    // tasto Indietro (Android/browser) dall'editor: torna alla lista (con conferma se ci sono modifiche) invece di uscire da Piano
+    function armBack() {
+      if (!editor) return;
+      editor.rel = App.pushBack(() => {
+        if (!editor) return;
+        editor.rel = null;
+        if (JSON.stringify(editor.draft) === editor.snap) { closeEditor(); return; }
+        App.confirm({ title: 'Scartare le modifiche?', message: 'Le modifiche a questa scheda non sono state salvate.', confirmLabel: 'Scarta', danger: true })
+          .then(ok => { if (ok) closeEditor(); else armBack(); });
+      });
+    }
+    function releaseBack() { if (editor && editor.rel) { const r = editor.rel; editor.rel = null; r(); } }
+
+    function closeEditor() { releaseBack(); editor = null; firstPaint = true; draw(); window.scrollTo(0, 0); }
+
+    function drawEditor() {
+      const { draft, isNew } = editor;
+      const dirty = () => JSON.stringify(draft) !== editor.snap;
+      const leave = () => {
+        if (!dirty()) return closeEditor();
+        App.confirm({ title: 'Scartare le modifiche?', message: 'Le modifiche a questa scheda non sono state salvate.', confirmLabel: 'Scarta', danger: true }).then(ok => { if (ok) closeEditor(); });
+      };
+      const doSave = () => {
+        const name = (draft.name || '').trim();
+        if (!name) { App.toast('Dai un nome alla scheda', { kind: 'error' }); nameInput.focus(); return; }
+        draft.name = name;
+        const list = (S().routines = routines());
+        const idx = list.findIndex(x => x.id === draft.id);
+        const copy = clone(draft);
+        if (idx >= 0) list[idx] = copy; else list.push(copy);
+        releaseBack(); editor = null; firstPaint = true;
+        save('change'); App.toast('Scheda salvata', { kind: 'success' }); window.scrollTo(0, 0);
+      };
+
+      const nameInput = h('input', { class: 'plan-name', placeholder: 'Nome scheda (es. Push, Gambe…)', value: draft.name || '', maxlength: 40, 'aria-label': 'Nome scheda', onInput: ev => { draft.name = ev.target.value; } });
+      const notes = h('textarea', { class: 'input', rows: 2, placeholder: 'Note (facoltative)', 'aria-label': 'Note', onInput: ev => { draft.notes = ev.target.value; } });
+      notes.value = draft.notes || '';
+
+      const swatches = h('div', { class: 'plan-swatches', role: 'radiogroup', 'aria-label': 'Colore' });
+      const paintSw = () => {
+        swatches.innerHTML = '';
+        COLORS.forEach(c => swatches.append(h('button', {
+          type: 'button', class: 'plan-swatch' + (draft.color === c ? ' on' : ''), style: { background: c, color: c }, role: 'radio', 'aria-checked': draft.color === c ? 'true' : 'false', 'aria-label': 'Colore ' + c,
+          onClick: () => { draft.color = c; App.haptic(6); paintSw(); }
+        })));
+      };
+      paintSw();
+
+      const exList = h('div', { class: 'plan-exlist' });
+      const countEl = h('div', { class: 'plan-sect-head plan-ed-count' });
+      const reorderBtn = h('button', { class: 'btn ghost sm plan-reorder', type: 'button', onClick: () => { reorder = !reorder; paintEx(); } });
+      function paintEx(flash) {
+        exList.innerHTML = '';
+        const n = draft.exercises.length;
+        countEl.replaceChildren(h('span', { class: 'plan-sect-title' }, 'Esercizi'), n ? h('span', { class: 'plan-sect-n num' }, String(n)) : '');
+        reorderBtn.textContent = reorder ? 'Fine' : 'Riordina';
+        reorderBtn.classList.toggle('hidden', n < 2);
+        exList.classList.toggle('reorder', reorder);
+        exList.classList.toggle('plan-card', n > 0);
+        if (!n) exList.append(h('div', { class: 'plan-ex-empty plan-card' }, h('span', { class: 'plan-sq' }, ic('dumbbell', 20)), h('span', { class: 'muted' }, 'Nessun esercizio: aggiungine uno per iniziare.')));
+        draft.exercises.forEach((ex, i) => {
+          const el = exRow(ex, i, n);
+          if (flash === i) el.classList.add('plan-flash');
+          exList.append(el);
+        });
+      }
+      function move(i, dir) {
+        const j = i + dir, a = draft.exercises;
+        if (j < 0 || j >= a.length) return;
+        [a[i], a[j]] = [a[j], a[i]]; App.haptic(8); paintEx(j);
+      }
+      function specText(ex) {
+        return `${ex.sets}×${ex.reps}` + (ex.weight ? ' · ' + App.fmt.weight(ex.weight) : '');
+      }
+      function exRow(ex, i, n) {
+        const info = Store.exercise(ex.exId);
+        const sub = [info.muscle !== 'Altro' ? info.muscle : '', info.equipment].filter(Boolean).join(' · ');
+        const row = h('div', {
+          class: 'plan-xr', role: reorder ? null : 'button', tabindex: reorder ? null : '0', 'aria-label': reorder ? null : 'Modifica ' + info.name,
+          onClick: () => { if (!reorder) editEx(ex); }, onKeydown: ev => { if (!reorder && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); editEx(ex); } }
+        },
+          h('span', { class: 'plan-sq' }, ic('dumbbell', 20)),
+          h('div', { class: 'plan-xr-name' }, h('div', { class: 'plan-xr-title' }, info.name), h('div', { class: 'muted plan-cap' }, sub)),
+          reorder
+            ? h('div', { class: 'plan-xr-tools' },
+              h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sposta su', disabled: i === 0, onClick: () => move(i, -1), html: icon('arrow-up', 18) }),
+              h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sposta giù', disabled: i === n - 1, onClick: () => move(i, 1), html: icon('arrow-down', 18) }),
+              h('button', { class: 'icon-btn plan-del', type: 'button', 'aria-label': 'Rimuovi esercizio', onClick: () => { draft.exercises.splice(i, 1); paintEx(); }, html: icon('trash', 18) }))
+            : h('span', { class: 'plan-xr-spec num' }, specText(ex)));
+        return row;
+      }
+      const labeled = (ico, t, el) => h('label', { class: 'plan-fld' }, h('span', { class: 'plan-cap muted plan-fld-l' }, ic(ico, 14), t), el);
+      function editEx(ex) {
+        const info = Store.exercise(ex.exId);
+        const wLabel = Store.unit();
+        const body = h('div', { class: 'plan-ex-grid' },
+          labeled('layers', 'Serie', stepper(ex.sets, { min: 1, max: 20, label: 'serie', onChange: v => { ex.sets = v; } })),
+          labeled('refresh', 'Ripetizioni', stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
+          labeled('scale', 'Peso (' + wLabel + ')', stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } })),
+          labeled('timer', 'Recupero (s)', stepper(ex.rest == null ? 90 : ex.rest, { min: 0, max: 600, step: 15, label: 'recupero in secondi', onChange: v => { ex.rest = v; } })));
+        const sh = App.sheet({
+          title: info.name, body, onClose: () => paintEx(),
+          actions: [
+            { label: 'Fatto', kind: 'primary' },
+            { label: 'Rimuovi dalla scheda', kind: 'ghost', onClick: () => { const k = draft.exercises.indexOf(ex); if (k >= 0) draft.exercises.splice(k, 1); } }
+          ]
+        });
+        const rm = sh.el.querySelector('.sheet-actions .btn:last-child'); if (rm) rm.classList.add('plan-soft-danger');
+      }
+
+      function defaultEx(exId) {
+        let weight = 0;
+        try { const l = Store.lastSets(exId).find(s => s.type !== 'warmup'); if (l && l.weight) weight = l.weight; } catch (e) { }
+        return { exId, sets: 3, reps: 10, weight, rest: S().settings.restDefault || 90 };
+      }
+      const addEx = () => App.pickExercise({
+        multi: true, title: 'Aggiungi esercizi', selected: [],
+        onPick: ids => { (ids || []).forEach(id => draft.exercises.push(defaultEx(id))); paintEx(draft.exercises.length - 1); setTimeout(() => { const l = exList.lastElementChild; l && l.scrollIntoView && l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); }
+      });
+      paintEx();
+
+      container.append(h('div', { class: 'plan-root plan-editor stack plan-enter' },
+        h('div', { class: 'row plan-ed-top' },
+          h('button', { class: 'btn ghost sm', type: 'button', onClick: leave }, ic('chevron-left', 16), ' Piano'),
+          h('span', { class: 'spacer' }),
+          h('button', { class: 'btn ghost sm plan-save', type: 'button', onClick: doSave }, 'Salva')),
+        h('h1', { class: 'large-title plan-title' }, isNew ? 'Nuova scheda' : 'Modifica scheda'),
+        h('div', { class: 'plan-head-card plan-card' },
+          nameInput, swatches,
+          h('details', { class: 'plan-more' }, h('summary', {}, ic('notes', 16), 'Note'), h('div', { class: 'plan-more-in' }, notes))),
+        h('div', { class: 'row plan-ex-head' }, countEl, h('span', { class: 'spacer' }), reorderBtn),
+        exList,
+        h('button', { class: 'plan-new plan-add', type: 'button', onClick: addEx }, h('span', { class: 'plan-new-ic' }, ic('plus', 22)), h('span', {}, 'Aggiungi esercizi')),
+        h('button', { class: 'btn primary lg block plan-pill', type: 'button', onClick: doSave }, ic('check', 18), 'Salva scheda'),
+        isNew ? null : h('div', { class: 'grid-2 plan-ed-more' },
+          h('button', { class: 'btn ghost', type: 'button', onClick: () => duplicateRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }) }, ic('copy', 18), 'Duplica'),
+          h('button', { class: 'btn ghost plan-del-btn', type: 'button', onClick: () => deleteRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }) }, ic('trash', 18), 'Elimina'))));
+      if (isNew) setTimeout(() => { try { nameInput.focus({ preventScroll: true }); } catch (e) { } }, 350);
+    }
+
+    draw();
+    return () => { unsub(); releaseBack(); };
+  }
+
+  App.registerView('plan', { render });
+})();

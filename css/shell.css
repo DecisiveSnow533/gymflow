@@ -1,0 +1,42 @@
+/* GymFlow — shell: barra "allenamento in corso", transizioni tra schermate, schermate a tutto schermo. (file di coordinamento) */
+
+/* Transizione d'ingresso: dissolvenza + 6px, sobria */
+@keyframes gf-screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#view > .screen { animation: gf-screen-in .22s ease-out both; }
+
+/* Workout e benvenuto: a tutto schermo, senza tab bar (solo mobile) */
+@media (max-width: 899px) {
+  body[data-view="workout"] .tabbar,
+  body[data-view="welcome"] .tabbar { display: none; }
+  body[data-view="workout"], body[data-view="welcome"] { --tabbar-h: 0px; }
+}
+
+/* Barra live: piatta, una sola riga */
+.livebar {
+  position: fixed; z-index: 60;
+  left: 12px; right: 12px;
+  bottom: calc(var(--tabbar-h, 0px) + var(--safe-b, 0px) + 8px);
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px; min-height: 48px;
+  border: 0; border-radius: 999px; cursor: pointer; text-align: left; font: inherit;
+  color: var(--accent-fg, #fff); background: var(--accent);
+  transform: translateY(12px); opacity: 0; pointer-events: none;
+  transition: transform .22s ease-out, opacity .2s ease-out;
+}
+.livebar.show { transform: none; opacity: 1; pointer-events: auto; }
+.livebar:active { opacity: .85; }
+.livebar-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; animation: gf-pulse 1.8s ease-in-out infinite; }
+@keyframes gf-pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+.livebar-main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.livebar-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.livebar-sub { font-size: 12px; opacity: .8; }
+.livebar-time { font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; }
+.livebar-go { display: grid; place-items: center; opacity: .9; }
+body.has-live #view { padding-bottom: 60px; }
+@media (min-width: 900px) {
+  .livebar { left: calc(var(--sidebar-w, 0px) + 16px); right: auto; width: 360px; bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #view > .screen { animation: none; }
+  .livebar, .livebar-dot { transition: none; animation: none; }
+}
