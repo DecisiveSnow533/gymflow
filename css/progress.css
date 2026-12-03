@@ -176,3 +176,12 @@
   .prog-empty-actions { flex-direction: row; align-items: center; }
 }
 @media (prefers-reduced-motion: reduce) { .prog-body.prog-enter > * { animation: none; } .prog-btn, .prog-mchip, .prog-row, .prog-hrow { transition: none; } }
+
+/* ===== rifinitura minimale: meno icone e riquadri ===== */
+.prog-stat-top .prog-ic { display: none; }                 /* riquadri statistiche: solo numero, etichetta e andamento */
+.prog-stat-top { justify-content: flex-end; min-height: 0; }
+.prog-stat-val { font-size: 30px; }
+.prog-stat-lab { font-size: 13px; font-weight: 600; }
+.prog-list .prog-row > .prog-ic { display: none; }          /* righe di elenco senza icona */
+.prog-row { padding-left: 18px; }
+.prog-list .prog-row + .prog-row::before { left: 18px; }

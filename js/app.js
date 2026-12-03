@@ -84,6 +84,7 @@
       if (backStack.length) { history.back(); return true; }          // la popstate chiude l'elemento in cima
       const { name, params } = parseHash();
       if (name === 'home' || name === 'welcome' || !views[name]) return false;
+      popNext = true;
       if (name === 'workout' && params.summary && history.length > 1) { history.back(); return true; }
       navigate('home');
       return true;
@@ -217,13 +218,16 @@
     return 'fade';
   }
   let firstRoute = true;
+  let popNext = false;          // la prossima navigazione arriva dal tasto Indietro: scorre di lato ("pop")
 
   function route() {
     const { name: rawName, params } = parseHash();
     const name = rawName;
     if (name !== 'welcome' && views.welcome && needsOnboarding()) { location.replace('#/welcome'); return; }
     const v = views[name] || views.home, next = views[name] ? name : 'home', prev = currentName;
-    const kind = firstRoute ? null : transitionKind(prev, next); firstRoute = false;
+    let kind = firstRoute ? null : transitionKind(prev, next); firstRoute = false;
+    if (popNext && kind) kind = 'pop';
+    popNext = false;
     const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
     currentName = next;
@@ -237,7 +241,7 @@
     if (manual) {
       old.classList.add('leaving', 'dir-' + kind);
       old.style.top = (-window.scrollY) + 'px';          // resta visivamente dov'era anche se la pagina era scrollata
-      setTimeout(() => old.remove(), 420);
+      setTimeout(() => old.remove(), kind === 'pop' ? 380 : 420);
     } else root.innerHTML = '';
     // 'no-rise' = niente ingresso a cascata dei figli (altrimenti ripartirebbe a fine transizione: la pagina "si ricaricherebbe")
     const screen = h('section', { class: 'screen' + (manual ? ' no-rise entering dir-' + kind : ''), 'data-view': currentName });
@@ -260,7 +264,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack,
-    VERSION: '1.2.0',
+    VERSION: '1.3.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

@@ -1,8 +1,10 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "notes": [
-    "Icone più chiare per gli esercizi ai cavi",
-    "Sagoma del corpo più realistica",
-    "Nuovo aspetto delle schermate e barra in basso con sole icone"
+    "Nuova sagoma del corpo, più semplice: il colore dice quanto hai allenato",
+    "Il tasto Indietro torna alla schermata precedente, con animazione laterale",
+    "Calendario della settimana da trascinare col dito",
+    "Profilo e Progressi più ordinati",
+    "Costanza contata in allenamenti"
   ]
 }

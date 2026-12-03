@@ -165,3 +165,28 @@
 [data-theme="dark"] .set-preset.is-graphite .set-dot { color: #0E0F13; }
 [data-theme="dark"] .set-preset.is-graphite .set-dot svg { filter: none; }
 @media (hover: hover) { .set-wipe:hover { background: var(--fill); } }
+
+/* ===== rifinitura minimale: meno riquadri, meno colore, più ordine ===== */
+/* profilo: niente card, numeri in linea senza riquadri */
+.set-profile { padding: 4px 2px 0; background: none; box-shadow: none; }
+.set-stats { gap: 0; margin-top: 18px; padding: 14px 0 2px; border-top: 1px solid var(--sep); }
+.set-stat { padding: 0 12px; background: none; border-radius: 0; justify-content: flex-start; }
+.set-stat:first-child { padding-left: 2px; }
+.set-stat + .set-stat { box-shadow: inset 1px 0 0 var(--sep); }
+.set-stat-val { font-size: 26px; }
+/* icone delle righe: solo il tratto, senza riquadro colorato */
+.screen[data-view="settings"] .li-icon:not(.danger) { width: 24px; height: 24px; background: transparent; color: var(--fg-2); border-radius: 0; }
+.screen[data-view="settings"] .li-icon.danger { width: 24px; height: 24px; background: transparent; border-radius: 0; }
+.screen[data-view="settings"] .list-item + .list-item:has(> .li-icon)::before { left: 54px; }
+/* tema: anteprime più basse e discrete */
+.set-themes { gap: 10px; }
+.set-theme { gap: 8px; }
+.set-theme-prev { height: 58px; border-radius: 14px; }
+.set-theme-l { font-size: 13px; }
+/* colori: una sola riga di cerchi piccoli, il nome è già a destra del titolo */
+.set-presets { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.set-preset { gap: 0; }
+.set-preset-l { display: none; }
+.set-dot { width: 30px; height: 30px; }
+.set-dot svg { width: 14px; height: 14px; }
+.set-dot::after { inset: -4px; border-width: 2px; }

@@ -52,22 +52,24 @@ html[data-theme="dark"] .bm-dot.on { background: color-mix(in srgb, var(--bm-red
   margin: 12px auto 6px;
 }
 .bm-fig { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-.bm-svg { width: 100%; height: auto; max-height: 380px; overflow: visible; }
+.bm-svg { width: 100%; height: auto; max-height: 360px; overflow: visible; }
 .bm-cap { font-size: 12.5px; font-weight: 600; letter-spacing: .01em; color: var(--fg-2); }
 
-/* 1) corpo pieno e liscio: il bordo spesso e arrotondato chiude gli spazi tra i poligoni */
-.bm-sil polygon { fill: var(--bm-base); stroke: var(--bm-base); stroke-width: 2.6; stroke-linejoin: round; }
-.bm-sil { filter: drop-shadow(0 1.5px 2px color-mix(in srgb, var(--fg) 16%, transparent)); }
-/* 2) muscoli lavorati: macchie rosse morbide (l'intensità è --t) */
-.bm-hot { filter: blur(.55px); }
+/* figura: parti neutre e muscoli in grigio chiaro, i muscoli lavorati diventano rossi (intensità --t) */
+.bm-n, .bm-m { fill: var(--bm-base); stroke: none; }
+.bm-hair { fill: color-mix(in srgb, var(--fg) 22%, var(--bm-base)); }
+.bm-border { fill: none; stroke: color-mix(in srgb, var(--fg) 14%, var(--bm-base)); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .bm-m {
-  fill: var(--bm-red); stroke: var(--bm-red); stroke-width: .8; stroke-linejoin: round;
-  fill-opacity: var(--t, 0); stroke-opacity: var(--t, 0);
-  transition: fill-opacity .6s ease var(--d, 0ms), stroke-opacity .6s ease var(--d, 0ms);
+  fill: color-mix(in srgb, var(--bm-red) calc(var(--t, 0) * 100%), var(--bm-base));
+  transition: fill .6s ease var(--d, 0ms);
 }
-/* 3) tratti sottili: definizione dei muscoli, discreta */
-.bm-seam polygon { fill: none; stroke: color-mix(in srgb, var(--fg) 34%, var(--bm-base)); stroke-width: .35; stroke-linejoin: round; opacity: .55; }
-html[data-theme="dark"] .bm-seam polygon { opacity: .5; stroke: color-mix(in srgb, #000 50%, var(--bm-base)); }
+@supports not (fill: color-mix(in srgb, red 50%, blue)) { .bm-m.on { fill: var(--bm-red); } }
+
+/* legenda minima */
+.bm-scale { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--fg-2); }
+.bm-grad { display: block; width: 96px; height: 6px; border-radius: 3px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bm-red) 30%, var(--bm-base)), var(--bm-red)); }
+.bm-sub[hidden] { display: none; }
 
 /* ---------- Legenda ---------- */
 .bm-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 14px; font-size: 13px; font-weight: 600; color: var(--fg-2); }

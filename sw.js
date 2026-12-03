@@ -1,5 +1,5 @@
 /* GymFlow service worker: cache-first offline, aggiornamento in background. */
-const CACHE = 'gymflow-v5';
+const CACHE = 'gymflow-v6';
 const ASSETS = [
   './', 'index.html', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'css/theme.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/shell.css', 'css/glass.css', 'css/modern.css', 'css/responsive.css', 'css/bodymap.css', 'css/update.css',

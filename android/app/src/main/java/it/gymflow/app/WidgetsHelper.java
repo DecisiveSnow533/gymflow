@@ -233,12 +233,12 @@ public final class WidgetsHelper {
 
   static RemoteViews buildStreak(Context ctx, Model m) {
     RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_streak);
-    int n = m.streak;
+    int n = m.runN;
     rv.setTextViewText(R.id.st_num, String.valueOf(n));
-    rv.setTextViewText(R.id.st_caption, n == 0 ? "Inizia questa settimana" : n == 1 ? "settimana di fila" : "settimane di fila");
+    rv.setTextViewText(R.id.st_caption, n == 0 ? "Inizia questa settimana" : n == 1 ? "allenamento" : "allenamenti");
     if (n > 0) {
-      // come in Home: hue 40 -> 0 e alpha 0.12 -> 0.48 al crescere da 0 a 12 settimane
-      double t = Math.min(n / 12.0, 1.0);
+      // come in Home: hue 40 -> 0 al crescere da 0 a 30 allenamenti
+      double t = Math.min(n / 30.0, 1.0);
       float hue = Math.round(40 - 40 * Math.pow(t, 0.8));
       float alpha = (float) (0.08 + 0.26 * t);   // velo morbido: il testo resta leggibile
       // colore pieno + alpha della view (setColorFilter con alpha nel colore non darebbe un velo trasparente)
@@ -250,7 +250,7 @@ public final class WidgetsHelper {
       rv.setViewVisibility(R.id.st_tint, View.GONE);
       rv.setInt(R.id.st_icon, "setColorFilter", ContextCompat.getColor(ctx, R.color.widget_flame_idle));
     }
-    rv.setContentDescription(R.id.st_root, n + (n == 1 ? " settimana di fila" : " settimane di fila"));
+    rv.setContentDescription(R.id.st_root, "Costanza: " + n + (n == 1 ? " allenamento" : " allenamenti"));
     rv.setOnClickPendingIntent(R.id.st_root, open(ctx, 200, "progress"));
     return rv;
   }
@@ -319,8 +319,8 @@ public final class WidgetsHelper {
   static final class Model {
     // widget "Prossimo allenamento"
     String label = "", title = "", sub = "", cta = "", route = "home";
-    // widget "Costanza"
-    int streak;
+    // widget "Costanza": settimane di fila e allenamenti fatti in quelle settimane (mostrati)
+    int streak, runN;
     // widget "Settimana"
     int weekDone, weekGoal;
     final Day[] days = new Day[7];   // lunedi' -> domenica
@@ -387,7 +387,11 @@ public final class WidgetsHelper {
       // costanza: settimane consecutive con almeno una sessione, dalla corrente (o dalla precedente se ancora vuota)
       Calendar w = (Calendar) mon.clone();
       if (!weeks.contains(key(w))) w.add(Calendar.DAY_OF_MONTH, -7);
-      while (weeks.contains(key(w)) && m.streak < 520) { m.streak++; w.add(Calendar.DAY_OF_MONTH, -7); }
+      while (weeks.contains(key(w)) && m.streak < 520) {
+        m.streak++;
+        for (int i = 0; i < 7; i++) { Calendar c = (Calendar) w.clone(); c.add(Calendar.DAY_OF_MONTH, i); Integer n = perDay.get(key(c)); if (n != null) m.runN += n; }
+        w.add(Calendar.DAY_OF_MONTH, -7);
+      }
 
       // allenamento in corso
       JSONObject active = root.optJSONObject("active");

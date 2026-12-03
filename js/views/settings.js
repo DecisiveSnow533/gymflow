@@ -36,17 +36,6 @@
     } else el.textContent = String(v);
   }
 
-  /** settimane consecutive con almeno un allenamento (la settimana in corso non spezza la serie) */
-  function weekStreak(sessions) {
-    const prev = d => new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7);
-    const weeks = new Set(sessions.map(x => Store.startOfWeek(x.date).getTime()));
-    let w = Store.startOfWeek(new Date());
-    if (!weeks.has(w.getTime())) w = prev(w);
-    let n = 0;
-    while (weeks.has(w.getTime())) { n++; w = prev(w); }
-    return n;
-  }
-
   function render(root) {
     const syncs = [];
     const sync = () => syncs.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
@@ -105,7 +94,7 @@
     const profileSub = h('div', { class: 'set-profile-sub' });
     function avatarFor(name) { const i = initials(name); if (i) avatar.textContent = i; else avatar.innerHTML = Icons.svg('user', 28); }
     const stat = lbl => { const v = h('div', { class: 'set-stat-val num' }, '0'); return { v, el: h('div', { class: 'set-stat' }, v, h('div', { class: 'set-stat-lbl' }, lbl)) }; };
-    const stW = stat('Allenamenti'), stR = stat('Record'), stS = stat('Settimane di fila');
+    const stW = stat('Allenamenti'), stR = stat('Record'), stS = stat('Ore');
     const stats = h('div', { class: 'set-stats' }, stW.el, stR.el, stS.el);
     syncs.push(() => {
       if (document.activeElement !== nameInput) nameInput.value = S().name || '';
@@ -118,7 +107,7 @@
       profileSub.textContent = ss.length + (ss.length === 1 ? ' allenamento' : ' allenamenti') + ' · da ' + since;
       setNum(stW.v, ss.length);
       setNum(stR.v, ss.reduce((n, x) => n + ((x.prs && x.prs.length) || 0), 0));
-      setNum(stS.v, weekStreak(ss));
+      setNum(stS.v, Math.round(ss.reduce((n, x) => n + (x.durationSec || 0), 0) / 3600));
     });
     const profile = h('div', { class: 'card set-profile' },
       h('div', { class: 'set-profile-top' }, avatar,

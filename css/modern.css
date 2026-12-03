@@ -149,8 +149,11 @@ html[data-theme="dark"] #ambient {
   #view > .screen.no-rise.leaving.dir-up  { animation: gf-g-dim .38s cubic-bezier(.2, .8, .2, 1) both !important; }
   #view > .screen.no-rise.entering.dir-up { position: relative; z-index: 3; animation: gf-e-up .38s cubic-bezier(.2, .8, .2, 1) both !important; }
   /* chiusura: il pannello scende e rivela la pagina sotto */
-  #view > .screen.no-rise.leaving.dir-down  { z-index: 3; animation: gf-g-down .34s cubic-bezier(.5, 0, .9, .5) both !important; }
-  #view > .screen.no-rise.entering.dir-down { animation: gf-e-back .34s ease-out both !important; }
+  #view > .screen.no-rise.leaving.dir-down  { z-index: 3; animation: gf-g-down .36s cubic-bezier(.2, .8, .2, 1) both !important; }
+  #view > .screen.no-rise.entering.dir-down { animation: gf-e-back .36s cubic-bezier(.2, .8, .2, 1) both !important; }
+  /* tasto Indietro: la pagina scorre via di lato (verso destra), quella sotto rientra da sinistra con un leggero parallasse */
+  #view > .screen.no-rise.leaving.dir-pop  { z-index: 3; min-height: 100vh; min-height: 100dvh; background: var(--bg); box-shadow: -10px 0 30px rgba(0, 0, 0, .12); animation: gf-g-pop .34s cubic-bezier(.2, .8, .2, 1) both !important; }
+  #view > .screen.no-rise.entering.dir-pop { animation: gf-e-pop .34s cubic-bezier(.2, .8, .2, 1) both !important; }
 
   @keyframes gf-g-l { to { opacity: 0; transform: translate3d(-12px, 0, 0); } }
   @keyframes gf-g-r { to { opacity: 0; transform: translate3d(12px, 0, 0); } }
@@ -158,10 +161,12 @@ html[data-theme="dark"] #ambient {
   @keyframes gf-e-r { from { opacity: 0; transform: translate3d(18px, 0, 0); } }
   @keyframes gf-e-l { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
   @keyframes gf-e-f { from { opacity: 0; } }
-  @keyframes gf-g-dim  { to { transform: scale(.95); opacity: .55; } }
+  @keyframes gf-g-dim  { to { transform: scale(.97); opacity: .6; } }
   @keyframes gf-e-up   { from { transform: translate3d(0, 100vh, 0); } }
   @keyframes gf-g-down { to { transform: translate3d(0, 100vh, 0); } }
-  @keyframes gf-e-back { from { transform: scale(.95); opacity: .55; } }
+  @keyframes gf-e-back { from { transform: scale(.97); opacity: .6; } }
+  @keyframes gf-g-pop { to { transform: translate3d(100%, 0, 0); } }
+  @keyframes gf-e-pop { from { transform: translate3d(-28%, 0, 0); opacity: .6; } }
 
   /* ingresso morbido dei contenuti alla PRIMA apertura dell'app (breve, leggero) */
   #view > .screen > * { animation: gf-rise .36s cubic-bezier(.2, .8, .2, 1) both; }

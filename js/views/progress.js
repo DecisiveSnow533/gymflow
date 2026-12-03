@@ -361,7 +361,7 @@
   }
 
   function buildRecords() {
-    const all = recordList(), rows = all.slice(0, 5);
+    const all = recordList(), rows = all.slice(0, 3);
     let wrap;
     const link = all.length ? h('button', { class: 'prog-link', type: 'button', onClick: () => wrap.dispatchEvent(new CustomEvent('prog-tab', { bubbles: true, detail: { tab: 'exercises' } })) }, 'Vedi tutti') : null;
     if (!rows.length) { wrap = sect('Record', link, h('div', { class: 'prog-card' }, h('p', { class: 'prog-sect-empty' }, 'Il tuo primo allenamento stabilirà i tuoi primi record.'))); return wrap; }
@@ -414,7 +414,7 @@
     });
     const heatEl = h('div', { class: 'prog-chart' });
     const legend = h('div', { class: 'prog-heat-leg' }, h('span', {}, 'Meno'), [0, .3, .52, .76, 1].map(o => h('i', { style: o ? { background: 'var(--accent)', opacity: String(o) } : { background: 'var(--fill)' } })), h('span', {}, 'Più'));
-    box.append(sect('Costanza', h('span', { class: 'prog-sect-sub' }, `${days} ${days === 1 ? 'giorno' : 'giorni'} in 12 settimane`), h('div', { class: 'prog-card' }, heatEl, legend)));
+    box.append(sect('Giorni di allenamento', h('span', { class: 'prog-sect-sub' }, `${days} ${days === 1 ? 'giorno' : 'giorni'} in 12 settimane`), h('div', { class: 'prog-card' }, heatEl, legend)));
     Charts.heat(heatEl, heatMap, { weeks: 12, unit: Store.unit(), animate, emptyText: 'Nessun dato' });
 
     box.append(buildWeight(animate));
