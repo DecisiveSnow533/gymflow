@@ -258,7 +258,9 @@
     }
 
     show(0);
-    return () => { timers.forEach(clearTimeout); };
+    // tasto Indietro di Android: torna al passo precedente (finché la guida non è conclusa)
+    App.welcomeBack = () => { if (!st.finished && st.step > 0) { back(); return true; } return false; };
+    return () => { timers.forEach(clearTimeout); App.welcomeBack = null; };
   }
 
   App.registerView('welcome', { render });

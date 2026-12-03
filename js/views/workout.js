@@ -202,7 +202,7 @@
     const S = Store.state;
     const root = h('div', { class: 'wk-root wk-start' });
     root.append(h('div', { class: 'wk-start-top' },
-      h('button', { class: 'wk-min', type: 'button', 'aria-label': 'Indietro', onClick: () => App.navigate('home') }, ic('chevron-left', 22))));
+      h('button', { class: 'wk-min', type: 'button', 'aria-label': 'Indietro', onClick: () => App.goBack('home') }, ic('chevron-left', 22))));
     const sched = Store.entryOn(new Date());   // eccezione di oggi oppure piano settimanale
     const tr = sched && S.routines.find(r => r.id === sched.routineId);
     const setsOf = r => (r.exercises || []).reduce((t, e) => t + (e.sets || 0), 0);
@@ -295,7 +295,7 @@
     const finTop = h('button', { class: 'wk-finish', type: 'button', onClick: finish }, 'Termina');
     const head = h('header', { class: 'wk-head' },
       h('div', { class: 'wk-head-top' },
-        h('button', { class: 'wk-min', type: 'button', 'aria-label': 'Minimizza: l\'allenamento resta attivo', onClick: () => App.navigate('home') }, ic('chevron-down', 22)),
+        h('button', { class: 'wk-min', type: 'button', 'aria-label': 'Minimizza: l\'allenamento resta attivo', onClick: () => App.goBack('home') }, ic('chevron-down', 22)),
         h('div', { class: 'wk-head-title' }, clockEl, h('div', { class: 'wk-head-name' }, h('span', { class: 'wk-pip' }), nameEl, statEl)),
         finTop),
       h('div', { class: 'wk-prog', role: 'progressbar', 'aria-label': 'Avanzamento serie' }, barEl));
@@ -821,7 +821,7 @@
     }
     if (data.fromHistory) {
       // riepilogo riaperto dallo storico: "Chiudi" torna dov'eri; l'eliminazione (prima nella vecchia scheda) sta qui
-      const back = () => { if (history.length > 1) history.back(); else App.navigate('home'); };
+      const back = () => App.goBack('home');
       root.append(h('button', { class: 'wk-cta wk-done-btn', type: 'button', onClick: back }, ic('check', 18), 'Chiudi'));
       root.append(h('button', { class: 'wk-link wk-more', type: 'button', onClick: () => {
         App.confirm({ title: 'Eliminare l\'allenamento?', message: 'Verrà rimosso dallo storico e dai grafici. L\'operazione non si può annullare.', confirmLabel: 'Elimina', danger: true })

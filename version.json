@@ -1,8 +1,7 @@
 {
-  "version": "1.5.0",
+  "version": "1.5.1",
   "notes": [
-    "Piano più ordinato: le schede in un unico elenco, con il + per crearne di nuove",
-    "Logo nel colore che hai scelto, anche all'apertura e nel pop-up",
-    "Animazione leggera quando cambi pagina"
+    "Sistemate le frecce per tornare indietro: ora riportano sempre alla pagina giusta",
+    "Il tasto Indietro di Android funziona anche nella guida iniziale"
   ]
 }

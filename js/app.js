@@ -61,6 +61,10 @@
   // pushBack(fn) aggiunge una voce alla history; se l'utente preme Indietro viene chiamata fn (che chiude l'elemento).
   // Il valore restituito va chiamato quando l'elemento si chiude da solo (pulsante, azione): toglie la voce senza cambiare pagina.
   const backStack = []; let ignorePop = 0;
+  // indirizzo da mantenere quando si toglie una voce "invisibile": se nel frattempo la pagina ha cambiato indirizzo
+  // (es. Progressi: dal dettaglio esercizio si torna all'elenco), tornando indietro si finirebbe sull'indirizzo VECCHIO
+  // e la pagina riaprirebbe ciò che si è appena chiuso. Qui lo si rimette e si ignora il cambio di hash che ne deriva.
+  let keepUrl = null, skipHashUrl = null, skipTimer = 0;
   function pushBack(fn) {
     const id = Date.now() + Math.random();
     backStack.push({ id, fn }); history.pushState({ gfBack: id }, '');
@@ -69,13 +73,25 @@
       backStack.splice(i, 1);
       // dopo un istante: se nel frattempo si è navigato altrove (es. la sheet apre un'altra pagina) la voce non è più in cima
       // e NON si torna indietro (cambierebbe pagina); altrimenti si toglie la voce senza che l'utente se ne accorga
-      setTimeout(() => { if (history.state && history.state.gfBack === id) { ignorePop++; history.back(); } }, 0);
+      setTimeout(() => { if (history.state && history.state.gfBack === id) { ignorePop++; keepUrl = location.href; history.back(); } }, 0);
     };
   }
   window.addEventListener('popstate', () => {
-    if (ignorePop > 0) { ignorePop--; return; }
+    if (ignorePop > 0) {
+      ignorePop--;
+      if (keepUrl && location.href !== keepUrl) {
+        history.replaceState(history.state, '', keepUrl);
+        skipHashUrl = keepUrl; clearTimeout(skipTimer); skipTimer = setTimeout(() => { skipHashUrl = null; }, 400);
+      }
+      keepUrl = null;
+      return;
+    }
     const top = backStack.pop(); if (top) top.fn();
   });
+  function onHashChange() {
+    if (skipHashUrl && location.href === skipHashUrl) { skipHashUrl = null; return; }   // cambio dovuto alla voce tolta: la pagina è già giusta
+    route();
+  }
 
   // Tasto Indietro di Android (chiamato da MainActivity): true = gestito nell'app, false = l'app può andare in secondo piano.
   // Ordine: 1) chiude sheet / editor / pop-up aperti  2) esce da una schermata secondaria  3) da qualsiasi pagina torna alla Home
@@ -83,9 +99,16 @@
     try {
       if (backStack.length) { history.back(); return true; }          // la popstate chiude l'elemento in cima
       const { name, params } = parseHash();
-      if (name === 'home' || name === 'welcome' || !views[name]) return false;
+      if (name === 'welcome') {
+        // guida iniziale: Indietro torna al passo precedente; se la si stava rivedendo dal Profilo, al passo 1 si torna lì
+        if (typeof App.welcomeBack === 'function' && App.welcomeBack()) return true;
+        if (Store.state.settings.onboarded) { goBack('home'); return true; }
+        return false;
+      }
+      if (name === 'home' || !views[name]) return false;
+      // allenamento / riepilogo: come le frecce nella schermata, si torna alla pagina da cui si era arrivati
+      if (name === 'workout') { goBack('home'); return true; }
       popNext = true;
-      if (name === 'workout' && params.summary && history.length > 1) { history.back(); return true; }
       navigate('home');
       return true;
     } catch (e) { return false; }
@@ -219,6 +242,13 @@
   }
   let firstRoute = true;
   let popNext = false;          // la prossima navigazione arriva dal tasto Indietro: scorre di lato ("pop")
+  let prevPage = null;          // pagina da cui si è arrivati (nome), per le frecce "indietro" dentro le schermate
+  /** freccia "indietro" di una schermata: torna alla pagina precedente dell'app (o alla Home se non ce n'è una) */
+  function goBack(fallback) {
+    const cur = parseHash().name;
+    if (prevPage && prevPage !== cur && history.length > 1) { popNext = true; history.back(); }
+    else { popNext = true; navigate(fallback || 'home'); }
+  }
 
   function route() {
     const { name: rawName, params } = parseHash();
@@ -230,6 +260,7 @@
     popNext = false;
     const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+    if (prev !== next) prevPage = prev;
     currentName = next;
     if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
     const root = $('#view');
@@ -263,8 +294,8 @@
   }
 
   const App = {
-    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack,
-    VERSION: '1.5.0',
+    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack,
+    VERSION: '1.5.1',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,
@@ -274,7 +305,7 @@
       if (!Store.state.settings.prsV2) Store.recomputePRs();   // migrazione: record anche per gli allenamenti già salvati
       buildTabbar(); buildLive();
       Store.on((s, reason) => { if (reason === 'session' || reason === 'active' || reason === 'import' || reason === 'reset') updateLive(); });
-      window.addEventListener('hashchange', route);
+      window.addEventListener('hashchange', onHashChange);
       if (window.Alarms) Alarms.init();
       if (window.RestTimer && RestTimer.init) RestTimer.init();
       route();

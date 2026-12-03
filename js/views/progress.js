@@ -640,12 +640,14 @@
       const body = h('div', { class: 'prog-body' });
       container.append(h('div', { class: 'prog-top' }, h('h1', { class: 'large-title' }, 'Progressi')), seg, body);
       body.addEventListener('prog-tab', e => { st.tab = e.detail.tab; st.ex = null; draw(true); drawSeg(); window.scrollTo(0, 0); });
-      body.addEventListener('prog-ex', e => { st.tab = 'exercises'; st.ex = e.detail.id; draw(true); drawSeg(); window.scrollTo(0, 0); });
+      body.addEventListener('prog-ex', e => { st.from = st.tab; st.tab = 'exercises'; st.ex = e.detail.id; draw(true); drawSeg(); window.scrollTo(0, 0); });
+      // chiude il dettaglio di un esercizio e torna da dove lo si era aperto (Panoramica o elenco Esercizi)
+      function closeDetail() { st.ex = null; if (st.from) { st.tab = st.from; st.from = null; } draw(true); drawSeg(); window.scrollTo(0, 0); }
 
       let drawn = false;
       function drawSeg() {
         seg.innerHTML = '';
-        TABS.forEach(([id, label]) => seg.append(h('button', { type: 'button', role: 'tab', class: st.tab === id ? 'active' : '', onClick: () => { if (st.tab !== id || st.ex) { st.tab = id; st.ex = null; draw(true); drawSeg(); window.scrollTo(0, 0); } } }, label)));
+        TABS.forEach(([id, label]) => seg.append(h('button', { type: 'button', role: 'tab', class: st.tab === id ? 'active' : '', onClick: () => { if (st.tab !== id || st.ex) { st.tab = id; st.ex = null; st.from = null; draw(true); drawSeg(); window.scrollTo(0, 0); } } }, label)));
       }
       // tiene l'URL allineato (senza nuovi eventi) così "indietro" dal riepilogo torna alla stessa tab/esercizio
       function syncHash() {
@@ -659,7 +661,7 @@
       let relBack = null;
       function armDetailBack() {
         if (st.tab === 'exercises' && st.ex) {
-          if (!relBack) relBack = App.pushBack(() => { relBack = null; st.ex = null; draw(true); drawSeg(); window.scrollTo(0, 0); });
+          if (!relBack) relBack = App.pushBack(() => { relBack = null; closeDetail(); });
         } else if (relBack) { const r = relBack; relBack = null; r(); }
       }
       function draw(animate) {
@@ -671,8 +673,8 @@
         drawn = true;
         if (st.tab === 'overview') renderOverview(body, st, animate);
         else if (st.tab === 'exercises') {
-          if (st.ex) renderExerciseDetail(body, st.ex, () => { st.ex = null; draw(true); }, animate);
-          else renderExerciseList(body, st, id => { st.ex = id; draw(true); window.scrollTo(0, 0); });
+          if (st.ex) renderExerciseDetail(body, st.ex, closeDetail, animate);
+          else renderExerciseList(body, st, id => { st.from = null; st.ex = id; draw(true); window.scrollTo(0, 0); });
         } else renderHistory(body);
       }
       drawSeg(); draw(true);
