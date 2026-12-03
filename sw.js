@@ -1,10 +1,10 @@
 /* GymFlow service worker: cache-first offline, aggiornamento in background. */
-const CACHE = 'gymflow-v4';
+const CACHE = 'gymflow-v5';
 const ASSETS = [
   './', 'index.html', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'css/theme.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/shell.css', 'css/glass.css', 'css/modern.css', 'css/responsive.css', 'css/bodymap.css',
+  'css/theme.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/shell.css', 'css/glass.css', 'css/modern.css', 'css/responsive.css', 'css/bodymap.css', 'css/update.css',
   'js/icons.js', 'js/store.js', 'js/exercises.js', 'js/app.js', 'js/theme.js', 'js/charts.js', 'js/rest-timer.js',
-  'js/native.js', 'js/alarms.js', 'js/exercise-picker.js', 'js/demo.js', 'js/widgets.js', 'js/bodymap.js',
+  'js/native.js', 'js/alarms.js', 'js/exercise-picker.js', 'js/demo.js', 'js/widgets.js', 'js/bodymap.js', 'js/update.js',
   'js/views/home.js', 'js/views/plan.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js', 'js/views/onboarding.js'
 ];
 
@@ -15,7 +15,7 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin || new URL(e.request.url).pathname.endsWith('/version.json')) return;   // version.json: sempre dalla rete
   e.respondWith(caches.match(e.request).then(hit => {
     const net = fetch(e.request).then(r => { if (r.ok) caches.open(CACHE).then(c => c.put(e.request, r.clone())); return r; }).catch(() => hit);
     return hit || net;

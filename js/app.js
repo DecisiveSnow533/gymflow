@@ -147,7 +147,7 @@
   }
   function buildTabbar() {
     const nav = $('#tabbar'); nav.innerHTML = '';
-    TABS.forEach(t => nav.append(h('a', { class: 'tab', 'data-tab': t.id, href: '#/' + t.id },
+    TABS.forEach(t => nav.append(h('a', { class: 'tab', 'data-tab': t.id, href: '#/' + t.id, 'aria-label': t.label, title: t.label },
       h('span', { class: 'tab-icon', html: icon(t.icon, 26) }), h('span', { class: 'tab-label' }, t.label))));
     markTabs();
   }
@@ -247,7 +247,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack,
-    VERSION: '1.1.0',
+    VERSION: '1.2.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

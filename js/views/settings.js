@@ -1,6 +1,5 @@
-/* GymFlow — vista "Profilo" (v5 MODERNO): card profilo (avatar, nome, mini-statistiche), gruppi in card con righe a icona in squircle,
-   tema a anteprime, colori a cerchi con anello animato, "Personalizza" richiudibile.
-   Aggiornamenti mirati: nessun re-render completo, lo scroll resta dov'è. */
+/* GymFlow — vista "Profilo" (v6 BIG TECH): intestazione editoriale (avatar grande, nome, 3 numeri in linea) e gruppi
+   in lista raggruppata iOS con icone sottili; aggiornamenti mirati: nessun re-render completo, lo scroll resta dov'è. */
 (function () {
   const { h, icon } = App;
   const S = () => Store.state.settings;
@@ -67,21 +66,23 @@
       syncs.push(() => { input.checked = !!S()[key]; });
       return { input, el: h('label', { class: 'switch' }, input, h('span')) };
     }
-    /** Riga di lista: icona in squircle a sinistra, titolo + sottotitolo, elemento a destra. */
+    const ico = (name, cls) => h('span', { class: 'set-ico' + (cls ? ' ' + cls : ''), html: icon(name, 22), 'aria-hidden': 'true' });
+    /** Riga di lista: icona sottile a sinistra (senza riquadro), titolo + sottotitolo, elemento a destra. */
     function row(opts) {
       const main = h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, opts.title), h('div', { class: 'li-sub' + (opts.sub ? '' : ' hidden') }, opts.sub || ''));
       const trailing = opts.trailing ? h('div', { class: 'li-trailing' }, opts.trailing) : null;
-      const el = h('div', { class: 'list-item' + (opts.tap ? ' tap' : '') + (opts.cls ? ' ' + opts.cls : ''), role: opts.tap ? 'button' : null, tabindex: opts.tap ? '0' : null, onClick: opts.onClick },
-        opts.icon ? h('div', { class: 'li-icon' + (opts.danger ? ' danger' : ''), html: icon(opts.icon, 20) }) : null, main, trailing);
+      const el = h('div', { class: 'set-row' + (opts.tap ? ' tap' : '') + (opts.cls ? ' ' + opts.cls : ''), role: opts.tap ? 'button' : null, tabindex: opts.tap ? '0' : null, onClick: opts.onClick },
+        opts.icon ? ico(opts.icon, opts.danger ? 'danger' : '') : null, main, trailing);
       if (opts.tap) el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
-      el._sub = main.querySelector('.li-sub');
+      el._sub = main.querySelector('.li-sub'); el._ico = el.querySelector('.set-ico');
       return el;
     }
-    const group = (title, ...kids) => h('section', { class: 'set-group' }, h('h2', { class: 'section-title' }, title), ...kids);
+    /** Gruppo iOS: titolo piccolo + UN contenitore arrotondato con righe separate da hairline (+ nota a piè) */
+    const group = (title, kids, foot) => h('section', { class: 'set-group' },
+      title ? h('h2', { class: 'set-gt' }, title) : null,
+      h('div', { class: 'list set-list' }, kids),
+      foot || null);
     const label = t => h('div', { class: 'set-label' }, t);
-    /** Testa di un blocco a controllo pieno: squircle + titolo (+ valore a destra) */
-    const blockHead = (ico, title, valueEl) => h('div', { class: 'set-head' },
-      h('div', { class: 'li-icon', html: icon(ico, 20) }), h('div', { class: 'li-title' }, title), valueEl ? h('div', { class: 'set-head-val' }, valueEl) : null);
     /** Blocco richiudibile: head (bottone) + body con UN solo figlio (wrapper), come richiesto da .collapsible */
     function collapsible(headEl, contentEl, cls) {
       const wrap = h('div', { class: 'collapsible ' + (cls || '') });
@@ -94,7 +95,7 @@
       return wrap;
     }
 
-    // ---------- Profilo ----------
+    // ---------- intestazione editoriale ----------
     const avatar = h('div', { class: 'set-avatar', 'aria-hidden': 'true' });
     const nameInput = h('input', { class: 'set-name', type: 'text', placeholder: 'Come ti chiami?', maxlength: '30', autocomplete: 'given-name', 'aria-label': 'Il tuo nome' });
     let nameTimer;
@@ -103,8 +104,8 @@
     nameInput.addEventListener('change', saveName);
     nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameInput.blur(); });
     const profileSub = h('div', { class: 'set-profile-sub' });
-    function avatarFor(name) { const i = initials(name); if (i) avatar.textContent = i; else avatar.innerHTML = Icons.svg('user', 28); }
-    const stat = lbl => { const v = h('div', { class: 'set-stat-val num' }, '0'); return { v, el: h('div', { class: 'set-stat' }, v, h('div', { class: 'set-stat-lbl' }, lbl)) }; };
+    function avatarFor(name) { const i = initials(name); if (i) avatar.textContent = i; else avatar.innerHTML = Icons.svg('user', 38); }
+    const stat = lbl => { const v = h('div', { class: 'set-st-v num' }, '0'); return { v, el: h('div', { class: 'set-st' }, v, h('div', { class: 'set-st-l' }, lbl)) }; };
     const stW = stat('Allenamenti'), stR = stat('Record'), stS = stat('Settimane di fila');
     const stats = h('div', { class: 'set-stats' }, stW.el, stR.el, stS.el);
     syncs.push(() => {
@@ -115,17 +116,16 @@
       if (!ss.length) { profileSub.textContent = 'Pronto per il primo allenamento'; return; }
       const first = ss.reduce((m, x) => (x.date < m ? x.date : m), ss[0].date);
       const since = new Date(first).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
-      profileSub.textContent = ss.length + (ss.length === 1 ? ' allenamento' : ' allenamenti') + ' · da ' + since;
+      profileSub.textContent = 'In allenamento da ' + since;
       setNum(stW.v, ss.length);
       setNum(stR.v, ss.reduce((n, x) => n + ((x.prs && x.prs.length) || 0), 0));
       setNum(stS.v, weekStreak(ss));
     });
-    const profile = h('div', { class: 'card set-profile' },
-      h('div', { class: 'set-profile-top' }, avatar,
-        h('div', { class: 'set-profile-main' },
-          h('div', { class: 'set-name-row' }, nameInput,
-            h('button', { type: 'button', class: 'set-profile-edit', 'aria-label': 'Modifica nome', html: icon('edit', 18), onClick: () => { nameInput.focus(); nameInput.select(); } })),
-          profileSub)),
+    const profile = h('div', { class: 'set-profile' },
+      avatar,
+      h('div', { class: 'set-name-row' }, nameInput,
+        h('button', { type: 'button', class: 'set-profile-edit', 'aria-label': 'Modifica nome', html: icon('edit', 18), onClick: () => { nameInput.focus(); nameInput.select(); } })),
+      profileSub,
       stats);
 
     // ---------- Aspetto ----------
@@ -180,34 +180,18 @@
       label('Arrotondamento'), radiusSeg,
       label('Carattere'), fontSeg,
       glassRow);
-    const customHead = h('button', { type: 'button', class: 'collapsible-head set-more' },
-      h('div', { class: 'li-icon', html: icon('sliders', 20) }),
+    const customHead = h('button', { type: 'button', class: 'collapsible-head set-row set-more' },
+      ico('sliders'),
       h('div', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Personalizza'), h('span', { class: 'li-sub' }, 'Accento, forma, carattere, vetro')));
 
-    // tema: tre mini-anteprime selezionabili (Chiaro / Scuro / Auto)
-    const miniUI = cls => h('span', { class: 'tp-ui ' + cls },
-      h('span', { class: 'tp-bar' }),
-      h('span', { class: 'tp-card' }, h('span', { class: 'tp-dot' }), h('span', { class: 'tp-line' })),
-      h('span', { class: 'tp-card s' }, h('span', { class: 'tp-dot' }), h('span', { class: 'tp-line' })));
-    const themeBtns = THEMES.map(([val, lbl]) => {
-      const prev = h('span', { class: 'set-theme-prev ' + val }, val === 'auto' ? [miniUI('light'), miniUI('dark')] : miniUI(val), h('span', { class: 'set-theme-check', html: icon('check', 14) }));
-      const b = h('button', { type: 'button', class: 'set-theme', 'aria-pressed': 'false', onClick: () => { App.haptic(8); set({ theme: val }); } }, prev, h('span', { class: 'set-theme-l' }, lbl));
-      return [val, b];
-    });
-    const themeName = h('span', {}, '');
-    const themeIcon = h('div', { class: 'li-icon' });
-    syncs.push(() => {
-      const t = S().theme || 'light';
-      themeBtns.forEach(([val, b]) => { const on = t === val; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-      themeName.textContent = (THEMES.find(x => x[0] === t) || THEMES[0])[1];
-      themeIcon.innerHTML = icon(t === 'dark' ? 'moon' : t === 'auto' ? 'sparkles' : 'sun', 20);
-    });
-    const appearance = h('div', { class: 'list set-card' },
-      h('div', { class: 'set-block' },
-        h('div', { class: 'set-head' }, themeIcon, h('div', { class: 'li-title' }, 'Tema'), h('div', { class: 'set-head-val' }, themeName)),
-        h('div', { class: 'set-ctrl set-themes' }, themeBtns.map(x => x[1]))),
-      h('div', { class: 'set-block' }, blockHead('palette', 'Colore', presetName), h('div', { class: 'set-ctrl set-presets' }, presetBtns.map(x => x[1]))),
-      h('div', { class: 'set-block set-block-flush' }, collapsible(customHead, customBody)));
+    // tema: riga con selettore a pillola (Chiaro / Scuro / Auto)
+    const themeSeg = segmented(THEMES, () => S().theme || 'light', v => set({ theme: v }), 'set-seg-theme');
+    const themeRow = row({ icon: 'sun', title: 'Tema', trailing: themeSeg });
+    syncs.push(() => { const t = S().theme || 'light'; themeRow._ico.innerHTML = icon(t === 'dark' ? 'moon' : t === 'auto' ? 'sparkles' : 'sun', 22); });
+    const colorBlock = h('div', { class: 'set-block' },
+      h('div', { class: 'set-head' }, ico('palette'), h('div', { class: 'li-title' }, 'Colore'), h('div', { class: 'set-head-val' }, presetName)),
+      h('div', { class: 'set-presets' }, presetBtns.map(x => x[1])));
+    const appearance = group('Aspetto', [themeRow, colorBlock, collapsible(customHead, customBody)]);
 
     // ---------- Allenamento ----------
     const unitSeg = segmented([['kg', 'kg'], ['lb', 'lb']], () => Store.unit(), v => set({ unit: v }), 'set-seg-sm');
@@ -230,14 +214,15 @@
     });
     const haptics = toggle('haptics', 'Vibrazione', on => { if (on && navigator.vibrate) navigator.vibrate(20); });
     const sound = toggle('sound', 'Suoni', on => { if (on && window.RestTimer && RestTimer.beep) { try { RestTimer.beep(); } catch (e) { } } });
-    const training = h('div', { class: 'list' },
+    const training = group('Allenamento', [
       row({ icon: 'scale', title: 'Unità di peso', trailing: unitSeg }),
       restRow,
       row({ icon: 'vibrate', title: 'Vibrazione', sub: 'Feedback tattile sui tocchi', trailing: haptics.el, onClick: e => { if (!e.target.closest('.switch')) haptics.input.click(); } }),
-      row({ icon: 'volume', title: 'Suoni', sub: 'Avviso a fine recupero', trailing: sound.el, onClick: e => { if (!e.target.closest('.switch')) sound.input.click(); } }));
+      row({ icon: 'volume', title: 'Suoni', sub: 'Avviso a fine recupero', trailing: sound.el, onClick: e => { if (!e.target.closest('.switch')) sound.input.click(); } })]);
 
     // ---------- Promemoria ----------
-    const notifBox = h('div', { class: 'stack set-notif' });
+    const notifList = h('div', { class: 'list set-list' });
+    const notifFoot = h('p', { class: 'hint set-foot hidden' }, 'Riattivale dalle impostazioni del sito nel browser.');
     function renderNotif() {
       const supported = 'Notification' in window;
       const perm = supported ? Notification.permission : 'unsupported';
@@ -254,13 +239,13 @@
         renderNotif();
         if (Notification.permission === 'granted') App.toast('Promemoria attivati', { kind: 'success' });
       } }, 'Abilita');
-      else if (perm === 'granted') trailing = h('span', { class: 'pill green' }, 'Attive');
-      else trailing = h('span', { class: 'pill ' + (perm === 'denied' ? 'red' : 'muted') }, perm === 'denied' ? 'Bloccate' : 'N/D');
-      const kids = [h('div', { class: 'list' }, row({ icon: perm === 'denied' ? 'bell-off' : 'bell', title: 'Notifiche', sub: subs[perm] || subs.default, trailing }))];
-      if (perm === 'denied') kids.push(h('p', { class: 'hint' }, 'Riattivale dalle impostazioni del sito nel browser.'));
-      notifBox.replaceChildren(...kids);
+      else if (perm === 'granted') trailing = h('span', { class: 'set-state ok' }, 'Attive');
+      else trailing = h('span', { class: 'set-state' }, perm === 'denied' ? 'Bloccate' : 'N/D');
+      notifList.replaceChildren(row({ icon: perm === 'denied' ? 'bell-off' : 'bell', title: 'Notifiche', sub: subs[perm] || subs.default, trailing }));
+      notifFoot.classList.toggle('hidden', perm !== 'denied');
     }
     renderNotif();
+    const reminders = h('section', { class: 'set-group' }, h('h2', { class: 'set-gt' }, 'Promemoria'), notifList, notifFoot);
 
     // ---------- Dati e backup ----------
     const fileInput = h('input', { type: 'file', accept: 'application/json,.json', class: 'hidden' });
@@ -299,45 +284,59 @@
       if (!yes) return;
       Store.reset(); App.toast('Dati cancellati');
     }
-    const dataRows = h('div', null,
+    const data = group('Dati', [
       row({ icon: 'download', title: 'Esporta backup', sub: 'Salva tutti i dati in un file', tap: true, onClick: exportBackup, trailing: chev() }),
       row({ icon: 'upload', title: 'Importa backup', sub: 'Ripristina da un file', tap: true, onClick: () => fileInput.click(), trailing: chev() }),
-      row({ icon: 'sparkles', title: 'Prova con dati demo', sub: 'Allenamenti di esempio', tap: true, onClick: loadDemo, trailing: chev() }));
-    const dataHead = h('button', { type: 'button', class: 'list-item collapsible-head' },
-      h('div', { class: 'li-icon', html: icon('database', 20) }),
-      h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, 'Dati e backup'), h('div', { class: 'li-sub' }, 'Esporta, importa, dati demo')));
-    const data = h('div', { class: 'list' }, collapsible(dataHead, dataRows), fileInput);
+      row({ icon: 'sparkles', title: 'Prova con dati demo', sub: 'Allenamenti di esempio', tap: true, onClick: loadDemo, trailing: chev() }),
+      fileInput]);
 
-    // ---------- Aiuto ----------
+    // ---------- Informazioni ----------
+    const versionText = () => 'Versione ' + (App.VERSION || '');
     function showInfo() {
       const n = (Store.state.sessions || []).length;
       App.sheet({
         title: 'GymFlow',
         body: h('div', { class: 'stack set-info' },
+          h('p', { class: 'set-ver num' }, versionText()),
           h('div', { class: 'list' },
-            row({ icon: 'info', title: 'Versione', trailing: h('span', { class: 'num' }, App.VERSION || '1.1.0') }),
             row({ icon: 'dumbbell', title: 'Allenamenti salvati', trailing: h('span', { class: 'num' }, String(n)) })),
           h('p', { class: 'hint' }, 'I tuoi dati restano sul dispositivo: niente account, niente cloud.')),
         actions: [{ label: 'Chiudi', kind: 'secondary' }]
       });
     }
-    const help = h('div', { class: 'list' },
+    let checking = false;
+    const updRow = row({ icon: 'refresh', title: 'Controlla aggiornamenti', sub: versionText(), tap: true, trailing: chev(), onClick: () => {
+      if (checking) return;
+      if (!(window.App && typeof App.checkUpdate === 'function')) { App.toast('Nessun aggiornamento disponibile'); return; }
+      let r;
+      try { r = App.checkUpdate({ manual: true }); } catch (e) { console.error(e); App.toast('Controllo non riuscito', { kind: 'error' }); return; }
+      if (r && typeof r.then === 'function') {
+        checking = true; updRow.classList.add('busy');
+        const end = () => { checking = false; updRow.classList.remove('busy'); };
+        r.then(end, end);
+      }
+    } });
+    const help = group('Informazioni', [
+      updRow,
       row({ icon: 'book', title: 'Rivedi la guida iniziale', tap: true, onClick: () => App.navigate('welcome'), trailing: chev() }),
-      row({ icon: 'info', title: 'Info', tap: true, onClick: showInfo, trailing: chev() }));
+      row({ icon: 'info', title: 'Info', tap: true, onClick: showInfo, trailing: chev() })]);
 
-    const wipeCard = h('div', { class: 'list set-wipe-card' },
-      row({ icon: 'trash', danger: true, title: 'Cancella tutti i dati', sub: 'Elimina allenamenti, piano e impostazioni', tap: true, onClick: wipe, cls: 'set-wipe' }));
+    const wipeGroup = group(null, [
+      row({ icon: 'trash', danger: true, title: 'Cancella tutti i dati', sub: 'Elimina allenamenti, piano e impostazioni', tap: true, onClick: wipe, cls: 'set-wipe' })], null);
+    wipeGroup.classList.add('set-wipe-card');
+    const foot = h('p', { class: 'set-appver num' }, 'GymFlow · ' + versionText());
 
     // ---------- assemblaggio ----------
     root.append(
       h('h1', { class: 'large-title' }, 'Profilo'),
       profile,
-      group('Aspetto', appearance),
-      group('Allenamento', training),
-      group('Promemoria', notifBox),
-      group('Dati', data),
-      group('Aiuto', help),
-      wipeCard);
+      appearance,
+      training,
+      reminders,
+      data,
+      help,
+      wipeGroup,
+      foot);
     sync();
 
     const unsub = Store.on((st, reason) => { if (reason === 'change' || reason === 'import' || reason === 'reset' || reason === 'session') sync(); });

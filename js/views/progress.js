@@ -39,6 +39,8 @@
   const ic = (n, s) => h('span', { class: 'icon', html: App.icon(n, s || 20) });
   /** squircle 40px con icona lineare (stile Revolut) */
   const circ = (n, cls) => h('span', { class: 'prog-ic' + (cls ? ' ' + cls : '') }, ic(n, cls === 'lg' ? 24 : 20));
+  /** icona lineare semplice, senza riquadro (righe di lista) */
+  const bare = n => h('span', { class: 'prog-bic' }, ic(n, 22));
   /** tag con trophy sottile */
   const tag = label => h('span', { class: 'prog-tag' }, ic('trophy', 12), label);
   /** sezione: titolo 20/700 (+ extra a destra) e contenuto */
@@ -85,7 +87,7 @@
 
   function sessionRow(s, onTap) {
     const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
-      circ('dumbbell'),
+      bare('dumbbell'),
       h('div', { class: 'prog-row-main' },
         h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' + (s.prs && s.prs.length ? ' one' : '') }, s.name || 'Allenamento'), s.prs && s.prs.length ? tag('Record') : null),
         h('div', { class: 'prog-row-sub' }, h('span', {}, `${relDate(s.date)} · ${fmt.dur(s.durationSec || 0)}`))),
@@ -189,11 +191,11 @@
     const bw = (Store.state.bodyweight || []).slice().sort((a, b) => a.date.localeCompare(b.date));
     const key = Store.dayKey();
     const logged = bw.length && bw[bw.length - 1].date === key;
-    const card = h('div', { class: 'prog-card prog-bw' });
-    const btn = h('button', { class: 'prog-btn sec prog-bw-btn', type: 'button', onClick: weightSheet }, ic(logged ? 'edit' : 'plus', 18), h('span', {}, logged ? 'Aggiorna il peso di oggi' : 'Registra peso'));
+    const box = h('div', { class: 'prog-bw' });
+    const btn = h('button', { class: 'prog-link prog-bw-btn', type: 'button', onClick: weightSheet }, ic(logged ? 'edit' : 'plus', 16), h('span', {}, logged ? 'Aggiorna oggi' : 'Registra peso'));
     if (!bw.length) {
-      card.append(h('p', { class: 'prog-sect-empty' }, 'Registra il tuo peso ogni tanto: qui vedrai come cambia nel tempo.'), btn);
-      return sect('Peso corporeo', null, card);
+      box.append(h('p', { class: 'prog-sect-empty' }, 'Registra il tuo peso ogni tanto: qui vedrai come cambia nel tempo.'));
+      return sect('Peso corporeo', btn, box);
     }
     const unit = Store.unit();
     const last = bw[bw.length - 1];
@@ -206,22 +208,21 @@
     const numEl = h('div', { class: 'big-num prog-bw-val' });
     const deltaBox = h('div', { class: 'prog-bw-delta' }, d != null ? [deltaAbs(d, unit), h('span', { class: 'muted prog-vs' }, 'dal ' + dayShort(first.date + 'T12:00:00'))] : null);
     const renderW = v => `${num(v, 1)}<small>${unit}</small>`;
-    card.append(lab, h('div', { class: 'prog-bw-top' }, numEl, deltaBox));
+    box.append(lab, h('div', { class: 'prog-bw-top' }, numEl, deltaBox));
     countUp(numEl, Store.toDisplay(last.kg), renderW, animate);
     if (bw.length > 1) {
       const chart = h('div', { class: 'prog-chart prog-bw-chart' });
-      card.append(chart);
+      box.append(chart);
       Charts.area(chart, win.map(b => ({ x: new Date(b.date + 'T12:00:00'), y: Store.toDisplay(b.kg) })), {
-        height: 170, unit, animate, format: v => num(v, 1) + ' ' + unit,
+        height: 132, unit, animate, format: v => num(v, 1) + ' ' + unit,
         onScrub: p => {
           const t = lab.parentNode && lab;
           if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = renderW(p.y); if (t) t.textContent = cap(fmt.date(p.x, { weekday: 'short', day: 'numeric', month: 'long' }).replace('.', '')); deltaBox.style.visibility = 'hidden'; }
           else { if (t) t.textContent = 'Ultima misura · ' + relDate(last.date + 'T12:00:00'); deltaBox.style.visibility = ''; countUp(numEl, Store.toDisplay(last.kg), renderW, true, 350); }
         }
       });
-    } else card.append(h('p', { class: 'hint prog-hint' }, 'Registra il peso anche in altri giorni per vedere l\'andamento.'));
-    card.append(btn);
-    return sect('Peso corporeo', null, card);
+    } else box.append(h('p', { class: 'hint prog-hint' }, 'Registra il peso anche in altri giorni per vedere l\'andamento.'));
+    return sect('Peso corporeo', btn, box);
   }
 
   // ---------- analisi per periodo ----------
@@ -312,20 +313,22 @@
     return { el, update };
   }
 
-  // ---------- tessere 2x2 ----------
-  const STAT_DEFS = [
-    { key: 'count', icon: 'dumbbell', label: 'Allenamenti', render: v => String(Math.round(v)) },
-    { key: 'sets', icon: 'layers', label: 'Serie totali', render: v => String(Math.round(v)) },
-    { key: 'time', icon: 'clock', label: 'Tempo in palestra', render: timeRender },
-    { key: 'prs', icon: 'trophy', label: 'Record', render: v => String(Math.round(v)) }
+  // ---------- TILE: tessere con tinta propria, dimensioni e grafici diversi ----------
+  const intR = v => String(Math.round(v));
+  const TILES = [
+    { key: 'count', t: 'blue', label: 'Allenamenti', render: intR, kind: 'bars' },
+    { key: 'sets', t: 'green', label: 'Serie totali', render: intR, kind: 'spark' },
+    { key: 'time', t: 'orange', label: 'Tempo in palestra', render: timeRender, kind: 'ring' },
+    { key: 'prs', t: 'purple', label: 'Record', render: intR, kind: 'wide' }
   ];
   function buildStats() {
-    const cards = STAT_DEFS.map(d => {
-      const num_ = h('div', { class: 'prog-stat-val' }), delta = h('div', { class: 'prog-stat-delta' }), sp = h('div', { class: 'prog-spark' });
-      const el = h('div', { class: 'prog-card prog-stat' },
-        h('div', { class: 'prog-stat-top' }, circ(d.icon), delta),
-        h('div', { class: 'prog-stat-main' }, num_, h('div', { class: 'prog-stat-lab' }, d.label)), sp);
-      return { d, el, num: num_, delta, sp };
+    const cards = TILES.map(d => {
+      const num_ = h('div', { class: 'prog-tile-val' }), delta = h('div', { class: 'prog-tile-delta' }), vis = h('div', { class: 'prog-tile-vis' }), extra = h('div', { class: 'prog-tile-extra' });
+      const el = h('div', { class: 'prog-tile t-' + d.t + ' k-' + d.kind },
+        h('div', { class: 'prog-tile-lab' }, d.label),
+        h('div', { class: 'prog-tile-main' }, num_, delta),
+        extra, vis);
+      return { d, el, num: num_, delta, vis, extra };
     });
     const el = h('div', { class: 'prog-stats' }, cards.map(c => c.el));
     function update(A, animate) {
@@ -335,7 +338,18 @@
         c.delta.replaceChildren();
         const dEl = A.prev ? deltaPct(A.cur[k], A.prev[k]) : null;
         if (dEl) c.delta.append(dEl);
-        Charts.spark(c.sp, A.buckets.map(b => b[k]), { height: 38, zero: true, animate });
+        const col = 'var(--pt-' + c.d.t + ')';
+        if (c.d.kind === 'bars') Charts.minibars(c.vis, A.buckets.map(b => b[k]), { height: 84, color: col, animate });
+        else if (c.d.kind === 'spark') Charts.spark(c.vis, A.buckets.map(b => b[k]), { height: 40, zero: true, color: col, animate });
+        else if (c.d.kind === 'ring') {
+          const avg = A.cur.count ? A.cur.time / A.cur.count : 0;
+          Charts.ring(c.vis, avg / 90, { size: 52, stroke: 6, color: col, animate });
+          c.extra.textContent = avg ? 'media ' + Math.round(avg) + ' min a sessione' : 'nessuna sessione';
+        } else {
+          Charts.spark(c.vis, A.buckets.map(b => b[k]), { height: 44, zero: true, color: col, animate });
+          const last = recordList()[0];
+          c.extra.textContent = last ? 'Ultimo: ' + Store.exercise(last.id).name + ' · ' + dayShort(last.date) : 'Il primo allenamento stabilirà i primi record';
+        }
       });
     }
     return { el, update };
@@ -361,24 +375,22 @@
   }
 
   function buildRecords() {
-    const all = recordList(), rows = all.slice(0, 5);
+    const all = recordList(), rows = all.slice(0, 10);
     let wrap;
     const link = all.length ? h('button', { class: 'prog-link', type: 'button', onClick: () => wrap.dispatchEvent(new CustomEvent('prog-tab', { bubbles: true, detail: { tab: 'exercises' } })) }, 'Vedi tutti') : null;
     if (!rows.length) { wrap = sect('Record', link, h('div', { class: 'prog-card' }, h('p', { class: 'prog-sect-empty' }, 'Il tuo primo allenamento stabilirà i tuoi primi record.'))); return wrap; }
-    wrap = sect('Record', link, h('div', { class: 'prog-list' }, rows.map(o => {
+    wrap = sect('Record', link, h('div', { class: 'prog-car' }, rows.map(o => {
       const ex = Store.exercise(o.id);
-      const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
-        circ('trophy'),
-        h('div', { class: 'prog-row-main' },
-          h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' }, ex.name)),
-          h('div', { class: 'prog-row-sub' }, h('span', {}, o.bw ? 'Corpo libero' : 'Forza stimata ' + num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit()))),
-        h('div', { class: 'prog-best' },
-          h('span', { class: 'num prog-best-val' }, o.bw ? `${o.reps} rip.` : `${W(o.w)} ${Store.unit()} × ${o.reps}`),
-          o.isNew ? tag('Nuovo') : h('span', { class: 'prog-best-lab' }, relDate(o.date))));
-      const open = () => row.dispatchEvent(new CustomEvent('prog-ex', { bubbles: true, detail: { id: o.id } }));
-      row.addEventListener('click', open);
-      row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-      return row;
+      const card = h('div', { class: 'prog-rcard', role: 'button', tabindex: '0' },
+        h('div', { class: 'prog-rcard-top' }, h('span', { class: 'icon prog-rcard-ic', html: App.icon(App.exIconName(ex), 20) }), o.isNew ? tag('Nuovo') : null),
+        h('div', { class: 'prog-rcard-name' }, ex.name),
+        h('div', { class: 'prog-rcard-val num' }, o.bw ? String(o.reps) : num(Store.toDisplay(o.e1), 1), h('small', {}, o.bw ? 'rip.' : Store.unit())),
+        h('div', { class: 'prog-rcard-lab' }, o.bw ? 'Corpo libero' : 'Forza stimata'),
+        h('div', { class: 'prog-rcard-foot num' }, (o.bw ? '' : `${W(o.w)} ${Store.unit()} × ${o.reps} · `) + relDate(o.date)));
+      const open = () => card.dispatchEvent(new CustomEvent('prog-ex', { bubbles: true, detail: { id: o.id } }));
+      card.addEventListener('click', open);
+      card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      return card;
     })));
     return wrap;
   }
@@ -396,12 +408,12 @@
     if (all.length < 3) box.append(h('p', { class: 'hint prog-hint' }, 'Completa qualche altro allenamento e i grafici prenderanno forma.'));
     box.append(stats.el, buildRecords());
 
-    // muscoli (barre orizzontali, sul periodo scelto)
+    // muscoli: lista raggruppata con barre orizzontali, sul periodo scelto
     const muscleSub = h('span', { class: 'prog-sect-sub' });
-    const muscleEl = h('div', { class: 'prog-muscles' });
-    box.append(sect('Muscoli allenati', muscleSub, h('div', { class: 'prog-card' }, muscleEl)));
+    const muscleEl = h('div', { class: 'prog-list prog-mlist' });
+    box.append(sect('Muscoli allenati', muscleSub, muscleEl));
 
-    // costanza: ultime 12 settimane
+    // frequenza: ultime 12 settimane, a tutta larghezza e senza contenitore
     const thisMon = Store.startOfWeek();
     const wkStart = new Date(thisMon); wkStart.setDate(wkStart.getDate() - 11 * 7);
     const heatMap = {};
@@ -412,9 +424,9 @@
       if (!heatMap[k]) days++;
       heatMap[k] = (heatMap[k] || 0) + Store.toDisplay(sessionVol(s));
     });
-    const heatEl = h('div', { class: 'prog-chart' });
+    const heatEl = h('div', { class: 'prog-chart prog-heat' });
     const legend = h('div', { class: 'prog-heat-leg' }, h('span', {}, 'Meno'), [0, .3, .52, .76, 1].map(o => h('i', { style: o ? { background: 'var(--accent)', opacity: String(o) } : { background: 'var(--fill)' } })), h('span', {}, 'Più'));
-    box.append(sect('Costanza', h('span', { class: 'prog-sect-sub' }, `${days} ${days === 1 ? 'giorno' : 'giorni'} in 12 settimane`), h('div', { class: 'prog-card' }, heatEl, legend)));
+    box.append(sect('Frequenza', h('span', { class: 'prog-sect-sub' }, `${days} ${days === 1 ? 'giorno' : 'giorni'} in 12 settimane`), heatEl, legend));
     Charts.heat(heatEl, heatMap, { weeks: 12, unit: Store.unit(), animate, emptyText: 'Nessun dato' });
 
     box.append(buildWeight(animate));
@@ -425,8 +437,19 @@
       let list = Object.entries(byMuscle).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
       if (list.length > 6) { const rest = list.slice(5).reduce((t, [, v]) => t + v, 0); list = list.slice(0, 5).concat([['Altri', rest]]); }
       muscleSub.textContent = PER[st.period].name;
-      if (!list.length) { muscleEl.innerHTML = ''; muscleEl.append(h('p', { class: 'prog-sect-empty' }, 'Nessun allenamento in questo periodo. Prova con un intervallo più ampio.')); return; }
-      Charts.hbar(muscleEl, list.map(([m, v], i) => ({ label: m, value: v, color: m === 'Altri' ? 'var(--fg-3)' : undefined })), { animate: animate_ });
+      muscleEl.replaceChildren();
+      if (!list.length) { muscleEl.append(h('p', { class: 'prog-sect-empty prog-mempty' }, 'Nessun allenamento in questo periodo. Prova con un intervallo più ampio.')); return; }
+      const total = list.reduce((t, [, v]) => t + v, 0), max = list[0][1], OP = [100, 80, 64, 52, 42, 34];
+      const still = animate_ === false || reduced(), fills = [];
+      list.forEach(([m, v], i) => {
+        const fill = h('span', { class: 'prog-mfill', style: { background: m === 'Altri' ? 'var(--fg-3)' : `color-mix(in srgb, var(--accent) ${OP[Math.min(i, OP.length - 1)]}%, transparent)`, transitionDelay: (i * 50) + 'ms' } });
+        fills.push([fill, Math.max(4, v / max * 100)]);
+        muscleEl.append(h('div', { class: 'prog-mrow' },
+          h('div', { class: 'prog-mrow-top' }, h('span', { class: 'prog-mrow-name' }, m), h('span', { class: 'prog-mrow-val num' }, `${v} serie`, h('b', {}, Math.round(v / total * 100) + '%'))),
+          h('div', { class: 'prog-mtrack' }, fill)));
+      });
+      const go = () => fills.forEach(([f, w]) => { f.style.width = w + '%'; });
+      if (still) { fills.forEach(([f]) => { f.style.transition = 'none'; }); go(); } else requestAnimationFrame(() => requestAnimationFrame(go));
     }
     st.onPeriod = () => { stats.update(st.A, true); drawMuscles(true); };
     hero.update(animate);
@@ -470,7 +493,7 @@
         const sp = h('div', { class: 'prog-spark-sm' });
         sparks.push([sp, o.e1 ? o.series : o.reps]);
         const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
-          circ(App.exIconName(o.ex)),
+          bare(App.exIconName(o.ex)),
           h('div', { class: 'prog-row-main' }, h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' }, o.ex.name)), h('div', { class: 'prog-row-sub' }, h('span', {}, `${o.ex.muscle || ''} · ${o.count} ${o.count === 1 ? 'volta' : 'volte'}`))),
           sp,
           h('div', { class: 'prog-best' }, h('span', { class: 'num prog-best-val' }, o.e1 ? num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit() : (o.w ? WU(o.w) : Math.max(...o.reps) + ' rip.')), h('span', { class: 'prog-best-lab' }, o.e1 ? 'forza stimata' : (o.w ? 'massimo' : 'massimo'))));
@@ -546,11 +569,11 @@
       if (!bestV || v > bestV.val) bestV = { val: v, date: x.date, w: t.weight, reps: t.reps };
     }));
     const dshort = d => fmt.date(d, { day: 'numeric', month: 'short', year: '2-digit' }).replace('.', '');
-    const rec = (icon, label, value, sub) => h('div', { class: 'prog-rec' },
-      circ(icon), h('div', { class: 'prog-rec-lab' }, label), h('div', { class: 'prog-rec-val num' }, value), h('div', { class: 'prog-rec-sub' }, sub));
+    const rec = (icon, label, value, sub) => h('div', { class: 'prog-istat' },
+      h('div', { class: 'prog-istat-lab' }, label), h('div', { class: 'prog-istat-val num' }, value), h('div', { class: 'prog-istat-sub' }, sub));
     if (!useReps && bestW) {
       box.append(sect('Record', null,
-        h('div', { class: 'prog-card prog-recs' },
+        h('div', { class: 'prog-istats' },
           rec('dumbbell', 'Più pesante', WUc(bestW.val), `× ${bestW.reps} · ${dshort(bestW.date)}`),
           rec('bolt', 'Forza stimata', WUc(bestE.val), dshort(bestE.date)),
           rec('target', 'Miglior serie', `${Store.toDisplay(bestV.w) >= 100000 ? num(Store.toDisplay(bestV.w) / 1000, 1) + 'k' : W(bestV.w)} × ${bestV.reps}`, `${WUc(bestV.val)} · ${dshort(bestV.date)}`))));
@@ -581,11 +604,13 @@
       if (!g || g.key !== key) { g = { key, d, items: [] }; groups.push(g); }
       g.items.push(s);
     });
+    const list = h('div', { class: 'prog-list prog-histlist' });
     groups.forEach(g => {
       const n = g.items.length;
-      box.append(sect(cap(fmt.date(g.d, { month: 'long', year: 'numeric' })), h('span', { class: 'prog-sect-sub' }, `${n} allenament${n === 1 ? 'o' : 'i'}`),
-        h('div', { class: 'prog-list' }, g.items.map(s => sessionRow(s)))));
+      list.append(h('div', { class: 'prog-month' }, h('span', { class: 'prog-month-name' }, cap(fmt.date(g.d, { month: 'long', year: 'numeric' }))), h('span', { class: 'prog-sect-sub' }, `${n} allenament${n === 1 ? 'o' : 'i'}`)));
+      g.items.forEach(s => list.append(sessionRow(s)));
     });
+    box.append(list);
   }
 
   // ---------- registrazione ----------

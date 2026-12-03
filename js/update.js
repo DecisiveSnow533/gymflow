@@ -1,0 +1,125 @@
+/* GymFlow — controllo aggiornamenti + pop-up "Aggiorna ora / Più tardi" (vetro liquido, sfondo appena opaco).
+   - App Android: confronta App.VERSION con l'ultima release su GitHub; "Aggiorna ora" apre il download (APK se allegato, altrimenti la pagina della release).
+   - Sito / PWA (iPhone, browser): confronta App.VERSION con version.json del sito; "Aggiorna ora" svuota la cache offline e ricarica
+     (i dati dell'utente, salvati nel telefono, non vengono toccati).
+   Compare al massimo una volta per apertura dell'app; "Più tardi" = alla prossima apertura. */
+(function () {
+  const REPO = 'DecisiveSnow533/gymflow';
+  const API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
+  let snoozed = false, open = null;
+
+  const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+  const parts = v => String(v || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  function newer(a, b) {   // a > b ?
+    const x = parts(a), y = parts(b);
+    for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; }
+    return false;
+  }
+  const withTimeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('timeout')), ms); p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); }); });
+
+  /** Righe "- ..." delle note di rilascio (max 3), senza markdown */
+  function highlights(body) {
+    return String(body || '').split(/\r?\n/).map(l => l.trim()).filter(l => /^[-*]\s+/.test(l))
+      .map(l => l.replace(/^[-*]\s+/, '').replace(/\*\*|__|`/g, '')).slice(0, 3);
+  }
+
+  // ---------- pop-up ----------
+  function showUpdate(o) {
+    if (open) return open;
+    const h = App.h, root = App.$('#overlay-root');
+    const lines = (o.notes || []).slice(0, 3);
+    const logo = h('div', { class: 'upd-logo', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M8 12h8"/><path d="M6.5 8.5v7"/><path d="M4.5 10v4"/><path d="M17.5 8.5v7"/><path d="M19.5 10v4"/></svg>' });
+    const later = h('button', { class: 'upd-btn ghost', type: 'button', onClick: () => close(true) }, 'Più tardi');
+    const go = h('button', { class: 'upd-btn primary', type: 'button', onClick: () => { go.disabled = true; go.textContent = 'Aggiornamento…'; try { o.onUpdate && o.onUpdate(); } catch (e) { console.error(e); } setTimeout(() => close(false), 600); } }, 'Aggiorna ora');
+    const card = h('div', { class: 'upd-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title' },
+      h('span', { class: 'upd-sheen', 'aria-hidden': 'true' }),
+      logo,
+      h('h2', { class: 'upd-title', id: 'upd-title' }, 'Aggiornamento disponibile'),
+      h('p', { class: 'upd-text' }, `È pronta la versione ${o.version} di GymFlow. Vuoi aggiornare adesso o aspettare la prossima volta?`),
+      lines.length ? h('ul', { class: 'upd-notes' }, lines.map(l => h('li', {}, l))) : null,
+      h('div', { class: 'upd-actions' }, go, later));
+    const backdrop = h('div', { class: 'upd-backdrop' }, card);
+    let closed = false, fromBack = false;
+    const release = App.pushBack ? App.pushBack(() => { fromBack = true; close(true); }) : () => { };
+    function close(snooze) {
+      if (closed) return; closed = true;
+      if (snooze) snoozed = true;
+      if (!fromBack) release();
+      backdrop.classList.remove('open');
+      setTimeout(() => backdrop.remove(), 400);
+      open = null;
+    }
+    root.append(backdrop);
+    requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('open')));
+    setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { } }, 450);
+    open = { close };
+    return open;
+  }
+
+  // ---------- Android: ultima release su GitHub ----------
+  function handleRelease(rel, opts) {
+    const tag = rel && rel.tag_name; if (!tag) return false;
+    if (!newer(tag, App.VERSION)) { if (opts && opts.manual) App.toast('Sei aggiornato · versione ' + App.VERSION); return false; }
+    if (!(opts && opts.manual) && snoozed) return false;
+    const apk = (rel.assets || []).find(a => /\.apk$/i.test(a.name || ''));
+    const url = apk ? apk.browser_download_url : rel.html_url;
+    showUpdate({ version: tag.replace(/^v/i, ''), notes: highlights(rel.body), onUpdate: () => { try { window.open(url, '_system'); } catch (e) { location.href = url; } } });
+    return true;
+  }
+  async function checkNative(opts) {
+    try {
+      const r = await withTimeout(fetch(API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }), 8000);
+      if (!r.ok) throw new Error('http ' + r.status);
+      return handleRelease(await r.json(), opts);
+    } catch (e) {
+      if (opts && opts.manual) App.toast('Impossibile controllare gli aggiornamenti ora');
+      return false;
+    }
+  }
+
+  // ---------- sito / PWA: version.json ----------
+  async function checkWeb(opts) {
+    try {
+      const r = await withTimeout(fetch('version.json?x=' + Date.now(), { cache: 'no-store' }), 8000);
+      if (!r.ok) throw new Error('http ' + r.status);
+      const j = await r.json();
+      if (!newer(j.version, App.VERSION)) { if (opts && opts.manual) App.toast('Sei aggiornato · versione ' + App.VERSION); return false; }
+      if (!(opts && opts.manual) && snoozed) return false;
+      showUpdate({
+        version: String(j.version), notes: j.notes || [],
+        onUpdate: async () => {
+          // svuota la cache offline e il service worker, poi ricarica: i dati dell'utente (localStorage) restano
+          try { if ('caches' in window) await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch (e) { }
+          try { if ('serviceWorker' in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map(g => g.unregister())); } catch (e) { }
+          location.reload();
+        }
+      });
+      return true;
+    } catch (e) {
+      if (opts && opts.manual) App.toast('Impossibile controllare gli aggiornamenti ora');
+      return false;
+    }
+  }
+
+  /** App.checkUpdate({manual}) → Promise<boolean> (true se ha mostrato il pop-up) */
+  function checkUpdate(opts) {
+    opts = opts || {};
+    if (!opts.manual && navigator.onLine === false) return Promise.resolve(false);
+    return isNative() ? checkNative(opts) : checkWeb(opts);
+  }
+
+  App.checkUpdate = checkUpdate;
+  App.showUpdate = showUpdate;
+  checkUpdate.handleRelease = handleRelease;   // per le prove
+  checkUpdate.newer = newer;
+
+  // controllo automatico: una volta per apertura, dopo l'animazione di avvio, senza disturbare la guida o un allenamento in corso
+  setTimeout(() => {
+    try {
+      const s = Store.state;
+      if (!s.settings.onboarded || s.active || App.current === 'welcome' || App.current === 'workout') return;
+      if (['localhost', '127.0.0.1'].includes(location.hostname) && !/[?&]update/.test(location.search)) return;   // in sviluppo no
+      checkUpdate({ manual: false });
+    } catch (e) { }
+  }, 3200);
+})();

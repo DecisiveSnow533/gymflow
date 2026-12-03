@@ -11,7 +11,7 @@
     'eq-barbell': '<path d="M2.5 12h19"/><rect x="4.8" y="6.2" width="2.6" height="11.6" rx="1.1"/><rect x="16.6" y="6.2" width="2.6" height="11.6" rx="1.1"/><path d="M9.2 9v6M14.8 9v6"/>',
     'eq-dumbbell': '<rect x="3" y="8" width="4.6" height="8" rx="1.7"/><rect x="16.4" y="8" width="4.6" height="8" rx="1.7"/><path d="M7.6 12h8.8M1.6 11v2M22.4 11v2"/>',
     'eq-machine': '<rect x="4" y="3.6" width="8.6" height="12.6" rx="1.6"/><path d="M4 7.8h8.6M4 12h8.6M12.6 9.6h4.2a2.2 2.2 0 0 1 2.2 2.2V16"/><path d="M3 20.4h18M8.3 16.2v4.2"/>',
-    'eq-cable': '<circle cx="12" cy="6.4" r="3"/><path d="M12 3.4V2M9 6.4v7.4M15 6.4v5.2"/><rect x="13.2" y="11.6" width="3.6" height="4.8" rx="1.1"/><path d="M5.6 13.8h6.8M6.8 13.8 9 19.2l2.2-5.4"/>',
+    'eq-cable': '<circle cx="12" cy="6" r="3"/><path d="M9 6v9.2M15 6v4.6"/><circle cx="9" cy="17.8" r="2.3"/><rect x="13.2" y="10.6" width="3.6" height="5" rx="1.2"/>',
     'eq-body': '<circle cx="12" cy="5.2" r="2.2"/><path d="M12 8.4v6M6.4 11.4 12 9.4l5.6 2M12 14.4l-3.2 5.8M12 14.4l3.2 5.8"/>',
     'eq-kettlebell': '<path d="M8.6 9.6V7.8a3.4 3.4 0 0 1 6.8 0v1.8"/><path d="M12 9.6c-3.6 0-6 2.4-6 5.5 0 3 2.2 5 6 5s6-2 6-5c0-3.1-2.4-5.5-6-5.5z"/>',
     'eq-band': '<circle cx="6.2" cy="6.2" r="1.9"/><circle cx="17.8" cy="6.2" r="1.9"/><path d="M6.2 8.1C6.2 20 17.8 20 17.8 8.1"/>',
