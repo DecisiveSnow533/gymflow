@@ -1,5 +1,5 @@
 /* GymFlow service worker: cache-first offline, aggiornamento in background. */
-const CACHE = 'gymflow-v11';
+const CACHE = 'gymflow-v12';
 const ASSETS = [
   './', 'index.html', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'css/theme.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/shell.css', 'css/glass.css', 'css/modern.css', 'css/responsive.css', 'css/bodymap.css', 'css/update.css', 'css/v2.css',
@@ -22,6 +22,14 @@ self.addEventListener('fetch', e => {
   }));
 });
 self.addEventListener('notificationclick', e => {
+  const rest = e.notification.tag === 'gymflow-rest';
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(cs => cs.length ? cs[0].focus() : self.clients.openWindow('./index.html')));
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    if (!rest) return cs.length ? cs[0].focus() : self.clients.openWindow('./index.html');
+    // timer di recupero: pulsanti −15 s / +15 s / Salta (azione) o tocco sul testo (apre l'allenamento)
+    if (!cs.length) return self.clients.openWindow('./index.html#/workout');
+    const msg = { type: 'gf-rest', action: e.action || 'open' };
+    cs.forEach(c => c.postMessage(msg));
+    return cs[0].focus().catch(() => { });
+  }));
 });

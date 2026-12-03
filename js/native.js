@@ -1,6 +1,6 @@
 /* GymFlow — ponte con Android (Capacitor). Si attiva SOLO dentro l'app nativa; nel browser non fa nulla.
    - Sveglie del piano: notifiche settimanali ripetute, gestite dal sistema (suonano anche ad app chiusa)
-   - Timer di recupero: notifica nativa se blocchi lo schermo / esci dall'app durante il recupero
+   - Timer di recupero: lo gestisce il plugin GymNative (notifica con conto alla rovescia + vibrazione), chiamato da rest-timer.js
    - Sostituisce Notification del browser (che nel WebView Android non esiste) così il resto del codice resta invariato */
 (function () {
   const cap = window.Capacitor;
@@ -26,7 +26,7 @@
   if (!LN) { console.warn('LocalNotifications non disponibile'); return; }
 
   const CH_ALARM = 'gymflow-alarms', CH_REST = 'gymflow-rest';
-  const REST_ID = 200, ALARM_BASE = 101;       // sveglie: 101..107 (giorno+101)
+  const ALARM_BASE = 101;                      // sveglie: 101..107 (giorno+101)
   let perm = 'default';
 
   // ---------- Notification (polyfill per il WebView) ----------
@@ -120,16 +120,7 @@
       if (list.length) await LN.schedule({ notifications: list });
     } catch (e) { console.warn('syncAlarms', e); }
   }
-  // ---------- timer di recupero in background ----------
-  async function restToBackground() {
-    try {
-      if (perm !== 'granted' || !window.RestTimer || !RestTimer.active()) return;
-      const ms = RestTimer.remaining() * 1000; if (ms < 1500) return;
-      await LN.schedule({ notifications: [{ id: REST_ID, title: 'Recupero finito', body: 'Via! Prossima serie', channelId: CH_REST, schedule: { at: new Date(Date.now() + ms), allowWhileIdle: true } }] });
-    } catch (e) { }
-  }
-  async function restToForeground() { try { await LN.cancel({ notifications: [{ id: REST_ID }] }); } catch (e) { } }
-  document.addEventListener('visibilitychange', () => { document.hidden ? restToBackground() : restToForeground(); });
+  // (timer di recupero: notifica con conto alla rovescia e vibrazione finale le gestisce GymNative, vedi rest-timer.js)
 
   // ---------- tap sulla notifica → apre l'app sulla scheda giusta ----------
   try {

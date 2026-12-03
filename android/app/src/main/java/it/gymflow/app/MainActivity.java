@@ -19,6 +19,8 @@ import com.getcapacitor.JSObject;
 public class MainActivity extends BridgeActivity {
   /** Rotta richiesta da un widget; letta una volta sola da GymNative.consumeRoute() */
   static volatile String pendingRoute;
+  /** True mentre l'app e' visibile (tra onResume e onPause): a fine recupero decide se serve l'avviso "Recupero finito". */
+  static volatile boolean inForeground;
   private static int insT, insR, insB, insL;     // pixel CSS
   private static boolean imeVisible;
 
@@ -52,8 +54,16 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onResume() {
     super.onResume();
+    inForeground = true;
+    RestTimer.onAppForeground(this);
     hideScrollbars();
     pushInsetsToWeb();
+  }
+
+  @Override
+  public void onPause() {
+    inForeground = false;
+    super.onPause();
   }
 
   /** Tasto Indietro: prima lo gestisce l'app (chiude sheet, torna alla Home...), solo se non c'è altro va in secondo piano. */

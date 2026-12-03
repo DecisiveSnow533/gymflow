@@ -1,18 +1,119 @@
 /* GymFlow — timer di recupero globale (pillola flottante + vista espansa).
    Basato su timestamp di fine (Date.now) => preciso anche con tab in background.
+   App Android: notifica con conto alla rovescia, pulsanti e vibrazione finale li gestisce il plugin nativo GymNative.
+   Web/PWA: notifica del service worker con −15 s / +15 s / Salta quando la pagina va in background.
    API: RestTimer.init(), start(sec,{label}), stop(), active(), beep() (+ remaining(), adjust(sec)). */
 (function () {
-  const KEY = 'gymflow.rest';
+  const KEY = 'gymflow.rest', TAG = 'gymflow-rest';
   const R_S = 18, C_S = 2 * Math.PI * R_S;      // anello pillola (viewBox 44, tratto 4px)
   const R_B = 92, C_B = 2 * Math.PI * R_B;      // anello grande (viewBox 200)
   let st = null;                                 // {end,total,label}
   let root, pill, full, els = {};
   let tickId = null, doneTimer = null, finished = false, expanded = false, audioCtx = null, lastSec = -1;
+  let seq = 0, webShown = false;                 // seq: cambi locali (scarta risposte restGet vecchie)
 
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const mmss = sec => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
   const settings = () => (window.Store && Store.state && Store.state.settings) || {};
   const ring = (r, c, cls, pad) => { const m = r + pad, n = m * 2; return `<svg class="${cls}" viewBox="0 0 ${n} ${n}" aria-hidden="true"><circle class="rt-ring-bg" cx="${m}" cy="${m}" r="${r}"/><circle class="rt-ring-fg" cx="${m}" cy="${m}" r="${r}" transform="rotate(-90 ${m} ${m})" stroke-dasharray="${c}" stroke-dashoffset="0"/></svg>`; };
+
+  // ---------- app nativa (Capacitor + plugin GymNative) ----------
+  const gn = () => { const c = window.Capacitor; return (c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.GymNative) || null; };
+  // "Poi: Esercizio" (pausa prima del prossimo esercizio) è il testo "dopo"; altrimenti è il nome dell'esercizio in corso
+  const meta = label => /^Poi: /.test(label || '') ? { label: '', next: label } : { label: label || '', next: 'Prossima serie' };
+  function accent() {
+    let c = '';
+    try { c = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); } catch (e) { }
+    if (!/^#[0-9a-f]{6}$/i.test(c)) c = settings().accent;
+    return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#0A84FF';
+  }
+  function nativeStart() {
+    const g = gn(); if (!g || !st) return;
+    const s = settings(), m = meta(st.label);
+    seq++;
+    g.restStart({ end: st.end, total: st.total, label: m.label, next: m.next, vibrate: s.haptics !== false, sound: !!s.sound, color: accent() }).catch(() => { });
+  }
+  function nativeStop() { const g = gn(); if (g) { seq++; g.restStop().catch(() => { }); } }
+  // stato del plugin = verità (i pulsanti della notifica possono averlo cambiato mentre il WebView era in pausa)
+  function reconcile() {
+    const g = gn(); if (!g) return;
+    const my = seq;
+    g.restGet().then(r => {
+      if (my !== seq) return;                    // nel frattempo l'utente ha cambiato qualcosa nell'app
+      if (r && r.active && r.end) adopt(r);
+      else if (st) { if (st.end <= Date.now()) finish('native'); else stopLocal(); }
+    }).catch(() => { });
+  }
+  function adopt(r) {
+    const end = Number(r.end), label = r.label || (/^Poi: /.test(r.next || '') ? r.next : '');
+    const total = Math.max(1, Math.round(Number(r.total) || Math.ceil((end - Date.now()) / 1000)));
+    if (st && st.end === end && st.total === total && st.label === label) return;
+    const fresh = !st;
+    st = { end, total, label };
+    persist(); lastSec = -1;
+    if (fresh) { clearTimeout(doneTimer); finished = false; els.bSub.textContent = 'Recupero'; show(); startTick(); }
+    els.label.textContent = els.bLabel.textContent = st.label;
+    tick();
+  }
+  function onNativeAction(ev) {
+    const a = ev && ev.action;
+    if (a === 'skip') { if (st) stopLocal(); return; }
+    if ((a === 'add' || a === 'sub') && ev.end) {
+      if (!st) { reconcile(); return; }
+      st.end = Number(ev.end); if (ev.total) st.total = Number(ev.total);
+      persist(); lastSec = -1; tick();
+    }
+  }
+  function onNativeDone() {
+    // ignora "fatto" vecchi: vale solo se il recupero in corso è davvero alla fine
+    if (st && st.end - Date.now() < 3000) finish('native');
+  }
+
+  // ---------- web/PWA: notifica del service worker ----------
+  const canWebNotify = () => !gn() && 'Notification' in window && Notification.permission === 'granted' && 'serviceWorker' in navigator && navigator.serviceWorker.getRegistration;
+  const hms = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  function withReg(fn, fallback) {
+    navigator.serviceWorker.getRegistration().then(reg => { if (reg && reg.showNotification) fn(reg); else if (fallback) fallback(); }).catch(() => { if (fallback) fallback(); });
+  }
+  function webNotify() {
+    if (!st || !document.hidden || !canWebNotify()) return;
+    const m = meta(st.label), end = st.end;
+    withReg(reg => {
+      if (!st || st.end !== end || !document.hidden) return;
+      webShown = true;
+      reg.showNotification(m.label ? 'Recupero · ' + m.label : 'Recupero', {
+        body: 'Finisce alle ' + hms(end) + ' · ' + m.next, tag: TAG, renotify: false, silent: true, requireInteraction: true,
+        icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { end },
+        actions: [{ action: 'sub', title: '−15 s' }, { action: 'add', title: '+15 s' }, { action: 'skip', title: 'Salta' }]
+      }).catch(() => { });
+    });
+  }
+  function webDone(next) {
+    if (gn() || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const s = settings(), body = 'Via! ' + next;
+    const plain = () => { try { new Notification('Recupero finito', { body, tag: TAG, renotify: true }); } catch (e) { } };
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistration) { plain(); return; }
+    withReg(reg => {
+      webShown = true;
+      reg.showNotification('Recupero finito', {
+        body, tag: TAG, renotify: true, silent: false, requireInteraction: false,
+        icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { done: true },
+        vibrate: s.haptics ? [200, 100, 200, 100, 350] : undefined
+      }).catch(plain);
+    }, plain);
+  }
+  function webClose() {
+    if (!webShown || !('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistration) return;
+    webShown = false;
+    withReg(reg => reg.getNotifications({ tag: TAG }).then(ns => ns.forEach(n => n.close())).catch(() => { }));
+  }
+  function onSwMessage(e) {
+    const d = e && e.data; if (!d || d.type !== 'gf-rest') return;
+    if (d.action === 'sub') adjust(-15);
+    else if (d.action === 'add') adjust(15);
+    else if (d.action === 'skip') RestTimer.stop();
+    else if (d.action === 'open' && window.App && !/^#\/workout/.test(location.hash)) App.navigate('workout');
+  }
 
   function persist() {
     try { if (st) localStorage.setItem(KEY, JSON.stringify(st)); else localStorage.removeItem(KEY); } catch (e) { }
@@ -53,7 +154,21 @@
       bTime: big.querySelector('.rt-big-time'), bSub: big.querySelector('.rt-big-sub'), bFg: big.querySelector('.rt-ring-fg'), bLabel: lab
     };
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && expanded) setExpanded(false); });
-    document.addEventListener('visibilitychange', () => { if (st) tick(); });
+    document.addEventListener('visibilitychange', () => {
+      if (st) tick();
+      if (gn()) { if (!document.hidden) reconcile(); return; }
+      if (document.hidden) webNotify(); else webClose();
+    });
+    document.addEventListener('resume', reconcile);   // evento di Capacitor al ritorno in primo piano
+    const g = gn();
+    if (g && g.addListener) {
+      try {
+        Promise.resolve(g.addListener('restAction', onNativeAction)).catch(() => { });
+        Promise.resolve(g.addListener('restDone', onNativeDone)).catch(() => { });
+      } catch (e) { }
+    } else if ('serviceWorker' in navigator) {
+      try { navigator.serviceWorker.addEventListener('message', onSwMessage); if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages(); } catch (e) { }
+    }
   }
 
   function setExpanded(v) {
@@ -103,27 +218,44 @@
     if (!st) return;
     st.end += sec * 1000;
     const ms = st.end - Date.now();
-    if (ms <= 0) { finish(); return; }
+    if (ms <= 0) { finish('adjust'); return; }
     st.total = Math.max(st.total, Math.ceil(ms / 1000));
     persist(); lastSec = -1; tick();
+    nativeStart();
+    if (document.hidden) webNotify();
     if (window.App && App.haptic) App.haptic(8);
   }
 
-  function finish() {
-    const label = st && st.label;
+  /** why: undefined = il timer JS è arrivato a 0; 'native' = l'ha deciso il plugin (ha già vibrato); 'adjust' = −15 oltre la fine */
+  function finish(why) {
+    const next = st ? meta(st.label).next : 'Prossima serie';
     stopTick(); st = null; persist();
     finished = true; lastSec = -1;
     els.time.textContent = 'Via!'; els.bTime.textContent = 'Via!'; els.bSub.textContent = 'Prossima serie';
     if (els.fg) els.fg.style.strokeDashoffset = '0'; if (els.bFg) els.bFg.style.strokeDashoffset = '0';
     show();
-    const s = settings();
-    if (s.sound) RestTimer.beep();
-    if (s.haptics && navigator.vibrate) { try { navigator.vibrate([200, 100, 200, 100, 350]); } catch (e) { } }
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      try { new Notification('Recupero finito', { body: label ? 'Via! ' + label : 'Via! Prossima serie', tag: 'gymflow-rest', renotify: true }); } catch (e) { }
+    const s = settings(), g = gn();
+    if (g) {
+      // app nativa: la vibrazione finale e la notifica le fa il plugin (sveglia di sistema). Niente restStop qui:
+      // annullerebbe la sveglia prima che vibri. Solo il −15 oltre la fine (app aperta) la anticipa a mano.
+      if (why === 'adjust') {
+        nativeStop();
+        if (s.haptics !== false) g.vibrate({ pattern: [0, 400, 150, 400, 150, 600] }).catch(() => { });
+      }
+      if (s.sound && !document.hidden) RestTimer.beep();
+    } else {
+      if (s.sound) RestTimer.beep();
+      if (s.haptics && navigator.vibrate) { try { navigator.vibrate([200, 100, 200, 100, 350]); } catch (e) { } }
+      webDone(next);
     }
     clearTimeout(doneTimer);
     doneTimer = setTimeout(hide, 3000);
+  }
+
+  // ferma solo l'interfaccia (senza avvisare il plugin)
+  function stopLocal() {
+    stopTick(); st = null; persist(); hide();
+    webClose();
   }
 
   function ctx() {
@@ -145,6 +277,7 @@
         els.bSub.textContent = 'Recupero'; lastSec = -1;
         show(); tick(); startTick();
       } else if (saved) { st = null; persist(); }
+      reconcile();   // app nativa: i pulsanti della notifica possono aver cambiato il recupero ad app chiusa
     },
     start(sec, opts) {
       buildDom();
@@ -157,9 +290,12 @@
       ctx();   // sblocca l'audio durante il gesto utente
       try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { }
       show(); tick(); startTick();
+      nativeStart();
+      if (document.hidden) webNotify();
     },
     stop() {
-      stopTick(); st = null; persist(); hide();
+      stopLocal();
+      nativeStop();
     },
     active() { return !!st; },
     remaining() { return st ? Math.max(0, Math.ceil((st.end - Date.now()) / 1000)) : 0; },

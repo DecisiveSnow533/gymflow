@@ -224,7 +224,11 @@
   function haptic(ms = 12) {
     // il browser blocca la vibrazione finché l'utente non ha toccato la pagina: evitiamo l'avviso in console
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
-    if (Store.state.settings.haptics && navigator.vibrate) navigator.vibrate(ms);
+    if (!Store.state.settings.haptics) return;
+    const web = () => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { } };
+    // app Android: vibrazione nativa (al WebView manca il permesso VIBRATE)
+    const c = window.Capacitor, gn = c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.GymNative;
+    if (gn && gn.vibrate) gn.vibrate({ pattern: ms }).catch(web); else web();
   }
 
   // ---------- router ----------
@@ -350,7 +354,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField,
-    VERSION: '2.0.0',
+    VERSION: '2.1.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

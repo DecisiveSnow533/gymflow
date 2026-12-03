@@ -1,8 +1,8 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "notes": [
-    "Esercizi a tempo, serie di riscaldamento nella scheda e recupero diverso per ogni esercizio",
-    "Tasto Elimina per togliere una serie, avvisi più discreti in alto e calendario con le settimane passate",
-    "La tastiera non copre più quello che scrivi"
+    "Il telefono vibra alla fine del recupero, anche a schermo spento",
+    "Nuova notifica del recupero con il tempo che scorre e i pulsanti −15 s, +15 s e Salta",
+    "Vibrazioni dei tocchi di nuovo attive nell'app Android"
   ]
 }

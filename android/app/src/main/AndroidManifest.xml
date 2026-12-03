@@ -70,6 +70,11 @@
                 android:resource="@xml/widget_week_info" />
         </receiver>
 
+        <!-- Recupero: pulsanti della notifica (-15 s, +15 s, Salta) e allarme di fine -->
+        <receiver
+            android:name=".RestReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -84,4 +89,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- vibrazione a fine recupero (serve anche a navigator.vibrate nella WebView) -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- fine recupero puntuale anche a schermo spento (Android 12+; se non concesso si usa un allarme non esatto) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Android 13+: allarme esatto concesso subito (fine del recupero puntuale anche con lo schermo spento) -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>
