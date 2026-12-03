@@ -1,4 +1,4 @@
-/* GymFlow — onboarding "welcome" v6 editoriale: 4 passi (benvenuto, giorni, programma, quando) + conferma. Prefisso ob- */
+/* GymFlow — onboarding "welcome" v5 moderno: 4 passi (benvenuto, giorni, programma, quando) + conferma. Prefisso ob- */
 (function () {
   const { h, icon } = App;
   const DOW = [1, 2, 3, 4, 5, 6, 0];                       // Lun → Dom (chiave schedule = getDay())
@@ -91,14 +91,13 @@
       });
       const row = (icon, t, s) => h('div', { class: 'ob-val' }, circle(icon), mainOf(t, s));
       return h('div', { class: 'ob-welcome' },
-        h('div', { class: 'ob-kicker' }, 'GymFlow'),
         h('h1', { class: 'ob-title ob-title-xl' }, 'Il tuo diario di allenamento'),
-        h('div', { class: 'ob-vals' },
+        h('div', { class: 'ob-card ob-vals' },
           row('dumbbell', 'Segna serie e pesi', 'Annota ogni serie in pochi tocchi'),
           row('timer', 'Recupero automatico', 'Il timer parte da solo tra una serie e l’altra'),
           row('chart', 'Vedi i progressi', 'Grafici e record per vedere come migliori')),
-        h('label', { class: 'ob-namefield' },
-          h('span', { class: 'ob-field-l' }, 'Come ti chiami? ', h('em', {}, 'facoltativo')), name));
+        h('label', { class: 'ob-card ob-namecard' }, circle('user'),
+          h('span', { class: 'ob-opt-main' }, h('span', { class: 'ob-field-l' }, 'Come ti chiami? ', h('em', {}, 'facoltativo')), name)));
     }
 
     function pDays() {
@@ -113,8 +112,8 @@
             [...list.children].forEach((c, i) => { const m = DAY_OPTS[i][0] === n; c.classList.toggle('on', m); c.setAttribute('aria-checked', m ? 'true' : 'false'); });
           }
         },
-          h('span', { class: 'ob-bignum num' }, String(n)),
-          h('span', { class: 'ob-opt-main' }, h('span', { class: 'ob-opt-t' }, 'giorni a settimana'), h('span', { class: 'ob-opt-s' }, sub)),
+          circle('calendar'),
+          h('span', { class: 'ob-opt-main' }, h('span', { class: 'ob-opt-t' }, h('b', { class: 'num' }, String(n)), ' giorni a settimana'), h('span', { class: 'ob-opt-s' }, sub)),
           h('span', { class: 'ob-radio', html: icon('check', 16) })));
       });
       return h('div', {}, head('Quanti giorni a settimana?', 'Scegli quanti ne riesci a dedicare davvero.'), list);

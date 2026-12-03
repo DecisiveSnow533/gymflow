@@ -1,4 +1,4 @@
-/* GymFlow — vista "Piano" (v6): settimana trascinabile, carosello schede, liste raggruppate, editor. Espone anche i modelli (GF_TEMPLATES) usati dall'onboarding. */
+/* GymFlow — vista "Piano": striscia settimana, schede, editor. Espone anche i modelli (GF_TEMPLATES) usati dall'onboarding. */
 (function () {
   const { h, icon } = App;
   const DOW = [1, 2, 3, 4, 5, 6, 0];                // Lun → Dom (chiave schedule = getDay())
@@ -47,6 +47,8 @@
       exercises: tr.exercises.map(e => ({ ...e }))
     }));
   };
+
+  let remindOpen = false;
 
   // ---------- helpers ----------
   const ic = (n, s) => h('span', { class: 'icon', html: icon(n, s || 20) });
@@ -129,7 +131,7 @@
 
     // ===== schermata unica =====
     function drawMain() {
-      const root = h('div', { class: 'plan-root plan-enter' });
+      const root = h('div', { class: 'plan-root stack plan-enter' });
       root.append(h('h1', { class: 'large-title plan-title' }, 'Piano'));
       const rs = routines();
       if (rs.length) root.append(weekStrip());
@@ -189,7 +191,6 @@
             h('span', { class: 'plan-sd-l' }, SHORT[d]),
             h('span', { class: 'plan-sd-n num' }, String(date.getDate())),
             h('span', { class: 'plan-sd-t' }, r ? abbr(r.name) : ''));
-          b.style.setProperty('--rc', colorOf(r));
           strip.append(b);
         });
         return strip;
@@ -324,8 +325,8 @@
           dot,
           h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, title), sub ? h('div', { class: 'li-sub' }, sub) : null),
           h('span', { class: 'li-trailing plan-check' + (routineId === id ? ' on' : ''), html: icon('check', 16) }));
-        choices.append(item(null, 'Riposo', 'Nessun allenamento', h('span', { class: 'plan-dot rest' })));
-        routines().forEach(r => choices.append(item(r.id, r.name, `${(r.exercises || []).length === 1 ? '1 esercizio' : (r.exercises || []).length + ' esercizi'}${musclesText(r) ? ' · ' + musclesText(r) : ''}`, h('span', { class: 'plan-dot', style: '--tone:' + colorOf(r) }))));
+        choices.append(item(null, 'Riposo', 'Nessun allenamento', h('span', { class: 'plan-sq rest' }, ic('moon', 20))));
+        routines().forEach(r => choices.append(item(r.id, r.name, `${(r.exercises || []).length === 1 ? '1 esercizio' : (r.exercises || []).length + ' esercizi'}${musclesText(r) ? ' · ' + musclesText(r) : ''}`, h('span', { class: 'plan-sq tone', style: '--tone:' + colorOf(r) }, ic('dumbbell', 20)))));
         extra.classList.toggle('hidden', !routineId);
         leadSeg.innerHTML = '';
         LEADS.forEach(([n, label]) => leadSeg.append(h('button', { type: 'button', class: lead === n ? 'active' : '', onClick: () => { lead = n; paint(); } }, label)));
@@ -334,8 +335,8 @@
 
       extra.append(
         h('div', { class: 'list plan-sheet-list plan-opts' },
-          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ora')), timeInput),
-          h('label', { class: 'list-item plan-opt' },
+          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'plan-sq' }, ic('clock', 20)), h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ora')), timeInput),
+          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'plan-sq' }, ic('bell', 20)),
             h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ricordami'), h('span', { class: 'li-sub' }, 'Avviso prima dell’allenamento')),
             h('span', { class: 'switch' }, swInput, h('span'))),
           leadWrap));
@@ -367,19 +368,13 @@
       actions.push({ label: 'Annulla', kind: 'ghost' });
       App.sheet({ title: h('span', { class: 'plan-sheet-t' }, `${dayName} ${dateTxt}`), body, actions });
     }
-
-    // ----- schede: carosello con snap + lista raggruppata per creare -----
-    const groupRow = (ico, title, sub, onClick, trail) => h('button', { type: 'button', class: 'plan-row', onClick },
-      h('span', { class: 'plan-row-ic', html: icon(ico, 22) }),
-      h('span', { class: 'plan-row-main' }, h('span', { class: 'plan-row-t' }, title), sub ? h('span', { class: 'plan-row-s' }, sub) : null),
-      trail || h('span', { class: 'plan-row-chev', html: icon('chevron-right', 18) }));
-
+    // ----- schede -----
     function routinesBlock() {
       const rs = routines();
       const wrap = h('div', { class: 'plan-sec' });
       if (!rs.length) {
-        wrap.append(h('div', { class: 'plan-empty' },
-          h('div', { class: 'plan-empty-ic', html: icon('dumbbell', 28) }),
+        wrap.append(h('div', { class: 'plan-empty plan-card' },
+          h('div', { class: 'plan-empty-ic', html: icon('dumbbell', 26) }),
           h('div', { class: 'empty-title' }, 'Crea la tua prima scheda'),
           h('p', { class: 'muted' }, 'Una scheda è l’elenco degli esercizi di un allenamento. Parti da un modello già pronto o creane una tua.'),
           h('button', { class: 'btn primary lg plan-pill', type: 'button', onClick: openTemplates }, ic('grid', 18), 'Scegli un modello'),
@@ -387,28 +382,28 @@
         return wrap;
       }
       wrap.append(h('div', { class: 'plan-sect-head' }, h('h2', { class: 'plan-sect-title' }, 'Le mie schede'), h('span', { class: 'plan-sect-n num' }, String(rs.length))));
-      wrap.append(h('div', { class: 'plan-car' + (rs.length === 1 ? ' one' : ''), role: 'list', 'aria-label': 'Le mie schede' }, rs.map(r => routineCard(r))));
-      wrap.append(h('div', { class: 'list plan-group plan-newlist' },
-        groupRow('plus', 'Nuova scheda', 'Crea una scheda da zero', () => openEditor(null)),
-        groupRow('grid', 'Da un modello', 'Schede già pronte da personalizzare', openTemplates)));
+      wrap.append(h('div', { class: 'plan-rtlist' }, rs.map((r, i) => routineCard(r, i))));
+      wrap.append(h('div', { class: 'plan-newrow' },
+        h('button', { class: 'plan-new', type: 'button', onClick: () => openEditor(null) }, h('span', { class: 'plan-new-ic' }, ic('plus', 22)), h('span', {}, 'Nuova scheda')),
+        h('button', { class: 'plan-new', type: 'button', onClick: openTemplates }, h('span', { class: 'plan-new-ic' }, ic('grid', 20)), h('span', {}, 'Da un modello'))));
       return wrap;
     }
 
-    function routineCard(r) {
+    function routineCard(r, i) {
       const n = (r.exercises || []).length;
       const days = daysOfRoutine(r.id);
-      const card = h('article', { class: 'plan-rc', role: 'listitem' },
+      const card = h('div', { class: 'plan-rt plan-card' },
         h('div', {
-          class: 'plan-rc-top', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + (r.name || 'scheda'),
-          onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEditor(r.id); } }
+          class: 'plan-rt-top', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + (r.name || 'scheda'),
+          onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.key === 'Enter') openEditor(r.id); }
         },
-          h('div', { class: 'plan-rc-kick' }, h('span', { class: 'plan-rc-dot' }), `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`),
-          h('div', { class: 'plan-rc-title' }, r.name || 'Senza nome'),
-          h('div', { class: 'plan-rc-sub' }, musclesText(r) || 'Nessun esercizio')),
-        h('button', { class: 'plan-rc-more', type: 'button', 'aria-label': 'Altre azioni su ' + (r.name || 'scheda'), onClick: ev => { ev.stopPropagation(); openMenu(r); }, html: icon('dots', 20) }),
-        h('div', { class: 'plan-rc-foot' },
-          h('div', { class: 'plan-rc-days' + (days.length ? '' : ' none') }, ic('calendar', 15), h('span', {}, days.length ? days.join(' · ') : 'Non in programma')),
-          h('button', { class: 'plan-go', type: 'button', 'aria-label': 'Inizia ' + r.name, disabled: !n, onClick: () => App.navigate('workout', { routineId: r.id }) }, ic('play', 13), 'Inizia')));
+          h('div', { class: 'plan-rt-main' },
+            h('div', { class: 'plan-rt-title' }, r.name || 'Senza nome'),
+            h('div', { class: 'plan-rt-sub' }, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}${musclesText(r) ? ' · ' + musclesText(r) : ''}`))),
+        h('button', { class: 'icon-btn plan-rt-more', type: 'button', 'aria-label': 'Altre azioni', onClick: ev => { ev.stopPropagation(); openMenu(r); }, html: icon('dots', 20) }),
+        h('div', { class: 'plan-rt-foot' },
+          days.length ? h('div', { class: 'plan-rt-days' }, ic('calendar', 14), h('span', {}, days.join(' · '))) : h('span', { class: 'spacer' }),
+          h('button', { class: 'plan-go', type: 'button', 'aria-label': 'Inizia ' + r.name, disabled: !n, onClick: () => App.navigate('workout', { routineId: r.id }) }, ic('play', 14), 'Inizia')));
       card.style.setProperty('--rc', colorOf(r));
       return card;
     }
@@ -417,7 +412,7 @@
       const item = (label, ico, fn, danger) => h('button', {
         type: 'button', class: 'list-item plan-menu-item' + (danger ? ' danger' : ''),
         onClick: () => { sh.close(); setTimeout(fn, 120); }
-      }, h('span', { class: 'plan-mi-ic', html: icon(ico, 22) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, label)));
+      }, h('span', { class: 'plan-sq' + (danger ? ' danger' : ''), html: icon(ico, 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, label)));
       const sh = App.sheet({
         title: r.name || 'Scheda',
         body: h('div', { class: 'list plan-sheet-list' },
@@ -453,6 +448,7 @@
         body: h('div', { class: 'stack' },
           h('p', { class: 'muted plan-note' }, 'Schede già pronte: potrai modificarle come vuoi.'),
           h('div', { class: 'list plan-sheet-list' }, TEMPLATES.map(t => h('button', { type: 'button', class: 'list-item plan-menu-item', onClick: () => { sh.close(); createFromTemplate(t); } },
+            h('span', { class: 'plan-sq', html: icon('dumbbell', 20) }),
             h('div', { class: 'li-main' },
               h('div', { class: 'li-title' }, t.name),
               h('div', { class: 'li-sub' }, `${t.routines.length} ${t.routines.length === 1 ? 'scheda' : 'schede'} · ${t.desc}`)),
@@ -468,35 +464,36 @@
       save('change'); App.toast(t.routines.length > 1 ? `${t.routines.length} schede create` : 'Scheda creata', { kind: 'success' });
     }
 
-    // ----- promemoria e calendario: lista raggruppata -----
+    // ----- promemoria e calendario (richiudibile) -----
     function remindBlock() {
       const supported = 'Notification' in window;
       const perm = supported ? Notification.permission : 'unsupported';
-      const rows = [];
-      if (supported) {
-        const subs = { granted: 'Ti avvisiamo prima degli allenamenti', default: 'Attivale per ricevere le sveglie del Piano', denied: 'Bloccate nelle impostazioni del browser' };
-        let trail;
-        if (perm === 'default') trail = h('span', { class: 'plan-row-act', 'aria-hidden': 'true' }, 'Abilita');
-        else if (perm === 'granted') trail = h('span', { class: 'plan-row-state ok' }, ic('check', 16), 'Attive');
-        else trail = h('span', { class: 'plan-row-state' }, 'Bloccate');
-        const onClick = perm !== 'default' ? null : () => {
-          const done = () => { App.toast(Notification.permission === 'granted' ? 'Notifiche abilitate' : 'Notifiche non abilitate'); firstPaint = false; draw(); };
-          try { const r = Notification.requestPermission(done); if (r && r.then) r.then(done); } catch (e) { done(); }
-        };
-        const row = groupRow(perm === 'denied' ? 'bell-off' : 'bell', 'Notifiche', subs[perm] || subs.default, onClick, trail);
-        if (!onClick) row.classList.add('static');
-        rows.push(row);
+      const inner = h('div', { class: 'stack plan-remind-in' });
+      if (supported && perm === 'default') {
+        inner.append(h('button', {
+          class: 'btn secondary block', type: 'button', onClick: () => {
+            const done = () => { App.toast(Notification.permission === 'granted' ? 'Notifiche abilitate' : 'Notifiche non abilitate'); firstPaint = false; draw(); };
+            try { const r = Notification.requestPermission(done); if (r && r.then) r.then(done); } catch (e) { done(); }
+          }
+        }, ic('bell', 18), ' Abilita notifiche'));
+      } else if (supported && perm === 'granted') {
+        inner.append(h('div', { class: 'plan-ok-row' }, ic('check', 18), h('span', {}, 'Notifiche attive')));
       }
-      if (!window.GFNative) rows.push(groupRow('calendar', 'Aggiungi al calendario', 'File .ics: l’avviso suona anche con l’app chiusa', () => window.Alarms && Alarms.exportICS()));
+      if (!window.GFNative) {
+        inner.append(h('button', { class: 'btn secondary block', type: 'button', onClick: () => window.Alarms && Alarms.exportICS() }, ic('calendar', 18), ' Aggiungi al calendario (.ics)'));
+      }
       const note = window.GFNative
         ? 'Gli avvisi sono gestiti dal sistema e suonano anche ad app chiusa.'
         : 'Le notifiche partono solo mentre GymFlow è aperto o in background: un sito web non può impostare sveglie di sistema. '
-        + 'Per una vera sveglia, importa il file .ics nel calendario del telefono.'
-        + (!supported ? ' (Questo browser non supporta le notifiche.)' : '');
-      return h('div', { class: 'plan-sec plan-remind' },
-        h('div', { class: 'plan-sect-head' }, h('h2', { class: 'plan-sect-title' }, 'Promemoria')),
-        rows.length ? h('div', { class: 'list plan-group' }, rows) : null,
-        h('p', { class: 'muted plan-note plan-foot' }, note));
+        + 'Per una vera sveglia, importa il file .ics nel calendario del telefono: l’avviso suonerà anche con l’app chiusa.'
+        + (perm === 'denied' ? ' (Le notifiche sono bloccate nelle impostazioni del browser.)' : !supported ? ' (Questo browser non supporta le notifiche.)' : '');
+      inner.append(h('p', { class: 'muted plan-note' }, note));
+      const det = h('details', { class: 'plan-remind plan-card' },
+        h('summary', {}, h('span', { class: 'plan-sq plan-remind-ico', html: icon('bell', 20) }), h('span', { class: 'plan-remind-t' }, 'Promemoria e calendario'), h('span', { class: 'plan-remind-chev', html: icon('chevron-down', 18) })),
+        inner);
+      if (remindOpen) det.setAttribute('open', '');
+      det.addEventListener('toggle', () => { remindOpen = det.open; });
+      return det;
     }
 
     // ===== EDITOR =====
@@ -544,7 +541,7 @@
       };
 
       const nameInput = h('input', { class: 'plan-name', placeholder: 'Nome scheda (es. Push, Gambe…)', value: draft.name || '', maxlength: 40, 'aria-label': 'Nome scheda', onInput: ev => { draft.name = ev.target.value; } });
-      const notes = h('textarea', { class: 'plan-notes', rows: 2, placeholder: 'Note (facoltative)', 'aria-label': 'Note', onInput: ev => { draft.notes = ev.target.value; } });
+      const notes = h('textarea', { class: 'input', rows: 2, placeholder: 'Note (facoltative)', 'aria-label': 'Note', onInput: ev => { draft.notes = ev.target.value; } });
       notes.value = draft.notes || '';
 
       const swatches = h('div', { class: 'plan-swatches', role: 'radiogroup', 'aria-label': 'Colore' });
@@ -557,24 +554,23 @@
       };
       paintSw();
 
-      const exList = h('div', { class: 'list plan-group plan-exlist' });
+      const exList = h('div', { class: 'plan-exlist' });
       const countEl = h('div', { class: 'plan-sect-head plan-ed-count' });
       const reorderBtn = h('button', { class: 'btn ghost sm plan-reorder', type: 'button', onClick: () => { reorder = !reorder; paintEx(); } });
       function paintEx(flash) {
         exList.innerHTML = '';
         const n = draft.exercises.length;
-        countEl.replaceChildren(h('h2', { class: 'plan-sect-title' }, 'Esercizi'), n ? h('span', { class: 'plan-sect-n num' }, String(n)) : '', h('span', { class: 'spacer' }), reorderBtn);
+        countEl.replaceChildren(h('span', { class: 'plan-sect-title' }, 'Esercizi'), n ? h('span', { class: 'plan-sect-n num' }, String(n)) : '');
         reorderBtn.textContent = reorder ? 'Fine' : 'Riordina';
         reorderBtn.classList.toggle('hidden', n < 2);
         exList.classList.toggle('reorder', reorder);
+        exList.classList.toggle('plan-card', n > 0);
+        if (!n) exList.append(h('div', { class: 'plan-ex-empty plan-card' }, h('span', { class: 'plan-sq' }, ic('dumbbell', 20)), h('span', { class: 'muted' }, 'Nessun esercizio: aggiungine uno per iniziare.')));
         draft.exercises.forEach((ex, i) => {
           const el = exRow(ex, i, n);
           if (flash === i) el.classList.add('plan-flash');
           exList.append(el);
         });
-        if (!n) exList.append(h('div', { class: 'plan-ex-empty' }, 'Nessun esercizio: aggiungine uno per iniziare.'));
-        exList.append(h('button', { class: 'plan-row plan-add', type: 'button', onClick: addEx },
-          h('span', { class: 'plan-row-ic', html: icon('plus', 22) }), h('span', { class: 'plan-row-main' }, h('span', { class: 'plan-row-t' }, 'Aggiungi esercizi'))));
       }
       function move(i, dir) {
         const j = i + dir, a = draft.exercises;
@@ -591,7 +587,7 @@
           class: 'plan-xr', role: reorder ? null : 'button', tabindex: reorder ? null : '0', 'aria-label': reorder ? null : 'Modifica ' + info.name,
           onClick: () => { if (!reorder) editEx(ex); }, onKeydown: ev => { if (!reorder && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); editEx(ex); } }
         },
-          h('span', { class: 'plan-xr-n num' }, String(i + 1)),
+          h('span', { class: 'plan-sq' }, ic(App.exIconName(info), 20)),
           h('div', { class: 'plan-xr-name' }, h('div', { class: 'plan-xr-title' }, info.name), h('div', { class: 'muted plan-cap' }, sub)),
           reorder
             ? h('div', { class: 'plan-xr-tools' },
@@ -601,15 +597,15 @@
             : h('span', { class: 'plan-xr-spec num' }, specText(ex)));
         return row;
       }
-      const labeled = (t, el) => h('label', { class: 'plan-fld' }, h('span', { class: 'plan-cap muted plan-fld-l' }, t), el);
+      const labeled = (ico, t, el) => h('label', { class: 'plan-fld' }, h('span', { class: 'plan-cap muted plan-fld-l' }, ic(ico, 14), t), el);
       function editEx(ex) {
         const info = Store.exercise(ex.exId);
         const wLabel = Store.unit();
         const body = h('div', { class: 'plan-ex-grid' },
-          labeled('Serie', stepper(ex.sets, { min: 1, max: 20, label: 'serie', onChange: v => { ex.sets = v; } })),
-          labeled('Ripetizioni', stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
-          labeled('Peso (' + wLabel + ')', stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } })),
-          labeled('Recupero (s)', stepper(ex.rest == null ? 90 : ex.rest, { min: 0, max: 600, step: 15, label: 'recupero in secondi', onChange: v => { ex.rest = v; } })));
+          labeled('layers', 'Serie', stepper(ex.sets, { min: 1, max: 20, label: 'serie', onChange: v => { ex.sets = v; } })),
+          labeled('refresh', 'Ripetizioni', stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
+          labeled('scale', 'Peso (' + wLabel + ')', stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } })),
+          labeled('timer', 'Recupero (s)', stepper(ex.rest == null ? 90 : ex.rest, { min: 0, max: 600, step: 15, label: 'recupero in secondi', onChange: v => { ex.rest = v; } })));
         const sh = App.sheet({
           title: info.name, body, onClose: () => paintEx(),
           actions: [
@@ -627,26 +623,26 @@
       }
       const addEx = () => App.pickExercise({
         multi: true, title: 'Aggiungi esercizi', selected: [],
-        onPick: ids => { (ids || []).forEach(id => draft.exercises.push(defaultEx(id))); paintEx(draft.exercises.length - 1); setTimeout(() => { const l = exList.children[draft.exercises.length - 1]; l && l.scrollIntoView && l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); }
+        onPick: ids => { (ids || []).forEach(id => draft.exercises.push(defaultEx(id))); paintEx(draft.exercises.length - 1); setTimeout(() => { const l = exList.lastElementChild; l && l.scrollIntoView && l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); }
       });
       paintEx();
 
-      container.append(h('div', { class: 'plan-root plan-editor plan-enter' },
+      container.append(h('div', { class: 'plan-root plan-editor stack plan-enter' },
         h('div', { class: 'row plan-ed-top' },
           h('button', { class: 'btn ghost sm', type: 'button', onClick: leave }, ic('chevron-left', 16), ' Piano'),
           h('span', { class: 'spacer' }),
           h('button', { class: 'btn ghost sm plan-save', type: 'button', onClick: doSave }, 'Salva')),
         h('h1', { class: 'large-title plan-title' }, isNew ? 'Nuova scheda' : 'Modifica scheda'),
-        h('div', { class: 'list plan-group plan-head-card' },
-          h('div', { class: 'plan-hrow' }, nameInput),
-          h('div', { class: 'plan-hrow plan-hrow-col' }, h('span', { class: 'plan-fld-l plan-cap muted' }, 'Colore'), swatches),
-          h('div', { class: 'plan-hrow' }, notes)),
-        h('div', { class: 'plan-sec' }, countEl, exList),
+        h('div', { class: 'plan-head-card plan-card' },
+          nameInput, swatches,
+          h('details', { class: 'plan-more' }, h('summary', {}, ic('notes', 16), 'Note'), h('div', { class: 'plan-more-in' }, notes))),
+        h('div', { class: 'row plan-ex-head' }, countEl, h('span', { class: 'spacer' }), reorderBtn),
+        exList,
+        h('button', { class: 'plan-new plan-add', type: 'button', onClick: addEx }, h('span', { class: 'plan-new-ic' }, ic('plus', 22)), h('span', {}, 'Aggiungi esercizi')),
         h('button', { class: 'btn primary lg block plan-pill', type: 'button', onClick: doSave }, ic('check', 18), 'Salva scheda'),
-        isNew ? null : h('div', { class: 'list plan-group plan-ed-more' },
-          groupRow('copy', 'Duplica scheda', null, () => duplicateRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }), h('span')),
-          groupRow('trash', 'Elimina scheda', null, () => deleteRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }), h('span')))));
-      const del = container.querySelector('.plan-ed-more .plan-row:last-child'); if (del) del.classList.add('danger');
+        isNew ? null : h('div', { class: 'grid-2 plan-ed-more' },
+          h('button', { class: 'btn ghost', type: 'button', onClick: () => duplicateRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }) }, ic('copy', 18), 'Duplica'),
+          h('button', { class: 'btn ghost plan-del-btn', type: 'button', onClick: () => deleteRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }) }, ic('trash', 18), 'Elimina'))));
       if (isNew) setTimeout(() => { try { nameInput.focus({ preventScroll: true }); } catch (e) { } }, 350);
     }
 

@@ -207,52 +207,44 @@
     const tr = sched && S.routines.find(r => r.id === sched.routineId);
     const setsOf = r => (r.exercises || []).reduce((t, e) => t + (e.sets || 0), 0);
     const exName = id => { const e = Store.exercise(id); return e ? e.name : ''; };
-    const estMin = r => { const sec = (r.exercises || []).reduce((t, e) => t + (e.sets || 0) * (40 + (e.rest || restDefault())), 0); return Math.max(5, Math.round(sec / 300) * 5); };
-    const musclesOf = r => { const m = []; (r.exercises || []).forEach(e => { const x = Store.exercise(e.exId); if (x && x.muscle && !m.includes(x.muscle)) m.push(x.muscle); }); return m; };
-    const plural = (n, one, many) => n === 1 ? one : many;
 
     root.append(h('h1', { class: 'wk-start-title' }, 'Cosa alleni oggi?'));
 
     if (tr) {
       const doneToday = S.sessions.some(s => s.routineId === tr.id && Store.dayKey(s.date) === Store.dayKey());
-      const exs = tr.exercises || [];
-      const stat = (v, l) => h('div', { class: 'wk-today-stat' }, h('span', { class: 'wk-today-sn num' }, String(v)), h('span', { class: 'wk-today-sl' }, l));
+      const names = (tr.exercises || []).slice(0, 4).map(e => exName(e.exId)).filter(Boolean).join(' · ');
       root.append(h('div', { class: 'hero-dark wk-today', style: '--wk-color:' + (tr.color || 'var(--accent)') },
-        h('div', { class: 'wk-today-kicker' }, h('span', { class: 'wk-pip' }), doneToday ? 'Oggi · già fatto' : 'Previsto oggi' + (sched.time ? ' · ore ' + sched.time : '')),
+        h('div', { class: 'wk-today-kicker' }, h('span', { class: 'wk-pip' }), doneToday ? 'Oggi · già fatto' : 'Previsto oggi'),
         h('div', { class: 'wk-today-name' }, tr.name),
-        h('div', { class: 'wk-today-stats' }, stat(exs.length, plural(exs.length, 'esercizio', 'esercizi')), stat(setsOf(tr), 'serie'), stat('~' + estMin(tr), 'min')),
-        exs.length ? h('div', { class: 'wk-today-list' },
-          exs.slice(0, 4).map(e => h('div', { class: 'wk-today-li' }, h('span', { class: 'wk-today-ln' }, exName(e.exId)), h('span', { class: 'num' }, (e.sets || 0) + ' × ' + (e.reps || 0)))),
-          exs.length > 4 ? h('div', { class: 'wk-today-li wk-today-more' }, '+ altri ' + (exs.length - 4)) : null) : null,
-        h('button', { class: 'wk-cta wk-today-btn', type: 'button', onClick: () => api.start(tr) }, ic('play', 18), h('span', { class: 'wk-cta-t' }, (doneToday ? 'Rifai ' : 'Inizia ') + tr.name))));
+        h('div', { class: 'wk-today-meta' }, ic('dumbbell', 16), `${(tr.exercises || []).length} esercizi · ${setsOf(tr)} serie` + (sched.time ? ' · ore ' + sched.time : '')),
+        names ? h('div', { class: 'wk-today-ex' }, names) : null,
+        h('button', { class: 'wk-cta wk-today-btn', type: 'button', onClick: () => api.start(tr) }, ic('play', 18), (doneToday ? 'Rifai ' : 'Inizia ') + tr.name)));
     }
 
     const others = S.routines.filter(r => !tr || r.id !== tr.id);
     if (!S.routines.length) {
-      root.append(h('div', { class: 'wk-callout wk-empty' },
-        ic('dumbbell', 22),
-        h('div', { class: 'wk-callout-body' }, h('div', { class: 'wk-callout-title' }, 'Nessuna scheda'),
-          h('div', { class: 'wk-callout-line muted' }, 'Crea una scheda nel Piano oppure parti subito con un allenamento libero.')),
-        h('button', { class: 'wk-pillbtn', type: 'button', onClick: () => App.navigate('plan') }, 'Vai al Piano')));
+      root.append(h('div', { class: 'wk-card wk-empty' },
+        h('div', { class: 'wk-empty-ic' }, ic('dumbbell', 26)),
+        h('div', { class: 'wk-empty-title' }, 'Nessuna scheda'),
+        h('p', { class: 'muted' }, 'Crea una scheda nel Piano oppure parti subito con un allenamento libero.'),
+        h('button', { class: 'btn secondary', type: 'button', onClick: () => App.navigate('plan') }, ic('calendar', 18), 'Vai al Piano')));
     }
-    if (others.length) {
-      root.append(h('div', { class: 'wk-sec-row' }, h('h2', { class: 'wk-sec' }, tr ? 'Altre schede' : 'Le tue schede'), h('span', { class: 'wk-sec-sub' }, others.length + ' ' + plural(others.length, 'scheda', 'schede'))));
-      root.append(h('div', { class: 'wk-car' }, others.map(r => {
-        const la = lastDone(r.id), n = (r.exercises || []).length, mus = musclesOf(r).slice(0, 3).join(' · ');
-        return h('button', { class: 'wk-rcard', type: 'button', style: '--wk-color:' + (r.color || 'var(--accent)'), 'aria-label': 'Inizia ' + r.name, onClick: () => api.start(r) },
-          h('span', { class: 'wk-rcard-top' }, h('span', { class: 'wk-pip' }), h('span', { class: 'wk-rcard-last' }, la ? 'Ultima volta ' + ago(la) : 'Mai fatta')),
-          h('span', { class: 'wk-rcard-name' }, r.name),
-          h('span', { class: 'wk-rcard-sub' }, `${n} ${plural(n, 'esercizio', 'esercizi')} · ${setsOf(r)} serie`),
-          h('span', { class: 'wk-rcard-mus' }, mus || ' '),
-          h('span', { class: 'wk-rcard-go' }, ic('play', 14), 'Inizia'));
-      })));
-    }
-    root.append(h('div', { class: 'wk-group wk-free-grp' },
-      h('button', { class: 'wk-lrow wk-free', type: 'button', onClick: () => api.start(null) },
-        h('span', { class: 'wk-lrow-ic' }, ic('plus', 20)),
-        h('span', { class: 'wk-lrow-main' }, h('span', { class: 'wk-lrow-name' }, 'Allenamento libero'),
-          h('span', { class: 'wk-lrow-sub' }, 'Scegli gli esercizi mentre ti alleni')),
-        h('span', { class: 'wk-lrow-chev' }, ic('chevron-right', 18)))));
+    const rows = [];
+    others.forEach(r => {
+      const la = lastDone(r.id);
+      rows.push(h('button', { class: 'wk-card wk-routine', type: 'button', style: '--wk-color:' + (r.color || 'var(--accent)'), 'aria-label': 'Inizia ' + r.name, onClick: () => api.start(r) },
+        h('span', { class: 'wk-rbar' }),
+        h('span', { class: 'wk-routine-main' }, h('span', { class: 'wk-routine-name' }, r.name),
+          h('span', { class: 'wk-routine-sub' }, `${(r.exercises || []).length} esercizi` + (la ? ' · ' + ago(la) : ''))),
+        h('span', { class: 'wk-routine-go' }, ic('play', 16))));
+    });
+    rows.push(h('button', { class: 'wk-routine wk-free', type: 'button', onClick: () => api.start(null) },
+      h('span', { class: 'wk-sq' }, ic('plus', 20)),
+      h('span', { class: 'wk-routine-main' }, h('span', { class: 'wk-routine-name' }, 'Allenamento libero'),
+        h('span', { class: 'wk-routine-sub' }, 'Scegli gli esercizi mentre ti alleni')),
+      h('span', { class: 'wk-routine-chev' }, ic('chevron-right', 18))));
+    if (others.length) root.append(h('div', { class: 'wk-sec' }, tr ? 'Altre schede' : 'Le tue schede'));
+    root.append(h('div', { class: 'wk-routines' }, rows));
     container.append(root);
     return null;
   }
@@ -356,7 +348,7 @@
     function updateSummary(entry) {
       const r = cardRefs.get(entry); if (!r) return;
       const done = entry.sets.filter(s => s.done).length, comp = isComplete(entry);
-      r.count.replaceChildren(...(comp ? [ic('check', 14)] : []), `${done}/${entry.sets.length}`, h('span', { class: 'wk-ex-unit' }, ' serie'));
+      r.count.replaceChildren(...(comp ? [ic('check', 14)] : []), `${done}/${entry.sets.length}`);
       r.card.classList.toggle('complete', comp);
     }
     function changed(entry) { Store.save('active'); refreshEntry(entry); refreshHeader(); }
@@ -517,7 +509,7 @@
           h('div', { class: 'wk-ex-sub' }, ex.muscle || '')),
         count,
         h('button', { class: 'wk-dots', type: 'button', 'aria-label': 'Altre opzioni esercizio', onClick: e => { e.stopPropagation(); exMenu(entry); } }, ic('dots', 20)),
-        h('span', { class: 'wk-chev', html: icon('chevron-right', 18) }));
+        h('span', { class: 'wk-chev', html: icon('chevron-down', 18) }));
       const body = h('div', { class: 'wk-ex-body' }, h('div', { class: 'wk-ex-inner' },
         entry.note ? h('div', { class: 'wk-ex-note', onClick: () => noteEdit(entry) }, ic('notes', 14), h('span', {}, entry.note)) : null,
         h('div', { class: 'wk-set-head' }, h('span', {}, 'Serie'), h('span', {}, 'Precedente'), h('span', {}, unit()), h('span', {}, 'Rips'), h('span', {})),
@@ -683,9 +675,9 @@
       const y = window.scrollY;
       cards.clear(); cardRefs.clear();
       const es = act().entries;
-      listEl.replaceChildren(...(es.length ? es.map(buildCard) : [h('div', { class: 'wk-callout wk-empty' }, ic('dumbbell', 22),
-        h('div', { class: 'wk-callout-body' }, h('div', { class: 'wk-callout-title' }, 'Nessun esercizio'),
-          h('div', { class: 'wk-callout-line muted' }, 'Aggiungi il primo esercizio per iniziare.')))]));
+      listEl.replaceChildren(...(es.length ? es.map(buildCard) : [h('div', { class: 'wk-card wk-empty' },
+        h('div', { class: 'wk-empty-ic' }, ic('dumbbell', 26)), h('div', { class: 'wk-empty-title' }, 'Nessun esercizio'),
+        h('p', { class: 'muted' }, 'Aggiungi il primo esercizio per iniziare.'))]));
       window.scrollTo(0, y);
     }
 
@@ -749,6 +741,12 @@
     const bwOnly = !(s.volume > 0);
     const volTo = bwOnly ? s.entries.reduce((t, e) => t + e.sets.filter(x => x.type !== 'warmup').reduce((u, x) => u + (x.reps || 0), 0), 0) : Math.round(wDisp(s.volume));
 
+    const stat = (label, unitTxt, extra) => {
+      const n = h('span', { class: 'big-num wk-bn num' });
+      return { n, el: h('div', { class: 'wk-bigrow' },
+        h('div', { class: 'wk-bigrow-main' }, h('div', { class: 'wk-bigrow-lab' }, label), h('div', { class: 'wk-bigrow-val' }, n, unitTxt ? h('small', {}, unitTxt) : null)),
+        extra || null) };
+    };
     let deltaEl = null;
     if (data.prevVol && s.volume) {
       const pct = Math.round((s.volume - data.prevVol) / data.prevVol * 100);
@@ -756,7 +754,7 @@
         h('span', { class: 'delta ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : '') }, ic(pct < 0 ? 'arrow-down' : 'arrow-up', 13), (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '%'),
         h('span', { class: 'wk-delta-cap' }, 'vs ultima volta'));
     }
-    const eVol = h('span', { class: 'big-num wk-bn num' }), eDur = h('span', { class: 'wk-sbn num' }), eSets = h('span', { class: 'wk-sbn num' });
+    const sDur = stat('Durata', durUnit), sVol = stat(bwOnly ? 'Ripetizioni' : 'Carico totale', bwOnly ? '' : unit(), deltaEl), sSets = stat('Serie', '');
 
     root.append(h('div', { class: 'hero-dark wk-hero' },
       h('div', { class: 'wk-hero-top' },
@@ -764,69 +762,42 @@
         h('div', { class: 'wk-hero-txt' },
           h('h1', { class: 'wk-hero-title' }, data.fromHistory ? 'Com\'è andata' : 'Allenamento completato'),
           h('div', { class: 'wk-hero-sub hd-sub' }, s.name + ' · ' + fmt.date(s.date, { weekday: 'long', day: 'numeric', month: 'long' })))),
-      h('div', { class: 'wk-hero-main' },
-        h('div', { class: 'wk-bigrow-lab' }, bwOnly ? 'Ripetizioni' : 'Carico totale'),
-        h('div', { class: 'wk-hero-valrow' }, h('div', { class: 'wk-bigrow-val' }, eVol, bwOnly ? null : h('small', {}, unit())), deltaEl)),
-      h('div', { class: 'wk-hero-subs' },
-        h('div', { class: 'wk-hs' }, h('div', { class: 'wk-bigrow-lab' }, 'Durata'), h('div', { class: 'wk-hs-val' }, eDur, h('small', {}, durUnit))),
-        h('div', { class: 'wk-hs' }, h('div', { class: 'wk-bigrow-lab' }, 'Serie'), h('div', { class: 'wk-hs-val' }, eSets)))));
+      sDur.el, sVol.el, sSets.el));
 
     const cmp = data.compare || [];
     const pctTxt = p => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%';
     const workTxt = w => w.bw ? w.v + ' rip.' : fmt.num(wDisp(w.v), 0) + ' ' + unit();
-    const setTxt = s => (s.weight ? fmt.num(wDisp(s.weight), 1) + '×' + s.reps : s.reps + ' rip.');
+    const setTxt = s => (s.weight ? fmt.num(wDisp(s.weight), 1) + ' × ' + s.reps : s.reps + ' rip.');
     if (cmp.length) {
-      // riga verdetto: stat in linea (senza contenitore) — quanti esercizi sono migliorati / uguali / peggiorati e quanti record
+      // riga riassuntiva: quanti esercizi sono migliorati / uguali / peggiorati e quanti record
       const up = cmp.filter(c => c.pct > 0).length, same = cmp.filter(c => c.pct === 0).length, down = cmp.filter(c => c.pct < 0).length, firsts = cmp.filter(c => c.pct === null).length;
-      const vcol = (cls, n, lab) => h('div', { class: 'wk-vcol ' + cls }, h('span', { class: 'wk-vnum num' }, String(n)), h('span', { class: 'wk-vlab' }, lab));
-      root.append(h('div', { class: 'wk-verdict', role: 'group', 'aria-label': 'Verdetto dell\'allenamento' },
-        vcol('up', up, 'Migliorati'), vcol('same', same, 'Uguali'), vcol('down', down, 'Peggiorati'), vcol('rec', data.prList.length, 'Record')));
+      const vcol = (cls, icn, n, lab) => h('div', { class: 'wk-vcol ' + cls }, h('span', { class: 'wk-vic' }, ic(icn, 18)), h('span', { class: 'wk-vnum num' }, String(n)), h('span', { class: 'wk-vlab' }, lab));
+      root.append(h('div', { class: 'wk-card wk-verdict' },
+        vcol('up', 'arrow-up', up, 'Migliorati'), vcol('same', 'minus', same, 'Uguali'), vcol('down', 'arrow-down', down, 'Peggiorati'), vcol('rec', 'trophy', data.prList.length, 'Record')));
       if (firsts === cmp.length) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Primo allenamento con questi esercizi: dalla prossima volta vedrai qui il confronto in percentuale.'));
-
-      // record in evidenza: callout
-      if (data.prList.length) {
-        const n = data.prList.length;
-        root.append(h('div', { class: 'wk-callout wk-rec-callout' }, ic('trophy', 22),
-          h('div', { class: 'wk-callout-body' },
-            h('div', { class: 'wk-callout-title' }, n === 1 ? 'Nuovo record' : n + ' nuovi record'),
-            data.prList.map(p => {
-              const ex = Store.exercise(p.exId);
-              return h('div', { class: 'wk-callout-line' }, h('span', { class: 'wk-callout-ex' }, ex.name), h('span', { class: 'num' }, p.weight ? `${fmt.num(wDisp(p.weight), 1)} ${unit()} × ${p.reps}` : p.reps + ' rip.'));
-            }))));
-      }
 
       const hasMap = !!(window.BodyMap && BodyMap.card && s.entries.length);
       let bm = null, sel = null; const rowEls = [];
       // tocco su un esercizio: la sagoma qui sotto mostra solo i muscoli di quell'esercizio (di nuovo: tutto l'allenamento)
       const pick = (id) => { sel = sel === id ? null : id; rowEls.forEach(([k, r]) => r.classList.toggle('picked', k === sel)); if (bm) { bm.setFilter(sel); bm.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
       root.append(h('h2', { class: 'wk-sec wk-sec-lg' }, 'Esercizio per esercizio'));
-      if (hasMap) root.append(h('p', { class: 'wk-note wk-note-top' }, ic('info', 15), 'Tocca un esercizio per vedere quali muscoli ha lavorato.'));
-      root.append(h('div', { class: 'wk-group wk-exgrp' }, cmp.map((c, i) => {
+      if (hasMap) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Tocca un esercizio per vedere quali muscoli ha lavorato.'));
+      root.append(h('div', { class: 'wk-exlist' }, cmp.map((c, i) => {
         const ex = Store.exercise(c.exId), normal = c.sets.filter(x => x.type !== 'warmup');
         const chip = c.pct === null
           ? h('span', { class: 'delta' }, c.first ? 'Nuovo' : '—')
           : h('span', { class: 'delta ' + (c.pct > 0 ? 'up' : c.pct < 0 ? 'down' : '') }, c.pct !== 0 ? ic(c.pct > 0 ? 'arrow-up' : 'arrow-down', 13) : null, c.pct === 0 ? 'Uguale' : pctTxt(c.pct));
-        // barra di confronto: lavoro di oggi (pieno) contro la volta scorsa (tacca)
-        const pv = c.prevWork && c.prevWork.bw === c.work.bw && c.prevWork.v > 0 ? c.prevWork.v : null;
-        let bar = null;
-        if (pv && c.work.v > 0) {
-          const mx = Math.max(c.work.v, pv);
-          bar = h('div', { class: 'wk-cmp', 'aria-hidden': 'true' },
-            h('span', { class: 'wk-cmp-fill ' + (c.pct > 0 ? 'up' : c.pct < 0 ? 'down' : ''), style: `width:${(c.work.v / mx * 100).toFixed(1)}%;animation-delay:${.35 + i * .06}s` }),
-            h('span', { class: 'wk-cmp-tick', style: `left:${(pv / mx * 100).toFixed(1)}%` }));
-        }
         const foot = [];
         if (c.prevWork) foot.push(h('span', {}, 'Volta scorsa ' + workTxt(c.prevWork) + (c.lastDate ? ' · ' + fmt.date(c.lastDate, { day: 'numeric', month: 'short' }) : '')));
         if (!c.pr && c.pctStrength !== null && !c.work.bw) foot.push(h('span', { class: c.pctStrength > 0 ? 'up' : c.pctStrength < 0 ? 'down' : '' }, 'Forza stimata ' + fmt.num(wDisp(c.e1), 1) + ' ' + unit() + ' (' + (c.pctStrength === 0 ? 'invariata' : pctTxt(c.pctStrength)) + ')'));
-        const row = h('div', { class: 'wk-exrow' + (hasMap ? ' pickable' : '') + (c.pr ? ' rec' : ''), style: `animation-delay:${.3 + i * .05}s`,
+        const row = h('div', { class: 'wk-card wk-exrow' + (hasMap ? ' pickable' : '') + (c.pr ? ' rec' : ''), style: `animation-delay:${.3 + i * .05}s`,
           role: hasMap ? 'button' : null, tabindex: hasMap ? '0' : null,
           onClick: hasMap ? () => pick(c.exId) : null, onKeydown: hasMap ? ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(c.exId); } } : null },
           h('div', { class: 'wk-exrow-top' },
-            h('span', { class: 'wk-exrow-ic' + (c.pr ? ' acc' : '') }, ic(App.exIconName(ex), 20)),
-            h('span', { class: 'wk-exrow-main' }, h('span', { class: 'wk-exrow-name' }, ex.name), h('span', { class: 'wk-exrow-sub' }, normal.length + ' serie · ' + workTxt(c.work))),
+            h('span', { class: 'wk-sq' + (c.pr ? ' wk-sq-acc' : '') }, ic(App.exIconName(ex), 20)),
+            h('span', { class: 'wk-exrow-main' }, h('span', { class: 'wk-exrow-name' }, ex.name), h('span', { class: 'wk-exrow-sub' }, normal.length + (normal.length === 1 ? ' serie · ' : ' serie · ') + workTxt(c.work))),
             chip),
-          bar,
-          h('div', { class: 'wk-exrow-sets num' }, c.sets.map(s => h('span', { class: s.type === 'warmup' ? 'warm' : '' }, (s.type === 'warmup' ? 'R ' : '') + setTxt(s)))),
+          h('div', { class: 'wk-setchips' }, c.sets.map(s => h('span', { class: 'wk-setchip num' + (s.type === 'warmup' ? ' warm' : '') }, (s.type === 'warmup' ? 'R · ' : '') + setTxt(s)))),
           c.pr ? h('div', { class: 'wk-rec-line' }, ic('trophy', 15), h('span', {}, 'Nuovo record' + (c.pr.e1rm && !c.work.bw ? ' · Forza stimata ' + fmt.num(wDisp(c.pr.e1rm), 1) + ' ' + unit() + (c.prevRecE1 > 0 ? ' (' + pctTxt(Math.round((c.pr.e1rm - c.prevRecE1) / c.prevRecE1 * 100)) + ' sul record precedente)' : '') : ''))) : null,
           foot.length ? h('div', { class: 'wk-exrow-foot' }, foot) : null);
         rowEls.push([c.exId, row]); return row;
@@ -845,9 +816,9 @@
     } else root.append(h('button', { class: 'wk-cta wk-done-btn', type: 'button', onClick: () => App.navigate('home') }, ic('check', 18), 'Fatto'));
     container.append(root);
     const fmtV = v => fmt.num(v, 0);
-    countUp(eDur, durTo, durRender, 800, 120);
-    countUp(eVol, volTo, fmtV, 1000, 220);
-    countUp(eSets, nSets, v => String(v), 700, 320);
+    countUp(sDur.n, durTo, durRender, 800, 120);
+    countUp(sVol.n, volTo, fmtV, 1000, 220);
+    countUp(sSets.n, nSets, v => String(v), 700, 320);
     return null;
   }
 })();

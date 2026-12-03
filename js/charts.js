@@ -608,51 +608,5 @@
     });
   }
 
-
-  // ============================================================ MINIBARS
-  /** Mini barre arrotondate senza assi per le tessere. data: [numeri] · opts {color, height, animate}; l'ultima barra è piena, le altre più tenui. */
-  function minibars(el, data, opts) {
-    opts = Object.assign({}, opts || {});
-    if (!el) return;
-    const ys = (data || []).map(d => typeof d === 'number' ? d : d && d.y).filter(v => v != null && isFinite(v));
-    if (!ys.length) { el.innerHTML = ''; return; }
-    const H = opts.height || 56, color = opts.color || 'var(--accent)', n = ys.length, gap = n > 20 ? 2 : 3;
-    opts.minW = 30;
-    mount(el, opts, (wrap, W) => {
-      const bw = Math.max(2, Math.min(22, (W - gap * (n - 1)) / n));
-      const total = bw * n + gap * (n - 1), ox = Math.max(0, (W - total) / 2);
-      const mx = Math.max(1, ...ys);
-      const svg = s('svg', { class: 'ch-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-hidden': 'true' });
-      svg.style.touchAction = 'auto';
-      ys.forEach((v, i) => {
-        const hh = v > 0 ? Math.max(5, (H - 2) * v / mx) : 3;
-        const x = ox + i * (bw + gap);
-        const op = v <= 0 ? .22 : (i === n - 1 ? 1 : .5);
-        svg.append(s('path', { d: roundedTop(x, H - hh, bw, hh, Math.min(bw / 2, 6)), class: 'ch-bar' }, `fill:${color};fill-opacity:${op};--i:${i}`));
-      });
-      wrap.append(svg);
-    });
-  }
-
-  // ============================================================ RING
-  /** Anello di avanzamento. frac 0..1 · opts {size, stroke, color, animate} */
-  function ring(el, frac, opts) {
-    opts = opts || {};
-    if (!el) return;
-    const size = opts.size || 56, sw = opts.stroke || 6, r = (size - sw) / 2, C = 2 * Math.PI * r;
-    frac = Math.max(0, Math.min(1, +frac || 0));
-    el.innerHTML = '';
-    const svg = s('svg', { class: 'ch-ring', viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: 'img', 'aria-hidden': 'true' });
-    svg.style.display = 'block';
-    svg.append(s('circle', { cx: size / 2, cy: size / 2, r, fill: 'none' }, `stroke:var(--fill-strong,var(--fill));stroke-width:${sw}`));
-    const fg = s('circle', { cx: size / 2, cy: size / 2, r, fill: 'none', 'stroke-linecap': 'round', transform: `rotate(-90 ${size / 2} ${size / 2})`, 'stroke-dasharray': C }, `stroke:${opts.color || 'var(--accent)'};stroke-width:${sw};transition:stroke-dashoffset .9s cubic-bezier(.22,.9,.28,1)`);
-    const target = C * (1 - frac);
-    const still = opts.animate === false || isReduced();
-    fg.setAttribute('stroke-dashoffset', still ? target : C);
-    svg.append(fg);
-    el.append(svg);
-    if (!still) requestAnimationFrame(() => requestAnimationFrame(() => fg.setAttribute('stroke-dashoffset', target)));
-  }
-
-  window.Charts = { bar, line, area, spark, hbar, donut, heat, minibars, ring, PALETTE };
+  window.Charts = { bar, line, area, spark, hbar, donut, heat, PALETTE };
 })();
