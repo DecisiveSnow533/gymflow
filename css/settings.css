@@ -151,6 +151,21 @@
 .set-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .set-custom:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
 
+/* recupero: nota sotto la card + scelta del tempo in una sheet (griglia 3 colonne) */
+.set-rest-note { margin: 10px 6px 0; font-size: 13px; }
+.set-rest-desc { margin: 0 2px 14px; font-size: 14px; }
+.set-rest-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.set-rest-opt {
+  min-height: 48px; border-radius: 14px;
+  background: var(--fill); color: var(--fg);
+  font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .3s var(--spring), background-color .2s ease-out, color .2s ease-out;
+}
+.set-rest-opt:active { transform: scale(.94); }
+.set-rest-opt.active { background: var(--accent); color: var(--accent-fg); }
+.set-rest-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* notifiche */
 .set-notif .hint { margin: 0 6px; }
 .set-info .hint { margin: 0 4px; }

@@ -1,8 +1,10 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "notes": [
-    "Il telefono vibra alla fine del recupero, anche a schermo spento",
-    "Nuova notifica del recupero con il tempo che scorre e i pulsanti −15 s, +15 s e Salta",
-    "Vibrazioni dei tocchi di nuovo attive nell'app Android"
+    "Tempo di recupero solo nel Profilo: tra le serie e tra gli esercizi",
+    "I record arrivano dalla seconda volta che fai un esercizio",
+    "Eliminando un allenamento torni subito indietro",
+    "Piano più ricco: prossimo allenamento, obiettivo settimanale, piano rispettato e serie per muscolo",
+    "Progressi: tolti i due grafici piccoli doppioni"
   ]
 }

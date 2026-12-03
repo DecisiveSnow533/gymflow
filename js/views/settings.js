@@ -201,30 +201,38 @@
 
     // ---------- Allenamento ----------
     const unitSeg = segmented([['kg', 'kg'], ['lb', 'lb']], () => Store.unit(), v => set({ unit: v }), 'set-seg-sm');
-    const restInput = h('input', { type: 'text', inputmode: 'numeric', 'aria-label': 'Recupero in secondi' });
-    const minus = h('button', { type: 'button', 'aria-label': 'Meno', html: icon('minus', 18) });
-    const plus = h('button', { type: 'button', 'aria-label': 'Più', html: icon('plus', 18) });
-    const restStepper = h('div', { class: 'stepper' }, minus, restInput, plus);
-    const clampRest = v => Math.min(300, Math.max(15, Math.round((parseInt(v, 10) || 90) / 15) * 15));
-    const setRest = v => { v = clampRest(v); if (v !== S().restDefault) set({ restDefault: v }); else sync(); };
-    minus.addEventListener('click', () => { App.haptic(6); setRest((S().restDefault || 90) - 15); });
-    plus.addEventListener('click', () => { App.haptic(6); setRest((S().restDefault || 90) + 15); });
-    restInput.addEventListener('change', () => setRest(restInput.value));
-    restInput.addEventListener('keydown', e => { if (e.key === 'Enter') restInput.blur(); });
-    restInput.addEventListener('focus', () => restInput.select());
-    const restRow = row({ icon: 'timer', title: 'Recupero', sub: ' ', trailing: restStepper });
-    syncs.push(() => {
-      const v = clampRest(S().restDefault);
-      restInput.value = v; minus.disabled = v <= 15; plus.disabled = v >= 300;
-      restRow._sub.textContent = 'Pausa tra le serie';
-    });
     const haptics = toggle('haptics', 'Vibrazione', on => { if (on && navigator.vibrate) navigator.vibrate(20); });
     const sound = toggle('sound', 'Suoni', on => { if (on && window.RestTimer && RestTimer.beep) { try { RestTimer.beep(); } catch (e) { } } });
     const training = h('div', { class: 'list' },
       row({ icon: 'scale', title: 'Unità di peso', trailing: unitSeg }),
-      restRow,
       row({ icon: 'vibrate', title: 'Vibrazione', sub: 'Feedback tattile sui tocchi', trailing: haptics.el, onClick: e => { if (!e.target.closest('.switch')) haptics.input.click(); } }),
       row({ icon: 'volume', title: 'Suoni', sub: 'Avviso a fine recupero', trailing: sound.el, onClick: e => { if (!e.target.closest('.switch')) sound.input.click(); } }));
+
+    // ---------- Recupero: tra le serie (restDefault) e tra gli esercizi (restExercise); 0 = nessun timer ----------
+    const REST_OPTS = [0, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
+    const restTxt = v => (v > 0 ? App.fmt.time(v) : 'Nessuno');
+    const restVal = key => { const v = parseInt(S()[key], 10); return Number.isFinite(v) && v >= 0 ? v : (key === 'restExercise' ? 120 : 90); };
+    function restPicker(key, title, desc) {
+      const cur = restVal(key);
+      const opts = REST_OPTS.includes(cur) ? REST_OPTS : [...REST_OPTS, cur].sort((a, b) => a - b);
+      let sh;
+      const grid = h('div', { class: 'set-rest-opts', role: 'radiogroup', 'aria-label': title },
+        opts.map(v => h('button', {
+          type: 'button', role: 'radio', class: 'set-rest-opt num' + (v === cur ? ' active' : ''), 'aria-checked': v === cur ? 'true' : 'false',
+          onClick: () => { App.haptic(8); if (v !== restVal(key)) set({ [key]: v }); sh.close(); }
+        }, restTxt(v))));
+      sh = App.sheet({ title, body: h('div', { class: 'set-rest-sheet' }, h('p', { class: 'muted set-rest-desc' }, desc), grid) });
+    }
+    function restRow(ico, key, title, desc) {
+      const val = h('span', { class: 'num' }, '');
+      const el = row({ icon: ico, title, tap: true, trailing: [val, chev()], onClick: () => restPicker(key, title, desc) });
+      syncs.push(() => { val.textContent = restTxt(restVal(key)); });
+      return el;
+    }
+    const rest = h('div', { class: 'list' },
+      restRow('timer', 'restDefault', 'Tra le serie', 'Pausa dopo ogni serie dello stesso esercizio.'),
+      restRow('arrow-right', 'restExercise', 'Tra gli esercizi', 'Pausa dopo l’ultima serie, prima dell’esercizio successivo.'));
+    const restNote = h('p', { class: 'hint no-icon set-rest-note' }, 'Il timer parte da solo quando completi una serie.');
 
     // ---------- Promemoria ----------
     const notifBox = h('div', { class: 'stack set-notif' });
@@ -337,6 +345,7 @@
       profile,
       group('Aspetto', appearance),
       group('Allenamento', training),
+      group('Recupero', rest, restNote),
       group('Promemoria', notifBox),
       group('Dati', data),
       group('Aiuto', help),

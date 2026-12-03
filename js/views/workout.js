@@ -7,7 +7,10 @@
   const numStr = v => (!v || isNaN(v)) ? '' : String(Math.round(v * 100) / 100).replace('.', ',');
   const wTxt = kg => fmt.num(wDisp(kg), 1) + ' ' + unit();
   const volTxt = kg => fmt.num(wDisp(kg), 0) + ' ' + unit();
-  const restDefault = () => Store.state.settings.restDefault || 90;
+  // recupero: solo nelle impostazioni, letto al momento in cui si completa la serie. 0 = nessun timer
+  const restSetting = (key, def) => { const v = parseInt(Store.state.settings[key], 10); return Number.isFinite(v) && v >= 0 ? v : def; };
+  const restSets = () => restSetting('restDefault', 90);        // tra le serie dello stesso esercizio
+  const restExercise = () => restSetting('restExercise', 120);  // tra un esercizio e il successivo
   const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mmss = s => fmt.time(s);
   // serie a tempo: nel campo si scrivono solo cifre, come su un timer ("130" = 1:30)
@@ -33,8 +36,8 @@
   const lastDone = routineId => { const s = Store.state.sessions.find(x => x.routineId === routineId); return s ? s.date : null; };
 
   // ---------------------------------------------------------------- creazione allenamento
-  /** o = {timed, secs, warm (n. serie di riscaldamento), restNext (pausa prima dell'esercizio successivo)} */
-  function entryFrom(exId, n, reps, weight, rest, o) {
+  /** o = {timed, secs, warm (n. serie di riscaldamento)}. Il recupero non è più per esercizio: vedi restSets / restExercise */
+  function entryFrom(exId, n, reps, weight, o) {
     o = o || {};
     const timed = o.timed != null ? !!o.timed : Store.isTimed(exId);
     const hist = Store.lastSets(exId);
@@ -58,9 +61,8 @@
       if (timed) st.sec = lw && lw.sec ? lw.sec : Math.max(10, Math.round(((work[0] && work[0].sec) || 30) / 2));
       warm.push(st);
     }
-    const e = { exId, note: '', sets: warm.concat(work), restSec: rest || restDefault() };
+    const e = { exId, note: '', sets: warm.concat(work) };
     if (timed) e.timed = true;
-    if (o.restNext != null && o.restNext !== '') e.restNext = o.restNext;
     return e;
   }
 
@@ -68,7 +70,7 @@
     Store.state.active = {
       id: Store.uid(), date: new Date().toISOString(), startedAt: Date.now(),
       routineId: routine ? routine.id : null, name: routine ? routine.name : 'Allenamento libero', note: '',
-      entries: routine ? (routine.exercises || []).map(re => entryFrom(re.exId, re.sets, re.reps, re.weight, re.rest, { timed: re.timed, secs: re.secs, warm: re.warm, restNext: re.restNext })) : []
+      entries: routine ? (routine.exercises || []).map(re => entryFrom(re.exId, re.sets, re.reps, re.weight, { timed: re.timed, secs: re.secs, warm: re.warm })) : []
     };
     Store.save('active');
   }
@@ -287,11 +289,18 @@
   // ================================================================ IN CORSO
   function renderActive(container, api) {
     const act = () => Store.state.active;
-    const recCache = new Map(), prevCache = new Map(), refs = new WeakMap(), cards = new Map();
+    const recCache = new Map(), prevCache = new Map(), seenCache = new Map(), refs = new WeakMap(), cards = new Map();
     let alive = true, wl = null, clockId = null;
 
     const prevSets = exId => { if (!prevCache.has(exId)) prevCache.set(exId, Store.lastSets(exId)); return prevCache.get(exId); };
     const records = exId => { if (!recCache.has(exId)) recCache.set(exId, Store.records(exId, act().id)); return recCache.get(exId); };
+    /** l'esercizio è già stato fatto in un allenamento precedente, con la stessa misura (a tempo / a ripetizioni)? */
+    const doneBefore = (exId, timed) => {
+      const k = exId + (timed ? '|t' : '|r');
+      if (!seenCache.has(k)) seenCache.set(k, Store.history(exId).some(x => x.sessionId !== act().id && x.sets.some(s =>
+        s.type !== 'warmup' && s.done !== false && (timed ? s.sec > 0 && !s.reps : s.reps > 0))));
+      return seenCache.get(k);
+    };
     function prevFor(entry, set) {
       const warm = set.type === 'warmup';
       const k = entry.sets.filter(s => (s.type === 'warmup') === warm).indexOf(set);
@@ -299,8 +308,11 @@
     }
     /** set (Set) che battono lo storico (e i set precedenti della sessione) */
     function prInfo(entry) {
-      // Senza storico si parte da zero: la prima serie valida di un esercizio è già un record.
-      const res = new Set(), rec = records(entry.exId);
+      // La prima volta che si fa un esercizio non c'è niente da battere: nessun record. Dalla seconda in poi
+      // si confronta con il meglio di tutti gli allenamenti precedenti (e con le serie già fatte in questo).
+      const res = new Set();
+      if (!doneBefore(entry.exId, !!entry.timed)) return res;
+      const rec = records(entry.exId);
       let bw = rec.weight || 0, be = rec.e1rm || 0, br = rec.bwReps || 0, bs = rec.sec || 0;
       entry.sets.forEach(s => {
         if (!s.done || s.type === 'warmup') return;
@@ -519,12 +531,13 @@
       if (prs.has(set) && !before.has(set)) App.haptic([30, 50, 30, 50, 80]); else App.haptic(18);
       const last = entry.sets.indexOf(set) === entry.sets.length - 1;
       if (window.RestTimer) {
-        if (!last) RestTimer.start(entry.restSec || restDefault(), { label: ex.name });
+        // recupero dalle impostazioni (letto adesso: se lo cambi a metà allenamento vale subito); 0 = nessun timer
+        if (!last) { const rest = restSets(); if (rest > 0) RestTimer.start(rest, { label: ex.name }); }
         else {
-          // ultima serie dell'esercizio: pausa prima del prossimo (se impostata diversa, altrimenti lo stesso recupero)
+          // ultima serie dell'esercizio: pausa "tra gli esercizi" prima del prossimo ancora da fare
           const es = act().entries, at = es.indexOf(entry);
           const nx = es.slice(at + 1).concat(es.slice(0, at)).find(e => e.sets.some(s => !s.done));
-          const pause = entry.restNext != null ? entry.restNext : (entry.restSec || restDefault());
+          const pause = restExercise();
           if (nx && pause > 0) RestTimer.start(pause, { label: 'Poi: ' + Store.exercise(nx.exId).name });
         }
       }
@@ -585,7 +598,6 @@
       const open = isOpen(entry);
       const setsEl = h('div', { class: 'wk-sets' }, entry.sets.map(s => buildRow(entry, s)));
       const count = h('span', { class: 'wk-ex-count num' });
-      const restChip = h('button', { class: 'wk-rest-chip', type: 'button', 'aria-label': 'Recupero ' + mmss(entry.restSec || restDefault()) + ': tocca per cambiarlo', onClick: e => { e.stopPropagation(); restSheet(entry); } }, h('span', { html: icon('timer', 13) }), mmss(entry.restSec || restDefault()));
       const deleting = delMode.has(entry);
       const delBtn = h('button', {
         class: 'wk-del-mode', type: 'button', 'aria-pressed': deleting ? 'true' : 'false', disabled: !entry.sets.length && !deleting,
@@ -599,7 +611,7 @@
         h('span', { class: 'wk-ex-ic' }, ic(App.exIconName(ex), 20)),
         h('div', { class: 'wk-ex-title' },
           h('div', { class: 'wk-ex-name' }, ex.name),
-          h('div', { class: 'wk-ex-sub' }, h('span', {}, ex.muscle || ''), entry.timed ? h('span', { class: 'wk-tag-time' }, 'A tempo') : null, restChip)),
+          h('div', { class: 'wk-ex-sub' }, h('span', {}, ex.muscle || ''), entry.timed ? h('span', { class: 'wk-tag-time' }, 'A tempo') : null)),
         count,
         h('button', { class: 'wk-dots', type: 'button', 'aria-label': 'Altre opzioni esercizio', onClick: e => { e.stopPropagation(); exMenu(entry); } }, ic('dots', 20)),
         h('span', { class: 'wk-chev', html: icon('chevron-down', 18) }));
@@ -639,7 +651,6 @@
       const es = act().entries, i = es.indexOf(entry);
       menuSheet(Store.exercise(entry.exId).name, [
         { icon: 'notes', label: entry.note ? 'Modifica nota' : 'Aggiungi nota', onClick: () => noteEdit(entry) },
-        { icon: 'timer', label: 'Recupero', sub: mmss(entry.restSec || restDefault()), onClick: () => restSheet(entry) },
         { icon: entry.timed ? 'refresh' : 'clock', label: entry.timed ? 'Misura a ripetizioni' : 'Misura a tempo', onClick: () => toggleTimed(entry) },
         { icon: 'scale', label: 'Calcolatore dischi', onClick: () => platesSheet(plateWeight(entry)) },
         { icon: 'flame', label: 'Aggiungi riscaldamento', onClick: () => addWarmup(entry) },
@@ -652,36 +663,6 @@
     }
     function noteEdit(entry) {
       textSheet({ title: 'Nota esercizio', value: entry.note, multiline: true, placeholder: 'Es. presa stretta, cedimento…', onSave: v => { entry.note = v; Store.save('active'); rebuildCard(entry); } });
-    }
-    /** recupero di QUESTO esercizio: tra le serie e prima dell'esercizio successivo; viene ricordato anche nella scheda */
-    function restSheet(entry) {
-      const vals = { sets: entry.restSec || restDefault(), next: entry.restNext != null ? entry.restNext : (entry.restSec || restDefault()) };
-      let which = 'sets';
-      const out = h('div', { class: 'wk-rest-val num' });
-      const chips = [0, 30, 45, 60, 90, 120, 180, 240, 300];
-      const chipEls = chips.map(c => h('button', { class: 'chip', type: 'button', onClick: () => set(c) }, c ? mmss(c) : 'No'));
-      const seg = h('div', { class: 'segmented' });
-      const hint = h('p', { class: 'muted plan-note' });
-      const paintSeg = () => {
-        seg.replaceChildren(...[['sets', 'Tra le serie'], ['next', 'Prima del prossimo']].map(([k, l]) => h('button', { type: 'button', class: which === k ? 'active' : '', onClick: () => { which = k; App.haptic(6); paintSeg(); set(vals[k]); } }, l)));
-        hint.textContent = which === 'sets' ? 'Il timer parte quando completi una serie.' : 'Pausa dopo l\'ultima serie, prima di passare all\'esercizio successivo.';
-      };
-      const set = n => { const v = Math.max(0, Math.min(900, n)); vals[which] = v; out.textContent = v ? mmss(v) : 'Nessuno'; chipEls.forEach((el, i) => el.classList.toggle('active', chips[i] === v)); };
-      paintSeg(); set(vals.sets);
-      const r = act().routineId && Store.state.routines.find(x => x.id === act().routineId);
-      const re = r && (r.exercises || []).find(x => x.exId === entry.exId);
-      App.sheet({
-        title: 'Recupero',
-        body: h('div', { class: 'stack' }, seg,
-          h('div', { class: 'wk-rest-row' }, h('button', { class: 'btn secondary wk-stepbtn', type: 'button', onClick: () => set(vals[which] - 15) }, '−15'), out, h('button', { class: 'btn secondary wk-stepbtn', type: 'button', onClick: () => set(vals[which] + 15) }, '+15')),
-          h('div', { class: 'wk-chips' }, chipEls), hint,
-          re ? h('p', { class: 'muted plan-note' }, 'Verrà ricordato anche nella scheda «' + r.name + '».') : null),
-        actions: [{ label: 'Salva', kind: 'primary', onClick: () => {
-          entry.restSec = vals.sets || 0; entry.restNext = vals.next;
-          if (re) { re.rest = entry.restSec; if (vals.next === entry.restSec) delete re.restNext; else re.restNext = vals.next; Store.save('change'); }
-          Store.save('active'); rebuildCard(entry);
-        } }, { label: 'Annulla', kind: 'ghost' }]
-      });
     }
     /** passa da ripetizioni a tempo (e viceversa); le serie già fatte restano come sono */
     function toggleTimed(entry) {
@@ -709,7 +690,7 @@
         title: 'Sostituisci esercizio', multi: false, selected: [entry.exId], onPick: ids => {
           ids = [].concat(ids || []); const id = ids.find(x => x !== entry.exId) || ids[0];
           if (!id || id === entry.exId || !alive) return;
-          const ne = entryFrom(id, entry.sets.filter(s => s.type !== 'warmup').length || 3, (entry.sets.find(s => s.reps) || {}).reps || 10, 0, entry.restSec);
+          const ne = entryFrom(id, entry.sets.filter(s => s.type !== 'warmup').length || 3, (entry.sets.find(s => s.reps) || {}).reps || 10, 0);
           entry.exId = id; entry.sets = ne.sets; if (ne.timed) entry.timed = true; else delete entry.timed;
           Store.save('active'); rebuildCard(entry); refreshHeader();
         }
@@ -720,7 +701,7 @@
         title: 'Aggiungi esercizi', multi: true, selected: [], onPick: ids => {
           ids = [].concat(ids || []); if (!ids.length || !alive) return;
           const first = act().entries.length;
-          ids.forEach(id => act().entries.push(entryFrom(id, 3, 10, 0, null)));
+          ids.forEach(id => act().entries.push(entryFrom(id, 3, 10, 0)));
           Store.save('active'); renderList(); refreshHeader();
           const c = cards.get(act().entries[first]); if (c) setTimeout(() => c.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }), 50);
         }
@@ -894,7 +875,7 @@
       const vcol = (cls, icn, n, lab) => h('div', { class: 'wk-vcol ' + cls }, h('span', { class: 'wk-vic' }, ic(icn, 18)), h('span', { class: 'wk-vnum num' }, String(n)), h('span', { class: 'wk-vlab' }, lab));
       root.append(h('div', { class: 'wk-card wk-verdict' },
         vcol('up', 'arrow-up', up, 'Migliorati'), vcol('same', 'minus', same, 'Uguali'), vcol('down', 'arrow-down', down, 'Peggiorati'), vcol('rec', 'trophy', data.prList.length, 'Record')));
-      if (firsts === cmp.length) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Primo allenamento con questi esercizi: dalla prossima volta vedrai qui il confronto in percentuale.'));
+      if (firsts === cmp.length) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Primo allenamento con questi esercizi: dalla prossima volta vedrai qui il confronto in percentuale e i record.'));
 
       const hasMap = !!(window.BodyMap && BodyMap.card && s.entries.length);
       let bm = null, sel = null; const rowEls = [];
@@ -929,9 +910,26 @@
       // riepilogo riaperto dallo storico: "Chiudi" torna dov'eri; l'eliminazione (prima nella vecchia scheda) sta qui
       const back = () => App.goBack('home');
       root.append(h('button', { class: 'wk-cta wk-done-btn', type: 'button', onClick: back }, ic('check', 18), 'Chiudi'));
+      // Dopo l'eliminazione si esce dal riepilogo. Attenzione: la sheet di conferma, chiudendosi, toglie la SUA voce dalla
+      // history con un history.back() differito (App.pushBack). Se App.goBack() partisse subito, il suo history.back()
+      // consumerebbe proprio quella voce (stesso indirizzo: nessun cambio di pagina) e il riepilogo resterebbe aperto.
+      // Quindi si aspetta che la voce della sheet sia sparita (e che la sheet abbia finito di chiudersi), poi si torna indietro.
+      const leaveAfterDelete = () => {
+        const t0 = Date.now(), hash = location.hash;
+        const sheetEntry = () => !!(history.state && history.state.gfBack);
+        const go = () => {
+          if (location.hash !== hash) return;                                 // si è già usciti (es. tasto Indietro)
+          if (sheetEntry() && Date.now() - t0 < 1200) { setTimeout(go, 40); return; }
+          App.goBack('home');
+          App.toast('Allenamento eliminato');
+          // rete di sicurezza: se per qualche motivo si è ancora sul riepilogo eliminato, si va alla Home
+          setTimeout(() => { if (location.hash === hash) App.navigate('home'); }, 700);
+        };
+        setTimeout(go, 320);
+      };
       root.append(h('button', { class: 'wk-link wk-more', type: 'button', onClick: () => {
         App.confirm({ title: 'Eliminare l\'allenamento?', message: 'Verrà rimosso dallo storico e dai grafici. L\'operazione non si può annullare.', confirmLabel: 'Elimina', danger: true })
-          .then(ok => { if (ok) { Store.deleteSession(s.id); App.toast('Allenamento eliminato'); back(); } });
+          .then(ok => { if (!ok || !Store.state.sessions.some(x => x.id === s.id)) return; Store.deleteSession(s.id); App.haptic(12); leaveAfterDelete(); });
       } }, ic('trash', 18), 'Elimina allenamento'));
     } else root.append(h('button', { class: 'wk-cta wk-done-btn', type: 'button', onClick: () => App.navigate('home') }, ic('check', 18), 'Fatto'));
     container.append(root);

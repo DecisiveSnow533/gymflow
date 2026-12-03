@@ -354,14 +354,14 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField,
-    VERSION: '2.1.0',
+    VERSION: '2.2.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,
     get current() { return currentName; },
     start() {
       if (window.Theme) Theme.init();
-      if (!Store.state.settings.prsV2) Store.recomputePRs();   // migrazione: record anche per gli allenamenti già salvati
+      if (!Store.state.settings.prsV3) Store.recomputePRs();   // migrazione: record ricalcolati (niente record la prima volta che si fa un esercizio)
       buildTabbar(); buildLive(); setupKeyboard();
       Store.on((s, reason) => { if (reason === 'session' || reason === 'active' || reason === 'import' || reason === 'reset') updateLive(); });
       window.addEventListener('hashchange', onHashChange);

@@ -1,0 +1,97 @@
+/* GymFlow — Piano: "Prossimo allenamento" e "Obiettivo settimanale" (js/plan-next.js). Prefisso pn-
+   Stesse regole di plan.css: card .plan-card (raggio 24, --card-shadow), pillole, molla (--spring). --rc = colore della scheda. */
+
+/* ===== Prossimo allenamento ===== */
+.pn-next {
+  --rc: var(--accent);
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 18px 20px;
+  background-image: radial-gradient(130% 110% at 100% 0%, color-mix(in srgb, var(--rc) 15%, transparent), transparent 62%);
+}
+.pn-next::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0; background: var(--rc); }
+.pn-kicker {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 13px; font-weight: 700; letter-spacing: .01em; line-height: 1.3;
+  color: color-mix(in srgb, var(--rc) 78%, var(--fg));
+}
+.pn-kicker .icon { display: inline-flex; flex: none; }
+.pn-kicker > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-row { display: flex; align-items: center; gap: 14px; }
+.pn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pn-title { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 700; letter-spacing: -.025em; color: var(--fg); overflow-wrap: anywhere; }
+.pn-sub { font-size: 14px; line-height: 1.35; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.pn-go {
+  flex: none; display: inline-flex; align-items: center; gap: 7px; height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: var(--accent-fg, #fff); font: 650 16px var(--font, system-ui); letter-spacing: -.01em;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
+  -webkit-tap-highlight-color: transparent; transition: transform .3s var(--spring);
+}
+.pn-go .icon { display: inline-flex; }
+.pn-go .icon svg { fill: currentColor; }
+.pn-go:active { transform: scale(.95); }
+.pn-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pn-go[disabled] { opacity: .4; pointer-events: none; box-shadow: none; }
+.pn-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pn-ex-chip {
+  display: inline-flex; align-items: center; max-width: 100%; height: 28px; padding: 0 11px; border-radius: 999px;
+  background: var(--fill); color: var(--fg-2); font-size: 13px; font-weight: 600; line-height: 1;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pn-ex-chip.more { color: var(--fg-3); }
+/* già fatto oggi: riga in alto, poi il prossimo */
+.pn-done { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 12px; margin-bottom: 6px; border-bottom: .5px solid var(--sep); font-size: 14px; line-height: 1.3; }
+.pn-done-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--success); color: #fff; }
+.pn-done-ic svg { width: 13px; height: 13px; }
+.pn-done-t { flex: none; font-weight: 700; color: var(--success); }
+.pn-done-n { min-width: 0; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-done-n::before { content: "·"; margin-right: 8px; color: var(--fg-3); }
+.pn-next.only-done::before { display: none; }
+.pn-next.only-done .pn-done { padding-bottom: 10px; }
+.pn-none { margin: 0; }
+
+/* ===== Obiettivo settimanale ===== */
+.pn-goal {
+  display: flex; align-items: center; gap: 16px; padding: 16px 12px 16px 18px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform .3s var(--spring), background-color .2s;
+}
+.pn-goal:active { transform: scale(.985); }
+.pn-goal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pn-ring { position: relative; flex: none; width: 76px; height: 76px; }
+.pn-ring-svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.pn-ring-track { fill: none; stroke: var(--fill-strong); stroke-width: 8; }
+.pn-ring-bar { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; }
+.pn-ring-bar.anim { transition: stroke-dashoffset .9s cubic-bezier(.2, .8, .2, 1); }
+.pn-ring-c { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fg); }
+.pn-ring-v { display: inline-flex; align-items: baseline; }
+.pn-ring-n { font-size: 24px; font-weight: 750; letter-spacing: -.03em; line-height: 1; }
+.pn-ring-d { font-size: 13px; font-weight: 650; color: var(--fg-2); line-height: 1; margin-left: 1px; }
+.pn-ring-ok { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); animation: pn-pop .55s var(--spring) both; }
+.pn-ring-ok svg { width: 22px; height: 22px; }
+@keyframes pn-pop { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+.pn-goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pn-goal-k { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-2); line-height: 1.3; }
+.pn-goal-t { font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; color: var(--fg); }
+.pn-goal-s { font-size: 14px; line-height: 1.35; color: var(--fg-2); }
+.pn-goal-s.ok { color: var(--success); font-weight: 650; }
+.pn-streak { display: flex; align-items: flex-start; gap: 5px; margin-top: 6px; font-size: 12.5px; line-height: 1.3; color: var(--fg-3); }
+.pn-streak .icon { display: inline-flex; flex: none; margin-top: 1px; }
+.pn-streak strong { font-weight: 700; color: var(--fg-2); }
+.pn-streak.on .icon { color: var(--warning, #FF9F0A); }
+.pn-streak.on strong { color: var(--fg); }
+.pn-goal-chev { flex: none; display: inline-flex; color: var(--fg-3); }
+
+/* sheet: scelta 1–7 */
+.pn-sheet { gap: 14px; }
+.pn-sheet-big { text-align: center; font-size: 17px; font-weight: 600; color: var(--fg-2); padding: 4px 0 2px; }
+.pn-sheet-big .num { display: block; font-size: 48px; font-weight: 750; letter-spacing: -.04em; line-height: 1.05; color: var(--accent-text, var(--accent)); }
+.pn-goal-seg { width: 100%; }
+.pn-goal-seg > button { min-height: 44px; padding: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 360px) {
+  .pn-row { flex-wrap: wrap; }
+  .pn-go { width: 100%; justify-content: center; }
+  .pn-ring { width: 68px; height: 68px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pn-go, .pn-goal, .pn-ring-bar.anim { transition: none !important; }
+  .pn-ring-ok { animation: none !important; }
+}

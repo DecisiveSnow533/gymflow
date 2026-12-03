@@ -28,7 +28,6 @@
     return cap(fmt.date(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', ''));
   }
   const dayShort = d => fmt.date(d, { day: 'numeric', month: 'short' }).replace('.', '');
-  const timeOf = d => new Date(d).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const workSets = e => e.sets.filter(x => x.done !== false && x.type !== 'warmup');
   const sessionVol = s => s.volume != null ? s.volume : Store.sessionVolume(s);
   const sessionSetCount = s => s.entries.reduce((t, e) => t + workSets(e).length, 0);
@@ -98,47 +97,6 @@
 
   // Il dettaglio di un allenamento ora è il riepilogo completo (stessa schermata di fine allenamento, con le percentuali)
   function sessionSheet(s) { App.navigate('workout', { summary: s.id }); }
-
-  function sessionSheetOld(s) {   // vecchia scheda di dettaglio, non più usata
-    const prs = new Set(s.prs || []);
-    const tiles = h('div', { class: 'prog-sd-tiles' },
-      [['Durata', fmt.dur(s.durationSec || 0)], ['Carico', vol(sessionVol(s))], ['Serie', String(sessionSetCount(s))], ['Record', String(prs.size)]]
-        .map(([l, v]) => h('div', { class: 'prog-sd-tile' }, h('div', { class: 'num prog-sd-val' }, v), h('div', { class: 'prog-sd-lab' }, l))));
-    const body = h('div', { class: 'prog-sd' },
-      h('div', { class: 'muted prog-sd-date' }, cap(fmt.date(s.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + ' · ' + timeOf(s.date)),
-      tiles,
-      s.entries.map(e => {
-        const ex = Store.exercise(e.exId);
-        let n = 0;
-        return h('div', { class: 'prog-sd-ex' },
-          h('div', { class: 'prog-sd-exhead' },
-            h('div', { class: 'prog-sd-exname' }, ex.name),
-            prs.has(e.exId) ? tag('Record') : null),
-          e.sets.filter(x => x.done !== false).map(x => {
-            const warm = x.type === 'warmup';
-            if (!warm) n++;
-            return h('div', { class: 'prog-sd-set' + (warm ? ' warm' : '') },
-              h('span', { class: 'prog-sd-n' }, warm ? 'R' : String(n)),
-              h('span', { class: 'num' }, x.sec && !x.reps ? (x.weight ? `${W(x.weight)} ${Store.unit()} × ` : '') + fmt.time(x.sec) : `${W(x.weight || 0)} ${Store.unit()} × ${x.reps}`),
-              warm ? h('span', { class: 'muted prog-sd-tag' }, 'riscaldamento') : null);
-          }),
-          e.note ? h('div', { class: 'muted prog-sd-note' }, e.note) : null);
-      }),
-      s.note ? h('div', { class: 'prog-sd-note-box' }, s.note) : null);
-    App.sheet({
-      title: s.name || 'Allenamento', body,
-      actions: [
-        {
-          label: 'Elimina allenamento', kind: 'danger', onClick: close => {
-            App.confirm({ title: 'Eliminare l\'allenamento?', message: 'Verrà rimosso dallo storico e dai grafici. L\'operazione non si può annullare.', confirmLabel: 'Elimina', danger: true })
-              .then(ok => { if (ok) { Store.deleteSession(s.id); close(); App.toast('Allenamento eliminato'); } });
-            return false;
-          }
-        },
-        { label: 'Chiudi', kind: 'ghost' }
-      ]
-    });
-  }
 
   function emptyState(opts) {
     opts = opts || {};
@@ -312,14 +270,13 @@
     return { el, update };
   }
 
-  // ---------- tessere 2x2 ----------
+  // ---------- due tessere affiancate (allenamenti e tempo sono già nel grafico principale) ----------
   const STAT_DEFS = [
-    { key: 'count', icon: 'dumbbell', label: 'Allenamenti', render: v => String(Math.round(v)) },
-    { key: 'sets', icon: 'layers', label: 'Serie totali', render: v => String(Math.round(v)) },
-    { key: 'time', icon: 'clock', label: 'Tempo in palestra', render: timeRender },
-    { key: 'prs', icon: 'trophy', label: 'Record', render: v => String(Math.round(v)) }
+    { key: 'sets', label: 'Serie totali' },
+    { key: 'prs', label: 'Record' }
   ];
-  /** foglio con il grafico di una statistica (Allenamenti, Serie totali, Tempo, Record) e scelta del periodo */
+  const countRender = v => String(Math.round(v));
+  /** foglio con il grafico di una statistica (Serie totali, Record) e scelta del periodo */
   function statSheet(d, period) {
     let pid = period || lastPeriod;
     const numEl = h('div', { class: 'prog-sd-num num' });
@@ -329,20 +286,20 @@
     const pills = h('div', { class: 'pills prog-sd-pills' }, PERIODS.map(([id, l]) =>
       h('button', { type: 'button', 'data-p': id, onClick: () => { if (pid !== id) { pid = id; App.haptic && App.haptic(6); upd(true); } } }, l)));
     const body = h('div', { class: 'prog-sd' }, numEl, subEl, chartEl, pills, footEl);
-    const avgFmt = v => d.key === 'time' ? plain(timeRender(v)) : num(v, v > 0 && v < 10 ? 1 : 0);
+    const avgFmt = v => num(v, v > 0 && v < 10 ? 1 : 0);
     function upd(animate) {
       const A = analyze(pid), k = d.key, total = A.cur[k];
       pills.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.p === pid));
       const idle = () => {
-        numEl.innerHTML = d.render(total);
+        numEl.textContent = countRender(total);
         subEl.replaceChildren(h('span', {}, cap(PER[pid].name)));
         const dEl = A.prev ? deltaPct(total, A.prev[k]) : null;
         if (dEl) subEl.append(dEl, h('span', { class: 'prog-vs' }, PER[pid].vs));
       };
       idle();
       Charts.area(chartEl, A.buckets.map(b => ({ x: b.d0, y: b[k], label: b.label })), {
-        zero: true, height: 200, animate, format: v => plain(d.render(v)), xFormat: dt => dayShort(dt),
-        onScrub: p => { if (p) { numEl.innerHTML = d.render(p.y); subEl.replaceChildren(h('span', {}, p.label)); } else idle(); }
+        zero: true, height: 200, animate, format: countRender, xFormat: dt => dayShort(dt),
+        onScrub: p => { if (p) { numEl.textContent = countRender(p.y); subEl.replaceChildren(h('span', {}, p.label)); } else idle(); }
       });
       // media a settimana sul periodo (per "1S" il totale è già la settimana)
       const days = A.n * A.b;
@@ -356,7 +313,7 @@
     const cards = STAT_DEFS.map(d => {
       const num_ = h('div', { class: 'prog-stat-val' }), delta = h('div', { class: 'prog-stat-delta' }), sp = h('div', { class: 'prog-spark' });
       const el = h('div', { class: 'prog-card prog-stat', role: 'button', tabindex: '0', 'aria-label': d.label + ': apri il grafico' },
-        h('div', { class: 'prog-stat-top' }, circ(d.icon), delta),
+        h('div', { class: 'prog-stat-top' }, delta),
         h('div', { class: 'prog-stat-main' }, num_, h('div', { class: 'prog-stat-lab' }, d.label, h('span', { html: App.icon('chevron-right', 14) }))), sp);
       const open = () => { App.haptic && App.haptic(6); statSheet(d, st && st.period); };
       el.addEventListener('click', open);
@@ -367,7 +324,7 @@
     function update(A, animate) {
       cards.forEach(c => {
         const k = c.d.key;
-        countUp(c.num, A.cur[k], c.d.render, animate);
+        countUp(c.num, A.cur[k], countRender, animate);
         c.delta.replaceChildren();
         const dEl = A.prev ? deltaPct(A.cur[k], A.prev[k]) : null;
         if (dEl) c.delta.append(dEl);

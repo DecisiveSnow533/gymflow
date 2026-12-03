@@ -142,8 +142,13 @@
       const root = h('div', { class: 'plan-root stack plan-enter' });
       root.append(h('h1', { class: 'large-title plan-title' }, 'Piano'));
       const rs = routines();
+      // card extra del Piano (js/plan-next.js, js/plan-balance.js): se un modulo manca o fallisce, il resto della pagina resta
+      const extra = (mod, fn) => { try { const m = window[mod]; const el = m && typeof m[fn] === 'function' ? m[fn]() : null; if (el) root.append(el); } catch (e) { console.warn(mod + '.' + fn, e); } };
+      if (rs.length) extra('PlanNext', 'card');
       if (rs.length) root.append(weekStrip());
+      if (rs.length) { extra('PlanNext', 'goal'); extra('PlanBalance', 'adherence'); }
       root.append(routinesBlock());
+      if (rs.length) extra('PlanBalance', 'muscles');
       root.append(remindBlock());
       container.append(root);
     }
@@ -174,9 +179,9 @@
         class: 'plan-wk-view', tabindex: '0', role: 'group', 'aria-roledescription': 'carosello',
         'aria-label': 'Settimana: usa le frecce sinistra e destra per cambiarla'
       }, cur);
-      const cap = h('p', { class: 'plan-week-cap' }, ic('calendar', 16), h('span', {}, nw
-        ? [h('span', { class: 'muted' }, 'Prossimo: '), h('strong', {}, whenText(nw.date) + ' · ' + nw.routine.name)]
-        : h('span', { class: 'muted' }, 'Tocca un giorno per scegliere scheda e orario.')));
+      // il prossimo allenamento ora ha la sua card in cima (js/plan-next.js): qui solo il suggerimento
+      void nw;
+      const cap = h('p', { class: 'plan-week-cap' }, ic('calendar', 16), h('span', { class: 'muted' }, 'Tocca un giorno per scegliere scheda e orario.'));
       const card = h('div', { class: 'plan-week plan-card' }, head, view, cap);
 
       function updateHead(animate, dir) {
@@ -665,8 +670,7 @@
       }
       function exRow(ex, i, n) {
         const info = Store.exercise(ex.exId);
-        const rest = ex.rest == null ? (S().settings.restDefault || 90) : ex.rest;
-        const sub = [info.muscle !== 'Altro' ? info.muscle : '', 'recupero ' + mss(rest) + (ex.restNext != null && ex.restNext !== rest ? ' · poi ' + mss(ex.restNext) : '')].filter(Boolean).join(' · ');
+        const sub = [info.muscle !== 'Altro' ? info.muscle : '', info.equipment].filter(Boolean).join(' · ');
         const row = h('div', {
           class: 'plan-xr', role: reorder ? null : 'button', tabindex: reorder ? null : '0', 'aria-label': reorder ? null : 'Modifica ' + info.name,
           onClick: () => { if (!reorder) editEx(ex); }, onKeydown: ev => { if (!reorder && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); editEx(ex); } }
@@ -685,9 +689,8 @@
       function editEx(ex) {
         const info = Store.exercise(ex.exId);
         const wLabel = Store.unit();
-        if (ex.rest == null) ex.rest = S().settings.restDefault || 90;
         const body = h('div', { class: 'plan-ex-grid' });
-        // Ripetizioni / Tempo · serie · riscaldamento · peso · recupero tra le serie e prima del prossimo esercizio
+        // Ripetizioni / Tempo · serie · riscaldamento · peso (il recupero si imposta nel Profilo, uguale per tutti gli esercizi)
         const paintBody = () => {
           const timed = isT(ex);
           const seg = h('div', { class: 'plan-mode-wrap' }, h('div', { class: 'segmented plan-mode' },
@@ -699,14 +702,11 @@
               : labeled('refresh', 'Ripetizioni', stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
             labeled('flame', 'Riscaldamento', stepper(parseInt(ex.warm, 10) || 0, { min: 0, max: 5, label: 'serie di riscaldamento', onChange: v => { if (v) ex.warm = v; else delete ex.warm; } })),
             labeled('scale', 'Peso (' + wLabel + ')', stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } })),
-            h('p', { class: 'plan-ed-hint' }, 'Le serie di riscaldamento partono più leggere (dal 40% al 70% del peso) e non contano nei record.'),
-            h('div', { class: 'plan-ed-sec' }, 'Recupero'),
-            labeled('timer', 'Tra le serie', stepper(ex.rest, { min: 0, max: 900, step: 15, time: true, label: 'recupero tra le serie', onChange: v => { ex.rest = v; } })),
-            labeled('arrow-right', 'Prima del prossimo', stepper(ex.restNext != null ? ex.restNext : ex.rest, { min: 0, max: 900, step: 15, time: true, label: 'pausa prima del prossimo esercizio', onChange: v => { ex.restNext = v; } })));
+            h('p', { class: 'plan-ed-hint' }, 'Le serie di riscaldamento partono più leggere (dal 40% al 70% del peso) e non contano nei record.'));
         };
         paintBody();
         const sh = App.sheet({
-          title: info.name, body, onClose: () => { if (ex.restNext === ex.rest) delete ex.restNext; paintEx(); },
+          title: info.name, body, onClose: () => paintEx(),
           actions: [
             { label: 'Fatto', kind: 'primary' },
             { label: 'Rimuovi dalla scheda', kind: 'ghost', onClick: () => { const k = draft.exercises.indexOf(ex); if (k >= 0) draft.exercises.splice(k, 1); } }
@@ -718,7 +718,7 @@
       function defaultEx(exId) {
         let weight = 0;
         try { const l = Store.lastSets(exId).find(s => s.type !== 'warmup'); if (l && l.weight) weight = l.weight; } catch (e) { }
-        const o = { exId, sets: 3, reps: 10, weight, rest: S().settings.restDefault || 90 };
+        const o = { exId, sets: 3, reps: 10, weight };
         if (Store.isTimed(exId)) { o.timed = true; o.secs = Store.exercise(exId).muscle === 'Cardio' ? 600 : 30; }
         return o;
       }

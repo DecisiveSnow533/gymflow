@@ -16,9 +16,10 @@
     return null;
   }
 
-  /** durata stimata di una scheda: stessa formula della Home (serie × (recupero + ~40 s di esecuzione)) */
+  /** durata stimata di una scheda: stessa formula della Home (~40 s per serie + recupero tra le serie e tra gli esercizi) */
   function estMinutes(r) {
-    const sec = (r.exercises || []).reduce((t, e) => t + (e.sets || 3) * ((e.rest || 90) + 40), 0);
+    const st = (window.Store && Store.state && Store.state.settings) || {}, rs = st.restDefault ?? 90, rx = st.restExercise ?? 120, ex = r.exercises || [];
+    const sec = ex.reduce((t, e) => { const n = e.sets || 3; return t + n * 40 + (n - 1) * rs; }, 0) + Math.max(0, ex.length - 1) * rx;
     return Math.max(5, Math.round(sec / 300) * 5);
   }
 

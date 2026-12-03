@@ -3,8 +3,9 @@
   const KEY = 'gymflow.v1';
   const DEFAULTS = () => ({
     v: 1,
-    settings: { theme: 'light', accent: '#0A84FF', radius: 'lg', font: 'system', glass: true, unit: 'kg', restDefault: 90, haptics: true, sound: true, name: '' },
-    routines: [],          // {id,name,color,notes,exercises:[{exId,sets,reps,weight,rest}]}
+    settings: { theme: 'light', accent: '#0A84FF', radius: 'lg', font: 'system', glass: true, unit: 'kg', restDefault: 90, restExercise: 120, haptics: true, sound: true, name: '' },
+    // recupero: restDefault = tra le serie, restExercise = tra un esercizio e il successivo (secondi, 0 = nessun timer)
+    routines: [],          // {id,name,color,notes,exercises:[{exId,sets,reps,weight,timed?,secs?,warm?}]} (vecchi campi rest/restNext ignorati)
     customExercises: [],   // {id,name,muscle,equipment,custom:true}
     schedule: {},          // chiave = getDay() "0".."6" (0=Dom) -> {routineId,time:"18:30",alarm:true,lead:30}  (piano che si ripete ogni settimana)
     overrides: {},         // chiave = "YYYY-MM-DD" -> {routineId,time,alarm,lead} (solo quel giorno) oppure {skip:true} (riposo solo quel giorno)
@@ -60,32 +61,35 @@
       this.history(exId).forEach(h => { if (h.sessionId === excludeSessionId) return; h.sets.forEach(x => { if (x.type === 'warmup') return; if (x.sec && !x.reps) { sec = Math.max(sec, x.sec); return; } weight = Math.max(weight, x.weight || 0); e1rm = Math.max(e1rm, this.est1RM(x.weight, x.reps)); if (!x.weight) bwReps = Math.max(bwReps, x.reps || 0); }); });
       return { weight, e1rm, bwReps, sec };
     },
-    /** Esercizi in cui la sessione ha stabilito un record (la prima volta conta: si parte da zero) */
+    /** Esercizi in cui la sessione ha stabilito un record. La prima volta che si fa un esercizio non c'è nulla da battere:
+        serve almeno una sessione precedente con una serie vera completata dello stesso tipo (a tempo / a ripetizioni). */
     sessionPRs(s, before) {
       const out = [];
       s.entries.forEach(e => {
-        let bw = 0, be = 0, br = 0, bs = 0, hit = false;
+        let bw = 0, be = 0, br = 0, bs = 0, hit = false, prevT = false, prevR = false;   // prevT/prevR = già fatto prima (a tempo / a ripetizioni)
         before.forEach(h => h.entries.filter(x => x.exId === e.exId).forEach(x => x.sets.forEach(y => {
           if (y.done === false || y.type === 'warmup') return;
-          if (y.sec && !y.reps) { bs = Math.max(bs, y.sec); return; }
+          if (y.sec && !y.reps) { prevT = true; bs = Math.max(bs, y.sec); return; }
+          if (y.reps) prevR = true;
           bw = Math.max(bw, y.weight || 0); be = Math.max(be, this.est1RM(y.weight, y.reps)); if (!y.weight) br = Math.max(br, y.reps || 0);
         })));
         e.sets.forEach(y => {
           if (y.done === false || y.type === 'warmup') return;
-          if (y.sec && !y.reps) { if (y.sec > bs) { hit = true; bs = y.sec; } return; }   // serie a tempo: record = più lunga
-          if (!y.reps) return;
+          if (y.sec && !y.reps) { if (prevT && y.sec > bs) { hit = true; bs = y.sec; } return; }   // serie a tempo: record = più lunga
+          if (!y.reps || !prevR) return;
           if (y.weight) { const v = this.est1RM(y.weight, y.reps); if (y.weight > bw + 1e-6 || v > be + 1e-6) { hit = true; bw = Math.max(bw, y.weight); be = Math.max(be, v); } }
           else if (y.reps > br) { hit = true; br = y.reps; }
         });
-        if (hit) out.push(e.exId);
+        if (hit && !out.includes(e.exId)) out.push(e.exId);
       });
       return out;
     },
-    /** Ricalcola s.prs di tutte le sessioni in ordine cronologico (una tantum, per i dati salvati prima della correzione) */
+    /** Ricalcola s.prs di tutte le sessioni in ordine cronologico (una tantum, per i dati salvati prima della correzione;
+        prsV3: niente record la prima volta che si fa un esercizio) */
     recomputePRs() {
       const asc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
       asc.forEach((s, i) => { s.prs = this.sessionPRs(s, asc.slice(0, i)); });
-      state.settings.prsV2 = true; this.save('change');
+      state.settings.prsV2 = true; state.settings.prsV3 = true; this.save('change');
     },
 
     // ---------- piano: cosa c'è in una data ----------
