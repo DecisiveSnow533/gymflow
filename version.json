@@ -1,10 +1,9 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "notes": [
-    "Nuova sagoma del corpo, più semplice: il colore dice quanto hai allenato",
-    "Il tasto Indietro torna alla schermata precedente, con animazione laterale",
-    "Calendario della settimana da trascinare col dito",
-    "Profilo e Progressi più ordinati",
-    "Costanza contata in allenamenti"
+    "Tocca Allenamenti, Serie, Tempo o Record in Progressi per vedere il grafico",
+    "Andamento del peso accanto a ogni esercizio",
+    "Profilo con un'intestazione più pulita",
+    "Il pop-up degli aggiornamenti ora compare da solo"
   ]
 }

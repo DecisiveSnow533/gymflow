@@ -319,12 +319,48 @@
     { key: 'time', icon: 'clock', label: 'Tempo in palestra', render: timeRender },
     { key: 'prs', icon: 'trophy', label: 'Record', render: v => String(Math.round(v)) }
   ];
-  function buildStats() {
+  /** foglio con il grafico di una statistica (Allenamenti, Serie totali, Tempo, Record) e scelta del periodo */
+  function statSheet(d, period) {
+    let pid = period || lastPeriod;
+    const numEl = h('div', { class: 'prog-sd-num num' });
+    const subEl = h('div', { class: 'prog-sd-sub' });
+    const chartEl = h('div', { class: 'prog-sd-chart' });
+    const footEl = h('div', { class: 'prog-sd-foot' });
+    const pills = h('div', { class: 'pills prog-sd-pills' }, PERIODS.map(([id, l]) =>
+      h('button', { type: 'button', 'data-p': id, onClick: () => { if (pid !== id) { pid = id; App.haptic && App.haptic(6); upd(true); } } }, l)));
+    const body = h('div', { class: 'prog-sd' }, numEl, subEl, chartEl, pills, footEl);
+    const avgFmt = v => d.key === 'time' ? plain(timeRender(v)) : num(v, v > 0 && v < 10 ? 1 : 0);
+    function upd(animate) {
+      const A = analyze(pid), k = d.key, total = A.cur[k];
+      pills.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.p === pid));
+      const idle = () => {
+        numEl.innerHTML = d.render(total);
+        subEl.replaceChildren(h('span', {}, cap(PER[pid].name)));
+        const dEl = A.prev ? deltaPct(total, A.prev[k]) : null;
+        if (dEl) subEl.append(dEl, h('span', { class: 'prog-vs' }, PER[pid].vs));
+      };
+      idle();
+      Charts.area(chartEl, A.buckets.map(b => ({ x: b.d0, y: b[k], label: b.label })), {
+        zero: true, height: 200, animate, format: v => plain(d.render(v)), xFormat: dt => dayShort(dt),
+        onScrub: p => { if (p) { numEl.innerHTML = d.render(p.y); subEl.replaceChildren(h('span', {}, p.label)); } else idle(); }
+      });
+      // media a settimana sul periodo (per "1S" il totale è già la settimana)
+      const days = A.n * A.b;
+      footEl.textContent = A.cur.count && days >= 14 ? `In media ${avgFmt(total / (days / 7))} a settimana` : '';
+    }
+    App.sheet({ title: d.label, body });
+    requestAnimationFrame(() => upd(true));
+  }
+
+  function buildStats(st) {
     const cards = STAT_DEFS.map(d => {
       const num_ = h('div', { class: 'prog-stat-val' }), delta = h('div', { class: 'prog-stat-delta' }), sp = h('div', { class: 'prog-spark' });
-      const el = h('div', { class: 'prog-card prog-stat' },
+      const el = h('div', { class: 'prog-card prog-stat', role: 'button', tabindex: '0', 'aria-label': d.label + ': apri il grafico' },
         h('div', { class: 'prog-stat-top' }, circ(d.icon), delta),
-        h('div', { class: 'prog-stat-main' }, num_, h('div', { class: 'prog-stat-lab' }, d.label)), sp);
+        h('div', { class: 'prog-stat-main' }, num_, h('div', { class: 'prog-stat-lab' }, d.label, h('span', { html: App.icon('chevron-right', 14) }))), sp);
+      const open = () => { App.haptic && App.haptic(6); statSheet(d, st && st.period); };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
       return { d, el, num: num_, delta, sp };
     });
     const el = h('div', { class: 'prog-stats' }, cards.map(c => c.el));
@@ -391,7 +427,7 @@
       return;
     }
     st.period = lastPeriod;
-    const hero = buildHero(st), stats = buildStats();
+    const hero = buildHero(st), stats = buildStats(st);
     box.append(hero.el);
     if (all.length < 3) box.append(h('p', { class: 'hint prog-hint' }, 'Completa qualche altro allenamento e i grafici prenderanno forma.'));
     box.append(stats.el, buildRecords());
@@ -440,12 +476,12 @@
     sessions().slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(s => s.entries.forEach(e => {
       const ws = workSets(e);
       if (!ws.length) return;
-      const o = idx[e.exId] || (idx[e.exId] = { id: e.exId, count: 0, last: '', w: 0, e1: 0, series: [], reps: [] });
+      const o = idx[e.exId] || (idx[e.exId] = { id: e.exId, count: 0, last: '', w: 0, e1: 0, series: [], reps: [], wts: [] });
       o.count++;
       if (s.date > o.last) o.last = s.date;
-      let se = 0, sr = 0;
-      ws.forEach(x => { o.w = Math.max(o.w, x.weight || 0); o.e1 = Math.max(o.e1, Store.est1RM(x.weight, x.reps)); se = Math.max(se, Store.est1RM(x.weight, x.reps)); sr = Math.max(sr, x.reps || 0); });
-      o.series.push(se); o.reps.push(sr);
+      let se = 0, sr = 0, sw = 0;
+      ws.forEach(x => { o.w = Math.max(o.w, x.weight || 0); o.e1 = Math.max(o.e1, Store.est1RM(x.weight, x.reps)); se = Math.max(se, Store.est1RM(x.weight, x.reps)); sr = Math.max(sr, x.reps || 0); sw = Math.max(sw, x.weight || 0); });
+      o.series.push(se); o.reps.push(sr); o.wts.push(Store.toDisplay(sw));
     }));
     return Object.values(idx);
   }
@@ -467,13 +503,14 @@
       if (!rows.length) { listBox.append(emptyState({ icon: 'search', title: 'Nessun risultato', text: 'Prova con un altro nome o gruppo muscolare.', actions: false })); return; }
       const sparks = [];
       listBox.append(h('div', { class: 'prog-list' }, rows.map(o => {
-        const sp = h('div', { class: 'prog-spark-sm' });
-        sparks.push([sp, o.e1 ? o.series : o.reps]);
+        // andamento del peso nel tempo (peso più alto di ogni allenamento); a corpo libero: ripetizioni
+        const sp = h('div', { class: 'prog-spark-sm', 'aria-hidden': 'true' });
+        sparks.push([sp, (o.w ? o.wts : o.reps).slice(-12)]);
         const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
           circ(App.exIconName(o.ex)),
           h('div', { class: 'prog-row-main' }, h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' }, o.ex.name)), h('div', { class: 'prog-row-sub' }, h('span', {}, `${o.ex.muscle || ''} · ${o.count} ${o.count === 1 ? 'volta' : 'volte'}`))),
           sp,
-          h('div', { class: 'prog-best' }, h('span', { class: 'num prog-best-val' }, o.e1 ? num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit() : (o.w ? WU(o.w) : Math.max(...o.reps) + ' rip.')), h('span', { class: 'prog-best-lab' }, o.e1 ? 'forza stimata' : (o.w ? 'massimo' : 'massimo'))));
+          h('div', { class: 'prog-best' }, h('span', { class: 'num prog-best-val' }, o.w ? WU(o.w) : Math.max(...o.reps) + ' rip.'), h('span', { class: 'prog-best-lab' }, 'massimo')));
         row.addEventListener('click', () => onOpen(o.id));
         row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(o.id); } });
         return row;

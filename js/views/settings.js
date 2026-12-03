@@ -104,17 +104,18 @@
       if (!ss.length) { profileSub.textContent = 'Pronto per il primo allenamento'; return; }
       const first = ss.reduce((m, x) => (x.date < m ? x.date : m), ss[0].date);
       const since = new Date(first).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
-      profileSub.textContent = ss.length + (ss.length === 1 ? ' allenamento' : ' allenamenti') + ' · da ' + since;
+      profileSub.textContent = 'In GymFlow da ' + since;
       setNum(stW.v, ss.length);
       setNum(stR.v, ss.reduce((n, x) => n + ((x.prs && x.prs.length) || 0), 0));
       setNum(stS.v, Math.round(ss.reduce((n, x) => n + (x.durationSec || 0), 0) / 3600));
     });
-    const profile = h('div', { class: 'card set-profile' },
-      h('div', { class: 'set-profile-top' }, avatar,
-        h('div', { class: 'set-profile-main' },
-          h('div', { class: 'set-name-row' }, nameInput,
-            h('button', { type: 'button', class: 'set-profile-edit', 'aria-label': 'Modifica nome', html: icon('edit', 18), onClick: () => { nameInput.focus(); nameInput.select(); } })),
-          profileSub)),
+    // intestazione centrata: avatar, nome (si tocca per modificarlo), da quando usi l'app; sotto i tre numeri in una card
+    nameInput.placeholder = 'Aggiungi il tuo nome';
+    avatar.addEventListener('click', () => { nameInput.focus(); nameInput.select(); });
+    const profile = h('div', { class: 'set-profile set-profile-c' },
+      avatar,
+      h('div', { class: 'set-name-row' }, nameInput),
+      profileSub,
       stats);
 
     // ---------- Aspetto ----------

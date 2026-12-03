@@ -167,13 +167,28 @@
 @media (hover: hover) { .set-wipe:hover { background: var(--fill); } }
 
 /* ===== rifinitura minimale: meno riquadri, meno colore, più ordine ===== */
-/* profilo: niente card, numeri in linea senza riquadri */
-.set-profile { padding: 4px 2px 0; background: none; box-shadow: none; }
-.set-stats { gap: 0; margin-top: 18px; padding: 14px 0 2px; border-top: 1px solid var(--sep); }
-.set-stat { padding: 0 12px; background: none; border-radius: 0; justify-content: flex-start; }
-.set-stat:first-child { padding-left: 2px; }
-.set-stat + .set-stat { box-shadow: inset 1px 0 0 var(--sep); }
-.set-stat-val { font-size: 26px; }
+/* profilo: intestazione centrata (avatar grande, nome, "da quando"), poi i tre numeri in una card */
+.set-profile.set-profile-c { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px 0 0; background: none; box-shadow: none; }
+.set-profile-c .set-avatar {
+  width: 84px; height: 84px; font-size: 32px; cursor: pointer;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.set-profile-c .set-avatar svg { width: 36px; height: 36px; }
+.set-profile-c .set-name-row { width: 100%; margin-top: 12px; }
+.set-profile-c .set-name { text-align: center; font-size: 24px; min-height: 36px; padding: 0; }
+.set-profile-c .set-name::placeholder { color: var(--accent-text, var(--accent)); font-weight: 650; font-size: 20px; }
+.set-profile-c .set-name:focus { box-shadow: none; }
+.set-profile-c .set-profile-sub { font-size: 13.5px; color: var(--fg-3); margin-top: 2px; }
+.set-profile-c .set-stats {
+  align-self: stretch; gap: 0; margin-top: 18px; padding: 14px 0;
+  background: var(--bg-elev); border-radius: var(--radius); box-shadow: var(--card-shadow, var(--shadow));
+}
+.set-profile-c .set-stats.hidden { display: none; }
+.set-profile-c .set-stat { align-items: center; gap: 4px; padding: 0 8px; background: none; border-radius: 0; justify-content: center; }
+.set-profile-c .set-stat + .set-stat { box-shadow: inset 1px 0 0 var(--sep); }
+.set-profile-c .set-stat-val { font-size: 24px; }
+.set-profile-c .set-stat-lbl { font-size: 12px; color: var(--fg-3); }
 /* icone delle righe: solo il tratto, senza riquadro colorato */
 .screen[data-view="settings"] .li-icon:not(.danger) { width: 24px; height: 24px; background: transparent; color: var(--fg-2); border-radius: 0; }
 .screen[data-view="settings"] .li-icon.danger { width: 24px; height: 24px; background: transparent; border-radius: 0; }

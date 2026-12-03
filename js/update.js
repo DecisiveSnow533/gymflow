@@ -113,13 +113,26 @@
   checkUpdate.handleRelease = handleRelease;   // per le prove
   checkUpdate.newer = newer;
 
-  // controllo automatico: una volta per apertura, dopo l'animazione di avvio, senza disturbare la guida o un allenamento in corso
-  setTimeout(() => {
+  // controllo automatico: all'avvio (dopo l'animazione) e quando l'app torna in primo piano dopo un po',
+  // senza disturbare la guida o un allenamento in corso.
+  // Nota: l'app Android è servita da https://localhost, quindi "localhost" conta come sviluppo solo sul web.
+  let lastAuto = 0, hiddenAt = 0;
+  function autoCheck() {
     try {
       const s = Store.state;
       if (!s.settings.onboarded || s.active || App.current === 'welcome' || App.current === 'workout') return;
-      if (['localhost', '127.0.0.1'].includes(location.hostname) && !/[?&]update/.test(location.search)) return;   // in sviluppo no
+      if (!isNative() && ['localhost', '127.0.0.1'].includes(location.hostname) && !/[?&]update/.test(location.search)) return;   // sito in sviluppo: no
+      lastAuto = Date.now();
       checkUpdate({ manual: false });
     } catch (e) { }
-  }, 3200);
+  }
+  setTimeout(autoCheck, 3200);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    // di nuovo visibile: ricontrolla se l'app è rimasta in background almeno 10 minuti e l'ultimo controllo ha più di 3 ore
+    if (hiddenAt && Date.now() - hiddenAt > 10 * 60e3 && Date.now() - lastAuto > 3 * 3600e3) {
+      snoozed = false;
+      setTimeout(autoCheck, 1200);
+    }
+  });
 })();
