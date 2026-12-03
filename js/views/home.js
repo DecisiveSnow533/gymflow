@@ -257,24 +257,48 @@
       shown.weekP = wPct;
     }
 
-    // --- tile "Costanza": il velo caldo cresce con le settimane di fila (arancio -> rosso a 12 settimane) ---
-    const sNum = h('span', { class: 'home-stat-n' }, '0');
-    const segs = h('div', { class: 'home-segs', role: 'presentation' });
+    // --- card "Costanza": un fuoco che si ingrandisce e si scalda con le settimane di fila ---
+    const sNum = h('span', { class: 'home-fire-n' }, '0');
+    const f = Math.min(s.streak / 12, 1);                       // 0..1 intensità
+    const pips = h('div', { class: 'home-fire-pips', role: 'presentation' });
     const lit = Math.min(s.streak, 12);
-    for (let i = 0; i < 12; i++) segs.append(h('i', { class: i < lit ? 'on' : '' }));
-    let style = null;
-    if (s.streak > 0) {
-      const t = Math.min(s.streak / 12, 1), hue = Math.round(40 - 40 * Math.pow(t, .8));
-      const tint = `hsla(${hue}, 92%, 52%, ${(0.10 + 0.24 * t).toFixed(3)})`;
-      style = `background: linear-gradient(${tint}, ${tint}), var(--bg-elev); box-shadow: var(--card-shadow), inset 0 0 0 1px hsla(${hue}, 92%, 52%, ${(0.12 + 0.22 * t).toFixed(3)}); --seg: hsl(${hue}, 88%, 46%);`;
-    }
-    const streakTile = h('div', { class: 'home-tile home-stat streak' + (style ? ' heat' : ''), style },
-      h('div', { class: 'home-stat-l' }, 'Costanza'),
-      h('div', { class: 'home-stat-val big-num' }, sNum, h('small', {}, s.streak === 1 ? 'settimana' : 'settimane')),
-      segs);
-    countUp(sNum, shown.streak || 0, s.streak, 600, bag);
+    for (let i = 0; i < 12; i++) pips.append(h('i', { class: i < lit ? 'on' : '', style: i < lit ? `--i:${i}` : null }));
+    const thisWeekDone = weekHas(Store.startOfWeek(now));
+    const msg = s.streak === 0 ? 'Allenati questa settimana per accendere la serie'
+      : thisWeekDone ? 'Serie al sicuro: questa settimana è fatta'
+      : 'Allenati entro domenica per tenerla accesa';
+    const embers = [];
+    const nEmb = s.streak === 0 ? 0 : Math.min(3 + Math.round(f * 6), 9);
+    for (let i = 0; i < nEmb; i++) embers.push(h('i', { style: `--x:${(i * 37 % 60) - 30}px;--d:${(1.8 + (i * 0.37) % 1.6).toFixed(2)}s;--w:${((i * 0.53) % 2.2).toFixed(2)}s;--s:${(3 + (i % 3)).toFixed(0)}px` }));
+    const flame = h('div', { class: 'home-fire-flame', role: 'presentation', html:
+      `<svg viewBox="0 0 64 80" width="64" height="80" aria-hidden="true"><defs>
+        <linearGradient id="gfA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF2D1A"/><stop offset="1" stop-color="#FF8A00"/></linearGradient>
+        <linearGradient id="gfB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A00"/><stop offset="1" stop-color="#FFD60A"/></linearGradient>
+        <linearGradient id="gfC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE87A"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs>
+        <path class="fa" fill="url(#gfA)" d="M32 2C34 16 52 26 52 48C52 66 42 78 32 78C22 78 12 66 12 48C12 38 18 32 22 24C23 30 26 33 28 34C26 22 28 10 32 2Z"/>
+        <path class="fb" fill="url(#gfB)" d="M32 24C34 34 44 40 44 54C44 66 38 74 32 74C26 74 20 66 20 54C20 46 26 42 28 36C30 40 31 42 32 42C31 34 31 28 32 24Z"/>
+        <path class="fc" fill="url(#gfC)" d="M32 46C34 52 38 56 38 62C38 69 35 72 32 72C29 72 26 69 26 62C26 56 30 52 32 46Z"/></svg>` });
+    // se la serie è appena salita (rispetto all'ultima volta che l'hai vista) la fiamma "esplode" una volta
+    let burst = false;
+    try {
+      const seen = localStorage.getItem('gymflow.streakSeen');
+      burst = seen != null && s.streak > (+seen || 0);
+      localStorage.setItem('gymflow.streakSeen', String(s.streak));
+    } catch (e) { }
+    const fireTile = h('div', {
+      class: 'home-fire' + (s.streak === 0 ? ' cold' : '') + (burst ? ' burst' : ''), style: `--f:${f.toFixed(3)}`,
+      role: 'group', 'aria-label': `Costanza: ${s.streak} ${s.streak === 1 ? 'settimana' : 'settimane'} di fila. ${msg}`
+    },
+      h('span', { class: 'home-fire-glow', 'aria-hidden': 'true' }),
+      h('div', { class: 'home-fire-body' },
+        h('div', { class: 'home-fire-l' }, 'Costanza'),
+        h('div', { class: 'home-fire-val' }, sNum, h('small', {}, s.streak === 1 ? 'settimana di fila' : 'settimane di fila')),
+        h('div', { class: 'home-fire-msg' }, msg),
+        pips),
+      h('div', { class: 'home-fire-art', 'aria-hidden': 'true' }, h('div', { class: 'home-fire-embers' }, embers), flame));
+    countUp(sNum, shown.streak || 0, s.streak, 800, bag);
     shown.streak = s.streak;
-    return h('div', { class: 'home-stats' }, weekTile, streakTile);
+    return h('div', { class: 'home-stats' }, weekTile, fireTile);
   }
 
   // ---------- sezioni ----------
@@ -306,28 +330,29 @@
       h('div', { class: 'home-card home-rows' }, rows));
   }
 
-  /** Ultimi: carosello orizzontale con snap di card compatte */
+  /** Ultimi: linea del tempo (senza contenitore) con un punto colore scheda per ogni allenamento */
   function buildLast() {
-    const last = sessions().slice(0, 8);
-    const track = h('div', { class: 'home-car', role: 'list' }, last.map(s => {
+    const last = sessions().slice(0, 5);
+    const tl = h('div', { class: 'home-tl', role: 'list' }, last.map(s => {
       const r = s.routineId ? routineById(s.routineId) : null;
       const rec = (s.prs || []).length;
       const rel = GP() ? GP().relDate(s.date) : fmt.date(s.date);
-      const card = h('div', { class: 'home-lc', role: 'listitem', tabindex: '0', style: r && r.color ? '--tone:' + r.color : null },
-        h('div', { class: 'home-lc-top' },
-          h('div', { class: 'home-lc-d' }, rel),
-          rec ? h('span', { class: 'home-rec' }, rec > 1 ? `Record ×${rec}` : 'Record') : null),
-        h('div', { class: 'home-lc-t' }, s.name || 'Allenamento'),
-        h('div', { class: 'home-lc-v num' }, volTxt(sessVol(s))),
-        h('div', { class: 'home-lc-f' }, deltaChip(s), h('span', { class: 'home-lc-s' }, fmt.dur(s.durationSec || 0))));
-      const go = () => GP() && GP().sessionSheet(s);
-      card.addEventListener('click', go);
-      card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-      return card;
+      const dur = s.durationSec ? ' · ' + fmt.dur(s.durationSec) : '';
+      const row = h('button', { class: 'home-tl-i' + (rec ? ' pr' : ''), type: 'button', role: 'listitem', style: r && r.color ? '--tone:' + r.color : null,
+        'aria-label': `${s.name || 'Allenamento'}, ${rel}, ${volTxt(sessVol(s))}${rec ? ', record' : ''}` },
+        h('span', { class: 'home-tl-dot', 'aria-hidden': 'true' }, rec ? ic('trophy', 11) : null),
+        h('span', { class: 'home-tl-main' },
+          h('span', { class: 'home-tl-t' }, s.name || 'Allenamento'),
+          h('span', { class: 'home-tl-s' }, rel + dur)),
+        h('span', { class: 'home-tl-end' },
+          h('span', { class: 'home-tl-v num' }, volTxt(sessVol(s))),
+          deltaChip(s)));
+      row.addEventListener('click', () => GP() && GP().sessionSheet(s));
+      return row;
     }));
     return h('div', { class: 'home-sect' },
       sectHead('Ultimi allenamenti', 'Vedi tutti', () => App.navigate('progress', { tab: 'history' })),
-      track);
+      tl);
   }
 
   // ---------- vista ----------
