@@ -413,3 +413,32 @@ html:has(body.rt-on .wk-root.wk-active) { scroll-padding-bottom: 96px; }
 .wk-exrow.pickable:active { transform: scale(.985); }
 .wk-exrow.picked { box-shadow: var(--card-shadow), inset 0 0 0 2px var(--accent); }
 .wk-sum .bm-card { margin-top: 4px; }
+/* ===== fine allenamento: barra in basso con "Termina" (sostituisce l'avviso che copriva il pulsante) ===== */
+.wk-donebar {
+  position: fixed; z-index: 45; left: 12px; right: 12px; bottom: calc(var(--safe-b) + 12px);
+  max-width: 520px; margin: 0 auto;
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px;
+  border-radius: 22px; background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 0 10px 30px rgba(0,0,0,.14), 0 0 0 1px var(--sep);
+  transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none;
+  transition: transform .45s cubic-bezier(.2,.9,.25,1.1), opacity .25s ease-out;
+}
+.wk-donebar.show { transform: none; opacity: 1; pointer-events: auto; }
+.wk-donebar-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--success); color: #fff; }
+.wk-donebar-ic svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.wk-donebar-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wk-donebar-t { font-size: 15px; font-weight: 650; letter-spacing: -.01em; color: var(--fg); }
+.wk-donebar-sub { font-size: 12.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-donebar-btn {
+  flex: none; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: var(--accent-fg, #fff); font-size: 15px; font-weight: 700;
+  transition: transform .3s var(--wk-spring, ease-out);
+}
+.wk-donebar-btn:active { transform: scale(.94); }
+/* il pulsante in alto si accende quando hai finito */
+.wk-finish.ready { background: var(--accent); color: var(--accent-fg, #fff); }
+/* spazio in fondo alla pagina perché la barra non copra l'ultimo contenuto; gli avvisi salgono sopra la barra */
+body.wk-all-done .wk-root.wk-active { padding-bottom: calc(var(--safe-b) + 84px); }
+body.wk-all-done .toast { bottom: calc(var(--safe-b) + 90px) !important; }
+@media (prefers-reduced-motion: reduce) { .wk-donebar { transition: opacity .2s; transform: none; } }

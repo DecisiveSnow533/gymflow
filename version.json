@@ -1,9 +1,7 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "notes": [
-    "Tocca Allenamenti, Serie, Tempo o Record in Progressi per vedere il grafico",
-    "Andamento del peso accanto a ogni esercizio",
-    "Profilo con un'intestazione più pulita",
-    "Il pop-up degli aggiornamenti ora compare da solo"
+    "A fine allenamento compare una barra in basso con Termina, al posto dell'avviso che copriva il pulsante",
+    "Il timer di recupero si ferma quando hai finito tutte le serie"
   ]
 }

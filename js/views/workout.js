@@ -285,12 +285,19 @@
     const clockTxt = h('span', { class: 'wk-clock-t' }, '0:00');
     const clockEl = h('div', { class: 'wk-clock num' }, clockTxt);
     const barEl = h('div', { class: 'wk-prog-bar' });
-    const finBottom = h('button', { class: 'wk-cta wk-finish-bottom', type: 'button', onClick: finish }, ic('check', 18), 'Termina allenamento');
+    // barra in basso "Tutte le serie fatte · Termina": compare quando hai finito tutto, al posto del vecchio avviso che copriva il pulsante
+    const doneSub = h('span', { class: 'wk-donebar-sub' });
+    const finBottom = h('div', { class: 'wk-donebar', role: 'status', 'aria-live': 'polite' },
+      h('span', { class: 'wk-donebar-ic', 'aria-hidden': 'true' }, ic('check', 18)),
+      h('div', { class: 'wk-donebar-txt' }, h('span', { class: 'wk-donebar-t' }, 'Tutte le serie fatte'), doneSub),
+      h('button', { class: 'wk-donebar-btn', type: 'button', onClick: finish }, 'Termina'));
+    document.body.append(finBottom);
+    const finTop = h('button', { class: 'wk-finish', type: 'button', onClick: finish }, 'Termina');
     const head = h('header', { class: 'wk-head' },
       h('div', { class: 'wk-head-top' },
         h('button', { class: 'wk-min', type: 'button', 'aria-label': 'Minimizza: l\'allenamento resta attivo', onClick: () => App.navigate('home') }, ic('chevron-down', 22)),
         h('div', { class: 'wk-head-title' }, clockEl, h('div', { class: 'wk-head-name' }, h('span', { class: 'wk-pip' }), nameEl, statEl)),
-        h('button', { class: 'wk-finish', type: 'button', onClick: finish }, 'Termina')),
+        finTop),
       h('div', { class: 'wk-prog', role: 'progressbar', 'aria-label': 'Avanzamento serie' }, barEl));
 
     function refreshHeader() {
@@ -299,7 +306,12 @@
       a.entries.forEach(e => e.sets.forEach(s => { total++; if (s.done) done++; }));
       statEl.textContent = total ? ` · ${done}/${total}` : '';
       barEl.style.width = (total ? done / total * 100 : 0) + '%';
-      finBottom.classList.toggle('show', total > 0 && done === total);
+      const all = total > 0 && done === total;
+      const nEx = a.entries.filter(e => e.sets.length).length;
+      doneSub.textContent = `${nEx} ${nEx === 1 ? 'esercizio' : 'esercizi'} · ${total} serie`;
+      finBottom.classList.toggle('show', all);
+      finTop.classList.toggle('ready', all);
+      document.body.classList.toggle('wk-all-done', all);
       return { total, done };
     }
     function tickClock() {
@@ -456,7 +468,9 @@
       } else App.haptic(18);
       const last = entry.sets.indexOf(set) === entry.sets.length - 1;
       if (!last && window.RestTimer) RestTimer.start(entry.restSec || restDefault(), { label: ex.name });
-      if (prog && prog.total && prog.done === prog.total && !(prs.has(set) && !before.has(set))) App.toast('Tutto fatto! Premi Termina', { kind: 'success' });
+      // tutto fatto: compare la barra in basso con "Termina" (niente avviso sopra al pulsante)
+      // e il recupero non serve più: si ferma il timer, che occuperebbe lo stesso spazio della barra
+      if (prog && prog.total && prog.done === prog.total) { App.haptic([20, 40, 20]); if (window.RestTimer) RestTimer.stop(); }
       // esercizio finito: si richiude e si apre il successivo, scorrendo in vista
       if (isComplete(entry) && isOpen(entry)) {
         setOpen(entry, false);
@@ -684,7 +698,6 @@
     const root = h('div', { class: 'wk-root wk-active', style: '--wk-color:' + (routineColor() || 'var(--accent)') },
       head, listEl,
       h('button', { class: 'wk-add-ex', type: 'button', onClick: addExercises }, ic('plus', 18), 'Aggiungi esercizio'),
-      finBottom,
       h('button', { class: 'wk-link wk-more', type: 'button', onClick: headerMenu }, ic('dots', 18), 'Altre opzioni'));
     function routineColor() { const r = act().routineId && Store.state.routines.find(x => x.id === act().routineId); return r && r.color; }
     container.append(root);
@@ -706,6 +719,7 @@
 
     return function cleanup() {
       alive = false; clearInterval(clockId);
+      finBottom.remove(); document.body.classList.remove('wk-all-done');
       document.removeEventListener('visibilitychange', onVis);
       if (wl) { try { wl.release(); } catch (e) { } wl = null; }
       api.addExercises = null;
