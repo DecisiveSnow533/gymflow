@@ -315,7 +315,7 @@
         title: 'GymFlow',
         body: h('div', { class: 'stack set-info' },
           h('div', { class: 'list' },
-            row({ icon: 'info', title: 'Versione', trailing: h('span', { class: 'num' }, '1.0') }),
+            row({ icon: 'info', title: 'Versione', trailing: h('span', { class: 'num' }, App.VERSION || '1.1.0') }),
             row({ icon: 'dumbbell', title: 'Allenamenti salvati', trailing: h('span', { class: 'num' }, String(n)) })),
           h('p', { class: 'hint' }, 'I tuoi dati restano sul dispositivo: niente account, niente cloud.')),
         actions: [{ label: 'Chiudi', kind: 'secondary' }]

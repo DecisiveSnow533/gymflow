@@ -36,6 +36,16 @@
 
   function icon(name, size = 22) { return window.Icons ? window.Icons.svg(name, size) : ''; }
 
+  // icona dell'esercizio in base all'attrezzo (bilanciere, manubri, macchina, cavi, corpo libero, kettlebell, elastico) o al cardio
+  const EQ_ICON = { 'Bilanciere': 'eq-barbell', 'Manubri': 'eq-dumbbell', 'Macchina': 'eq-machine', 'Cavi': 'eq-cable', 'Corpo libero': 'eq-body', 'Kettlebell': 'eq-kettlebell', 'Elastico': 'eq-band' };
+  function exIconName(ex) {
+    if (typeof ex === 'string') ex = Store.exercise(ex);
+    if (!ex) return 'eq-other';
+    if (ex.muscle === 'Cardio') return 'eq-cardio';
+    return EQ_ICON[ex.equipment] || 'eq-other';
+  }
+  const exIcon = (ex, size = 20) => icon(exIconName(ex), size);
+
   // ---------- formattazione ----------
   const fmt = {
     num(n, d = 1) { return (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d }); },
@@ -236,7 +246,8 @@
   }
 
   const App = {
-    $, $$, h, esc, icon, fmt, sheet, confirm, toast, haptic, navigate, pushBack,
+    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack,
+    VERSION: '1.1.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

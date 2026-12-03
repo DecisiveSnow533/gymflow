@@ -1,10 +1,10 @@
 /* GymFlow service worker: cache-first offline, aggiornamento in background. */
-const CACHE = 'gymflow-v3';
+const CACHE = 'gymflow-v4';
 const ASSETS = [
   './', 'index.html', 'manifest.json', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'css/theme.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/shell.css', 'css/glass.css', 'css/modern.css', 'css/responsive.css',
+  'css/theme.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/shell.css', 'css/glass.css', 'css/modern.css', 'css/responsive.css', 'css/bodymap.css',
   'js/icons.js', 'js/store.js', 'js/exercises.js', 'js/app.js', 'js/theme.js', 'js/charts.js', 'js/rest-timer.js',
-  'js/native.js', 'js/alarms.js', 'js/exercise-picker.js', 'js/demo.js', 'js/widgets.js',
+  'js/native.js', 'js/alarms.js', 'js/exercise-picker.js', 'js/demo.js', 'js/widgets.js', 'js/bodymap.js',
   'js/views/home.js', 'js/views/plan.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js', 'js/views/onboarding.js'
 ];
 

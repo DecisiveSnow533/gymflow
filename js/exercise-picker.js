@@ -73,7 +73,7 @@
       items.forEach(ex => {
         const on = sel.has(ex.id);
         const btn = h('button', { class: 'plan-pk-item' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onClick: () => toggle(ex.id) },
-          h('span', { class: 'plan-pk-ic', html: icon('dumbbell', 20) }),
+          h('span', { class: 'plan-pk-ic', html: App.exIcon(ex, 20) }),
           h('div', { class: 'li-main' },
             h('div', { class: 'li-title' }, ex.name, ex.custom ? h('span', { class: 'plan-pk-own' }, 'Tuo') : null),
             h('div', { class: 'li-sub' }, [ex.muscle, ex.equipment].filter(Boolean).join(' · '))),

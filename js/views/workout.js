@@ -503,7 +503,7 @@
         onClick: () => setOpen(entry, !openMap.get(entry)),
         onKeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); setOpen(entry, !openMap.get(entry)); } }
       },
-        h('span', { class: 'wk-ex-ic' }, ic('dumbbell', 20)),
+        h('span', { class: 'wk-ex-ic' }, ic(App.exIconName(ex), 20)),
         h('div', { class: 'wk-ex-title' },
           h('div', { class: 'wk-ex-name' }, ex.name),
           h('div', { class: 'wk-ex-sub' }, ex.muscle || '')),
@@ -776,7 +776,12 @@
         vcol('up', 'arrow-up', up, 'Migliorati'), vcol('same', 'minus', same, 'Uguali'), vcol('down', 'arrow-down', down, 'Peggiorati'), vcol('rec', 'trophy', data.prList.length, 'Record')));
       if (firsts === cmp.length) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Primo allenamento con questi esercizi: dalla prossima volta vedrai qui il confronto in percentuale.'));
 
+      const hasMap = !!(window.BodyMap && BodyMap.card && s.entries.length);
+      let bm = null, sel = null; const rowEls = [];
+      // tocco su un esercizio: la sagoma qui sotto mostra solo i muscoli di quell'esercizio (di nuovo: tutto l'allenamento)
+      const pick = (id) => { sel = sel === id ? null : id; rowEls.forEach(([k, r]) => r.classList.toggle('picked', k === sel)); if (bm) { bm.setFilter(sel); bm.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
       root.append(h('h2', { class: 'wk-sec wk-sec-lg' }, 'Esercizio per esercizio'));
+      if (hasMap) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Tocca un esercizio per vedere quali muscoli ha lavorato.'));
       root.append(h('div', { class: 'wk-exlist' }, cmp.map((c, i) => {
         const ex = Store.exercise(c.exId), normal = c.sets.filter(x => x.type !== 'warmup');
         const chip = c.pct === null
@@ -785,15 +790,20 @@
         const foot = [];
         if (c.prevWork) foot.push(h('span', {}, 'Volta scorsa ' + workTxt(c.prevWork) + (c.lastDate ? ' · ' + fmt.date(c.lastDate, { day: 'numeric', month: 'short' }) : '')));
         if (!c.pr && c.pctStrength !== null && !c.work.bw) foot.push(h('span', { class: c.pctStrength > 0 ? 'up' : c.pctStrength < 0 ? 'down' : '' }, 'Forza stimata ' + fmt.num(wDisp(c.e1), 1) + ' ' + unit() + ' (' + (c.pctStrength === 0 ? 'invariata' : pctTxt(c.pctStrength)) + ')'));
-        return h('div', { class: 'wk-card wk-exrow' + (c.pr ? ' rec' : ''), style: `animation-delay:${.3 + i * .05}s` },
+        const row = h('div', { class: 'wk-card wk-exrow' + (hasMap ? ' pickable' : '') + (c.pr ? ' rec' : ''), style: `animation-delay:${.3 + i * .05}s`,
+          role: hasMap ? 'button' : null, tabindex: hasMap ? '0' : null,
+          onClick: hasMap ? () => pick(c.exId) : null, onKeydown: hasMap ? ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(c.exId); } } : null },
           h('div', { class: 'wk-exrow-top' },
-            h('span', { class: 'wk-sq' + (c.pr ? ' wk-sq-acc' : '') }, ic(c.pr ? 'trophy' : 'dumbbell', 20)),
+            h('span', { class: 'wk-sq' + (c.pr ? ' wk-sq-acc' : '') }, ic(App.exIconName(ex), 20)),
             h('span', { class: 'wk-exrow-main' }, h('span', { class: 'wk-exrow-name' }, ex.name), h('span', { class: 'wk-exrow-sub' }, normal.length + (normal.length === 1 ? ' serie · ' : ' serie · ') + workTxt(c.work))),
             chip),
           h('div', { class: 'wk-setchips' }, c.sets.map(s => h('span', { class: 'wk-setchip num' + (s.type === 'warmup' ? ' warm' : '') }, (s.type === 'warmup' ? 'R · ' : '') + setTxt(s)))),
           c.pr ? h('div', { class: 'wk-rec-line' }, ic('trophy', 15), h('span', {}, 'Nuovo record' + (c.pr.e1rm && !c.work.bw ? ' · Forza stimata ' + fmt.num(wDisp(c.pr.e1rm), 1) + ' ' + unit() + (c.prevRecE1 > 0 ? ' (' + pctTxt(Math.round((c.pr.e1rm - c.prevRecE1) / c.prevRecE1 * 100)) + ' sul record precedente)' : '') : ''))) : null,
           foot.length ? h('div', { class: 'wk-exrow-foot' }, foot) : null);
+        rowEls.push([c.exId, row]); return row;
       })));
+      // sagoma del corpo, fronte e retro: muscoli che hanno lavorato di più, di meno o per niente
+      if (hasMap) { bm = BodyMap.card(s.entries); root.append(bm); }
     }
     if (data.fromHistory) {
       // riepilogo riaperto dallo storico: "Chiudi" torna dov'eri; l'eliminazione (prima nella vecchia scheda) sta qui

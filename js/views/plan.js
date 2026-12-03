@@ -465,7 +465,7 @@
           class: 'plan-xr', role: reorder ? null : 'button', tabindex: reorder ? null : '0', 'aria-label': reorder ? null : 'Modifica ' + info.name,
           onClick: () => { if (!reorder) editEx(ex); }, onKeydown: ev => { if (!reorder && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); editEx(ex); } }
         },
-          h('span', { class: 'plan-sq' }, ic('dumbbell', 20)),
+          h('span', { class: 'plan-sq' }, ic(App.exIconName(info), 20)),
           h('div', { class: 'plan-xr-name' }, h('div', { class: 'plan-xr-title' }, info.name), h('div', { class: 'muted plan-cap' }, sub)),
           reorder
             ? h('div', { class: 'plan-xr-tools' },

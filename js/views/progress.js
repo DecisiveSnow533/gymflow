@@ -470,7 +470,7 @@
         const sp = h('div', { class: 'prog-spark-sm' });
         sparks.push([sp, o.e1 ? o.series : o.reps]);
         const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
-          circ('dumbbell'),
+          circ(App.exIconName(o.ex)),
           h('div', { class: 'prog-row-main' }, h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' }, o.ex.name)), h('div', { class: 'prog-row-sub' }, h('span', {}, `${o.ex.muscle || ''} · ${o.count} ${o.count === 1 ? 'volta' : 'volte'}`))),
           sp,
           h('div', { class: 'prog-best' }, h('span', { class: 'num prog-best-val' }, o.e1 ? num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit() : (o.w ? WU(o.w) : Math.max(...o.reps) + ' rip.')), h('span', { class: 'prog-best-lab' }, o.e1 ? 'forza stimata' : (o.w ? 'massimo' : 'massimo'))));
