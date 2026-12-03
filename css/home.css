@@ -136,3 +136,26 @@
   .home-live-dot { animation: none; }
   .home-cta, .home-avatar, .home-dd, .home-lrow, .home-bar > i { transition: none; }
 }
+
+/* ===== rifinitura: più aria, meno riquadri (stile minimale) ===== */
+.home-stat { padding: 18px 18px 16px; gap: 10px; border-radius: 26px; }
+.home-stat-top .home-sq { display: none; }                       /* niente icona nel riquadro: solo l'etichetta */
+.home-stat-top { font-size: 13px; font-weight: 650; letter-spacing: .01em; color: var(--accent-text, var(--accent)); }
+.home-stat.heat .home-stat-top { color: #E2541B; }
+html[data-theme="dark"] .home-stat.heat .home-stat-top { color: #FF8A5B; }
+.home-stat-val { flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 0; font-size: 44px; line-height: 1.05; white-space: normal; }
+.home-stat-val small { font-size: 13px; overflow: visible; text-overflow: clip; white-space: nowrap; }
+.home-bar { height: 4px; }
+.home-stat.heat .home-bar > i { background: linear-gradient(90deg, #FF9F0A, #FF453A); }
+.home-sect { gap: 10px; }
+.home-sect-title { font-size: 19px; letter-spacing: -.02em; }
+.home-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .05); }
+html[data-theme="dark"] .home-card { box-shadow: none; }
+.home-lrow { padding: 14px 18px; }
+.home-sq { border-radius: 50%; width: 42px; height: 42px; }
+.home-sq.sm { border-radius: 50%; }
+.home-lrow + .home-lrow::before { left: 74px; }
+.home-row-t { font-size: 17px; letter-spacing: -.015em; }
+@media (max-width: 380px) { .home-stat-val { font-size: 38px; } }
+
+.home-row-s { font-size: 13.5px; }

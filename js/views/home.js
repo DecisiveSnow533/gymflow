@@ -228,11 +228,11 @@
   function computeStats(now) {
     const mon = Store.startOfWeek(now);
     const count = sessions().filter(s => new Date(s.date) >= mon).length;
-    let streak = 0, w = new Date(mon);
+    let streak = 0, w = new Date(mon), runN = 0;
     if (!weekHas(w)) w.setDate(w.getDate() - 7);
-    while (weekHas(w) && streak < 520) { streak++; w.setDate(w.getDate() - 7); }
+    while (weekHas(w) && streak < 520) { streak++; const k = w.getTime(); runN += sessions().filter(x => Store.startOfWeek(x.date).getTime() === k).length; w.setDate(w.getDate() - 7); }
     let goal = 0; for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); const e = Store.entryOn(d); if (e && routineById(e.routineId)) goal++; }
-    return { count, goal, streak };
+    return { count, goal, streak, runN };
   }
   function buildStats(now, shown, bag) {
     const s = computeStats(now);
@@ -248,18 +248,16 @@
       shown[key] = val;
       return el;
     };
-    // Costanza: più settimane di fila = più rossa (giallo-arancio → rosso pieno a 12 settimane)
+    // Costanza: conta gli ALLENAMENTI fatti nelle settimane di fila; più allenamenti = più rossa (giallo-arancio → rosso pieno a 30)
     let heat = null;
-    if (s.streak > 0) {
-      // solo lo SFONDO cambia (testi e icone restano normali): sempre più rosso e più pieno fino a 12 settimane
-      const t = Math.min(s.streak / 12, 1), hue = Math.round(40 - 40 * Math.pow(t, .8));
-      // card come le altre (stesso sfondo e stessa ombra), con un velo rosso che cresce con le settimane
+    if (s.runN > 0) {
+      const t = Math.min(s.runN / 30, 1), hue = Math.round(40 - 40 * Math.pow(t, .8));
       const tint = `hsla(${hue}, 92%, 52%, ${(0.08 + 0.22 * t).toFixed(3)})`;
       heat = `background: linear-gradient(${tint}, ${tint}), var(--bg-elev); box-shadow: var(--card-shadow), inset 0 0 0 1px hsla(${hue}, 92%, 52%, ${(0.10 + 0.22 * t).toFixed(3)});`;
     }
     return h('div', { class: 'home-stats' },
       card('week', 'target', 'Questa settimana', s.count, s.goal ? 'di ' + s.goal : (s.count === 1 ? 'allenamento' : 'allenamenti'), s.goal ? Math.min(100, Math.round(s.count / s.goal * 100)) : null),
-      card('streak', 'flame', 'Costanza', s.streak, s.streak === 1 ? 'settimana' : 'settimane', Math.min(100, Math.round(s.streak / 12 * 100)), heat));
+      card('streak', 'flame', 'Costanza', s.runN, s.runN === 1 ? 'allenamento' : 'allenamenti', Math.min(100, Math.round(s.runN / 30 * 100)), heat));
   }
 
   // ---------- sezioni a elenco ----------

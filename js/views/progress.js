@@ -618,8 +618,16 @@
           if (location.hash !== '#/progress' + q) history.replaceState(history.state, '', '#/progress' + q);
         } catch (e) { /* */ }
       }
+      // Indietro (Android) dal dettaglio di un esercizio: torna all'elenco invece di cambiare pagina
+      let relBack = null;
+      function armDetailBack() {
+        if (st.tab === 'exercises' && st.ex) {
+          if (!relBack) relBack = App.pushBack(() => { relBack = null; st.ex = null; draw(true); drawSeg(); window.scrollTo(0, 0); });
+        } else if (relBack) { const r = relBack; relBack = null; r(); }
+      }
       function draw(animate) {
         syncHash();
+        armDetailBack();
         body.innerHTML = '';
         body.classList.remove('prog-enter');
         if (animate && drawn) { void body.offsetWidth; body.classList.add('prog-enter'); }
@@ -643,7 +651,7 @@
           draw(false);
         });
       });
-      return () => { off(); cancelAnimationFrame(raf); };
+      return () => { off(); cancelAnimationFrame(raf); if (relBack) { const r = relBack; relBack = null; r(); } };
     }
   });
 })();

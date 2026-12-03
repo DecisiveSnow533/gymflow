@@ -26,10 +26,9 @@ html[data-theme="dark"] .bm-card, html[data-theme="dark"] .bm-figs {
 }
 
 /* in scuro i livelli bassi restano leggibili: parte da un rosso un po' più pieno */
-html[data-theme="dark"] .bm-m.on, html[data-theme="dark"] .bm-dot.on {
+html[data-theme="dark"] .bm-dot.on {
   --bm-p: min(100%, calc(var(--t, 0) * 100% + 8%));
 }
-html[data-theme="dark"] .bm-m.on { fill: color-mix(in srgb, var(--bm-red) var(--bm-p), var(--bm-base)); }
 html[data-theme="dark"] .bm-dot.on { background: color-mix(in srgb, var(--bm-red) var(--bm-p), var(--bm-base)); }
 
 /* ---------- Card ---------- */
@@ -56,27 +55,19 @@ html[data-theme="dark"] .bm-dot.on { background: color-mix(in srgb, var(--bm-red
 .bm-svg { width: 100%; height: auto; max-height: 380px; overflow: visible; }
 .bm-cap { font-size: 12.5px; font-weight: 600; letter-spacing: .01em; color: var(--fg-2); }
 
-.bm-out path { fill: none; stroke: var(--bm-line); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
-.bm-base path { fill: var(--bm-base); stroke: none; }
-.bm-hair { fill: color-mix(in srgb, var(--fg) 15%, var(--bm-base)); stroke: none; }
-.bm-lines path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.bm-k { stroke: var(--bm-shade); stroke-width: .7; opacity: .34; }
-.bm-d { stroke: var(--bm-gap); stroke-width: .8; opacity: .9; }
-.bm-gs { stop-color: var(--bm-shade); }
-.bm-sh { stroke: none; pointer-events: none; opacity: var(--bm-sh-o, .62); }
-
-/* regione muscolare: neutra a --t:0, altrimenti rosso tra ~30% e 100% */
+/* 1) corpo pieno e liscio: il bordo spesso e arrotondato chiude gli spazi tra i poligoni */
+.bm-sil polygon { fill: var(--bm-base); stroke: var(--bm-base); stroke-width: 2.6; stroke-linejoin: round; }
+.bm-sil { filter: drop-shadow(0 1.5px 2px color-mix(in srgb, var(--fg) 16%, transparent)); }
+/* 2) muscoli lavorati: macchie rosse morbide (l'intensità è --t) */
+.bm-hot { filter: blur(.55px); }
 .bm-m {
-  fill: color-mix(in srgb, var(--bm-red) calc(var(--t, 0) * 100%), var(--bm-base));
-  stroke: var(--bm-gap);
-  stroke-width: .9;
-  stroke-linejoin: round;
-  transition: fill .5s ease var(--d, 0ms);
+  fill: var(--bm-red); stroke: var(--bm-red); stroke-width: .8; stroke-linejoin: round;
+  fill-opacity: var(--t, 0); stroke-opacity: var(--t, 0);
+  transition: fill-opacity .6s ease var(--d, 0ms), stroke-opacity .6s ease var(--d, 0ms);
 }
-@supports not (fill: color-mix(in srgb, red 50%, blue)) {
-  .bm-m { fill: var(--bm-base); }
-  .bm-m.on { fill: var(--bm-red); fill-opacity: calc(.25 + .75 * var(--t, 0)); }
-}
+/* 3) tratti sottili: definizione dei muscoli, discreta */
+.bm-seam polygon { fill: none; stroke: color-mix(in srgb, var(--fg) 34%, var(--bm-base)); stroke-width: .35; stroke-linejoin: round; opacity: .55; }
+html[data-theme="dark"] .bm-seam polygon { opacity: .5; stroke: color-mix(in srgb, #000 50%, var(--bm-base)); }
 
 /* ---------- Legenda ---------- */
 .bm-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 14px; font-size: 13px; font-weight: 600; color: var(--fg-2); }

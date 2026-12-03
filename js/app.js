@@ -77,6 +77,19 @@
     const top = backStack.pop(); if (top) top.fn();
   });
 
+  // Tasto Indietro di Android (chiamato da MainActivity): true = gestito nell'app, false = l'app può andare in secondo piano.
+  // Ordine: 1) chiude sheet / editor / pop-up aperti  2) esce da una schermata secondaria  3) da qualsiasi pagina torna alla Home
+  window.GFBack = function () {
+    try {
+      if (backStack.length) { history.back(); return true; }          // la popstate chiude l'elemento in cima
+      const { name, params } = parseHash();
+      if (name === 'home' || name === 'welcome' || !views[name]) return false;
+      if (name === 'workout' && params.summary && history.length > 1) { history.back(); return true; }
+      navigate('home');
+      return true;
+    } catch (e) { return false; }
+  };
+
   // ---------- sheet / confirm / toast ----------
   /** App.sheet({title, body:Node|string, actions:[{label,kind:'primary'|'danger'|'',onClick(close)}], onClose}) -> {el,body,close} */
   function sheet(opts = {}) {

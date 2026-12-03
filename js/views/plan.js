@@ -231,22 +231,24 @@
         settle(dir, neigh, 0);
       }
 
-      // ----- trascinamento con Pointer Events (touch-action: pan-y sul contenitore: lo scroll verticale resta del browser) -----
-      view.addEventListener('pointerdown', e => {
-        if (busy || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      // ----- trascinamento: tocco (touch events, i più affidabili nella WebView di Android) e mouse (pointer events) -----
+      // touch-action: pan-y sul contenitore: lo scroll verticale resta del browser, quello orizzontale è nostro
+      function dragStart(x, y, ts) {
+        if (busy) return false;
         suppressClick = false;
-        drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, active: false, dir: 0, neigh: null, off: 0, pts: [[e.timeStamp, e.clientX]] };
-      });
-      view.addEventListener('pointermove', e => {
-        if (!drag || e.pointerId !== drag.id) return;
-        const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+        drag = { x0: x, y0: y, active: false, dir: 0, neigh: null, off: 0, pts: [[ts, x]] };
+        return true;
+      }
+      /** true = il gesto è orizzontale e lo gestiamo noi (il chiamante può bloccare lo scroll) */
+      function dragMove(x, y, ts) {
+        if (!drag) return false;
+        const dx = x - drag.x0, dy = y - drag.y0;
         if (!drag.active) {
-          if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
-          if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }          // gesto verticale: non è per noi
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return false;
+          if (Math.abs(dy) > Math.abs(dx) * 1.2) { drag = null; return false; }     // gesto verticale: è lo scroll della pagina
           drag.active = true; suppressClick = true; view.classList.add('dragging');
-          try { view.setPointerCapture(e.pointerId); } catch (err) { }
         }
-        drag.pts.push([e.timeStamp, e.clientX]); if (drag.pts.length > 8) drag.pts.shift();
+        drag.pts.push([ts, x]); if (drag.pts.length > 8) drag.pts.shift();
         const W = view.clientWidth || 320;
         const dir = dx < 0 ? 1 : -1, to = weekOff + dir, valid = to >= 0 && to <= MAXW;
         if (drag.dir !== dir) {                                              // cambio di direzione: la striscia vicina cambia lato
@@ -258,26 +260,57 @@
         drag.off = off;
         cur.style.transform = px(off);
         if (drag.neigh) drag.neigh.style.transform = px(dir * W + off);
-        e.preventDefault();
-      });
-      const endDrag = (e, cancelled) => {
-        if (!drag || e.pointerId !== drag.id) return;
+        return true;
+      }
+      function dragEnd(x, cancelled) {
         const d = drag; drag = null;
-        if (!d.active) return;
-        try { view.releasePointerCapture(d.id); } catch (err) { }
+        if (!d || !d.active) return;
         view.classList.remove('dragging');
-        setTimeout(() => { suppressClick = false; }, 120);
-        const dx = e.clientX - d.x0;
+        setTimeout(() => { suppressClick = false; }, 150);
+        const dx = x - d.x0;
         // velocità sugli ultimi ~120 ms
         let v = 0; const last = d.pts[d.pts.length - 1];
         for (let i = 0; i < d.pts.length - 1; i++) if (last[0] - d.pts[i][0] <= 120) { const dt = last[0] - d.pts[i][0]; if (dt > 0) v = (last[1] - d.pts[i][1]) / dt; break; }
         const fast = Math.abs(v) > .5 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 14;
         if (!cancelled && d.neigh && (Math.abs(dx) > 50 || fast)) { App.haptic(6); settle(d.dir, d.neigh, d.off); }
         else revert(d);
+      }
+      // dito
+      let touching = false;
+      view.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) { if (drag) dragEnd(drag.x0 + drag.off, true); touching = false; return; }
+        const t = e.touches[0]; touching = dragStart(t.clientX, t.clientY, e.timeStamp);
+      }, { passive: true });
+      view.addEventListener('touchmove', e => {
+        if (!touching || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        if (dragMove(t.clientX, t.clientY, e.timeStamp) && e.cancelable) e.preventDefault();
+      }, { passive: false });
+      const touchEnd = (cancelled) => e => {
+        if (!touching) return; touching = false;
+        const t = e.changedTouches && e.changedTouches[0];
+        dragEnd(t ? t.clientX : (drag ? drag.x0 + drag.off : 0), cancelled);
       };
-      view.addEventListener('pointerup', e => endDrag(e, false));
-      view.addEventListener('pointercancel', e => endDrag(e, true));
-      view.addEventListener('lostpointercapture', e => { if (drag && drag.active && e.pointerId === drag.id) endDrag(e, true); });
+      view.addEventListener('touchend', touchEnd(false));
+      view.addEventListener('touchcancel', touchEnd(true));
+      // mouse (computer / tablet con mouse)
+      let mouseId = null;
+      view.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        if (dragStart(e.clientX, e.clientY, e.timeStamp)) mouseId = e.pointerId;
+      });
+      view.addEventListener('pointermove', e => {
+        if (e.pointerType !== 'mouse' || e.pointerId !== mouseId) return;
+        const was = drag && drag.active;
+        if (dragMove(e.clientX, e.clientY, e.timeStamp) && !was) { try { view.setPointerCapture(e.pointerId); } catch (err) { } }
+      });
+      const mouseEnd = cancelled => e => {
+        if (e.pointerType !== 'mouse' || e.pointerId !== mouseId) return; mouseId = null;
+        try { view.releasePointerCapture(e.pointerId); } catch (err) { }
+        dragEnd(e.clientX, cancelled);
+      };
+      view.addEventListener('pointerup', mouseEnd(false));
+      view.addEventListener('pointercancel', mouseEnd(true));
       // dopo un trascinamento il "click" sul giorno non deve aprire il foglio
       view.addEventListener('click', e => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
       view.addEventListener('keydown', e => {

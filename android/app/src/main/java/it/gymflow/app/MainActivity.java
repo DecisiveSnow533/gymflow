@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -32,6 +33,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(GymNativePlugin.class);
     super.onCreate(savedInstanceState);
     readRoute(getIntent());
+    setupBackButton();
     setupEdgeToEdge();
     hideScrollbars();
     // solo nelle versioni di prova: verifica che i layout dei widget si costruiscano (log "GymWidgetTest")
@@ -52,6 +54,22 @@ public class MainActivity extends BridgeActivity {
     super.onResume();
     hideScrollbars();
     pushInsetsToWeb();
+  }
+
+  /** Tasto Indietro: prima lo gestisce l'app (chiude sheet, torna alla Home...), solo se non c'è altro va in secondo piano. */
+  private void setupBackButton() {
+    getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+      @Override
+      public void handleOnBackPressed() {
+        try {
+          getBridge().getWebView().evaluateJavascript(
+            "(function(){try{return window.GFBack?window.GFBack():false}catch(e){return false}})()",
+            value -> { if (!"true".equals(value)) moveTaskToBack(true); });
+        } catch (Throwable t) {
+          moveTaskToBack(true);
+        }
+      }
+    });
   }
 
   private void readRoute(Intent intent) {
