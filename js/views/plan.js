@@ -414,15 +414,42 @@
           h('button', { class: 'btn ghost', type: 'button', onClick: () => openEditor(null) }, ic('plus', 18), 'Crea da zero')));
         return wrap;
       }
-      wrap.append(h('div', { class: 'plan-sect-head' }, h('h2', { class: 'plan-sect-title' }, 'Le mie schede'), h('span', { class: 'plan-sect-n num' }, String(rs.length))));
-      wrap.append(h('div', { class: 'plan-rtlist' }, rs.map((r, i) => routineCard(r, i))));
-      wrap.append(h('div', { class: 'plan-newrow' },
-        h('button', { class: 'plan-new', type: 'button', onClick: () => openEditor(null) }, h('span', { class: 'plan-new-ic' }, ic('plus', 22)), h('span', {}, 'Nuova scheda')),
-        h('button', { class: 'plan-new', type: 'button', onClick: openTemplates }, h('span', { class: 'plan-new-ic' }, ic('grid', 20)), h('span', {}, 'Da un modello'))));
+      // elenco unico e ordinato (stile Impostazioni di iPhone): titolo con "+" a destra, una riga per scheda
+      wrap.append(h('div', { class: 'plan-sect-head' },
+        h('h2', { class: 'plan-sect-title' }, 'Schede'),
+        h('button', { class: 'plan-add', type: 'button', 'aria-label': 'Nuova scheda', onClick: openAddMenu }, ic('plus', 20))));
+      wrap.append(h('div', { class: 'plan-rrlist plan-card' }, rs.map(routineRow)));
       return wrap;
     }
 
-    function routineCard(r, i) {
+    function routineRow(r) {
+      const n = (r.exercises || []).length, name = r.name || 'Senza nome';
+      const days = daysOfRoutine(r.id);
+      const sub = `${n} ${n === 1 ? 'esercizio' : 'esercizi'}` + (days.length ? ' · ' + days.join(', ') : '');
+      const row = h('div', {
+        class: 'plan-rr', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + name,
+        onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.key === 'Enter') openEditor(r.id); }
+      },
+        h('span', { class: 'plan-rr-av', 'aria-hidden': 'true' }, name.trim().charAt(0).toUpperCase() || 'S'),
+        h('div', { class: 'plan-rr-main' }, h('div', { class: 'plan-rr-t' }, name), h('div', { class: 'plan-rr-s' }, sub)),
+        h('button', { class: 'plan-rr-go', type: 'button', 'aria-label': 'Inizia ' + name, disabled: !n, onClick: ev => { ev.stopPropagation(); App.navigate('workout', { routineId: r.id }); } }, ic('play', 15)));
+      row.style.setProperty('--rc', colorOf(r));
+      return row;
+    }
+
+    function openAddMenu() {
+      const item = (label, sub, ico, fn) => h('button', { type: 'button', class: 'list-item plan-menu-item', onClick: () => { sh.close(); setTimeout(fn, 120); } },
+        h('span', { class: 'plan-sq', html: icon(ico, 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, label), h('div', { class: 'li-sub' }, sub)));
+      const sh = App.sheet({
+        title: 'Nuova scheda',
+        body: h('div', { class: 'list plan-sheet-list' },
+          item('Crea da zero', 'Scegli tu gli esercizi', 'plus', () => openEditor(null)),
+          item('Da un modello', 'Schede già pronte da modificare', 'grid', openTemplates)),
+        actions: [{ label: 'Annulla', kind: 'ghost' }]
+      });
+    }
+
+    function routineCard(r, i) {   // vecchia card, non più usata
       const n = (r.exercises || []).length;
       const days = daysOfRoutine(r.id);
       const card = h('div', { class: 'plan-rt plan-card' },

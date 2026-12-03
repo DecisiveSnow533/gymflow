@@ -47,7 +47,10 @@ html[data-theme="dark"] .upd-sheen {
 }
 .upd-logo {
   width: 64px; height: 64px; border-radius: 19px; display: grid; place-items: center; margin-bottom: 4px;
-  background: linear-gradient(145deg, #3DA2FF, #0A60FF); box-shadow: 0 10px 26px rgba(10, 132, 255, .42), inset 0 1px 0 rgba(255, 255, 255, .45);
+  /* logo nel colore scelto dall'utente */
+  color: var(--accent-fg, #fff);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #0A84FF) 72%, #fff), var(--accent, #0A84FF) 55%, color-mix(in srgb, var(--accent, #0A84FF) 82%, #000));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent, #0A84FF) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .45);
 }
 .upd-logo svg { width: 36px; height: 36px; }
 .upd-title { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 700; letter-spacing: -.025em; }

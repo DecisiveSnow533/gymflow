@@ -28,7 +28,7 @@
     if (open) return open;
     const h = App.h, root = App.$('#overlay-root');
     const lines = (o.notes || []).slice(0, 3);
-    const logo = h('div', { class: 'upd-logo', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"><path d="M8 12h8"/><path d="M6.5 8.5v7"/><path d="M4.5 10v4"/><path d="M17.5 8.5v7"/><path d="M19.5 10v4"/></svg>' });
+    const logo = h('div', { class: 'upd-logo', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M8 12h8"/><path d="M6.5 8.5v7"/><path d="M4.5 10v4"/><path d="M17.5 8.5v7"/><path d="M19.5 10v4"/></svg>' });
     const later = h('button', { class: 'upd-btn ghost', type: 'button', onClick: () => close(true) }, 'Più tardi');
     const go = h('button', { class: 'upd-btn primary', type: 'button', onClick: () => { go.disabled = true; go.textContent = 'Aggiornamento…'; try { o.onUpdate && o.onUpdate(); } catch (e) { console.error(e); } setTimeout(() => close(false), 600); } }, 'Aggiorna ora');
     const card = h('div', { class: 'upd-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title' },
@@ -91,6 +91,11 @@
           // svuota la cache offline e il service worker, poi ricarica: i dati dell'utente (localStorage) restano
           try { if ('caches' in window) await Promise.all((await caches.keys()).map(k => caches.delete(k))); } catch (e) { }
           try { if ('serviceWorker' in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map(g => g.unregister())); } catch (e) { }
+          // riscarica i file dalla rete saltando la cache del browser (GitHub Pages li tiene 10 minuti), così al ricaricamento arriva davvero la nuova versione
+          try {
+            const urls = ['./', 'index.html'].concat([...document.querySelectorAll('script[src], link[rel="stylesheet"][href]')].map(el => el.getAttribute('src') || el.getAttribute('href')));
+            await withTimeout(Promise.all(urls.map(u => fetch(u, { cache: 'reload' }).catch(() => { }))), 10000);
+          } catch (e) { }
           location.reload();
         }
       });

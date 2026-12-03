@@ -1,7 +1,8 @@
 {
-  "version": "1.4.1",
+  "version": "1.5.0",
   "notes": [
-    "A fine allenamento compare una barra in basso con Termina, al posto dell'avviso che copriva il pulsante",
-    "Il timer di recupero si ferma quando hai finito tutte le serie"
+    "Piano più ordinato: le schede in un unico elenco, con il + per crearne di nuove",
+    "Logo nel colore che hai scelto, anche all'apertura e nel pop-up",
+    "Animazione leggera quando cambi pagina"
   ]
 }

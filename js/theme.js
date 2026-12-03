@@ -51,6 +51,13 @@
     root.style.setProperty('--accent', hex);
     root.style.setProperty('--accent-soft', 'rgba(' + rgb.join(',') + ',' + (theme === 'dark' ? '.14' : '.10') + ')');
     root.style.setProperty('--accent-fg', luminance(rgb) > 0.5 ? '#000000' : '#FFFFFF');
+    // colore del logo per l'animazione di apertura (che parte prima dell'app e ha sempre lo sfondo scuro)
+    try {
+      let sp = parseHex(String(s.accent || '').toUpperCase() === GRAPHITE ? GRAPHITE_DARK : s.accent) || [10, 132, 255];
+      if (luminance(sp) < 0.1) sp = parseHex(GRAPHITE_DARK);
+      const spHex = '#' + sp.map(v => v.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('gf-brand', JSON.stringify({ a: spHex, fg: luminance(sp) > 0.5 ? '#000000' : '#FFFFFF' }));
+    } catch (e) { }
 
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }

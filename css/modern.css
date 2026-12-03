@@ -139,12 +139,12 @@ html[data-theme="dark"] #ambient {
 
 @media (prefers-reduced-motion: no-preference) {
   /* cambio tab */
-  #view > .screen.no-rise.leaving.dir-fwd  { animation: gf-g-l .14s ease-in both !important; }
-  #view > .screen.no-rise.leaving.dir-back { animation: gf-g-r .14s ease-in both !important; }
-  #view > .screen.no-rise.leaving.dir-fade { animation: gf-g-f .14s ease-in both !important; }
-  #view > .screen.no-rise.entering.dir-fwd  { animation: gf-e-r .3s cubic-bezier(.2, .8, .2, 1) .1s both !important; }
-  #view > .screen.no-rise.entering.dir-back { animation: gf-e-l .3s cubic-bezier(.2, .8, .2, 1) .1s both !important; }
-  #view > .screen.no-rise.entering.dir-fade { animation: gf-e-f .26s ease-out .1s both !important; }
+  #view > .screen.no-rise.leaving.dir-fwd  { animation: gf-g-l .16s ease-in both !important; }
+  #view > .screen.no-rise.leaving.dir-back { animation: gf-g-r .16s ease-in both !important; }
+  #view > .screen.no-rise.leaving.dir-fade { animation: gf-g-f .16s ease-in both !important; }
+  #view > .screen.no-rise.entering.dir-fwd  { animation: gf-e-r .42s cubic-bezier(.16, 1, .3, 1) .1s both !important; }
+  #view > .screen.no-rise.entering.dir-back { animation: gf-e-l .42s cubic-bezier(.16, 1, .3, 1) .1s both !important; }
+  #view > .screen.no-rise.entering.dir-fade { animation: gf-e-f .34s cubic-bezier(.16, 1, .3, 1) .1s both !important; }
   /* apertura a tutto schermo: il pannello sale, la pagina sotto si abbassa leggermente */
   #view > .screen.no-rise.leaving.dir-up  { animation: gf-g-dim .38s cubic-bezier(.2, .8, .2, 1) both !important; }
   #view > .screen.no-rise.entering.dir-up { position: relative; z-index: 3; animation: gf-e-up .38s cubic-bezier(.2, .8, .2, 1) both !important; }
@@ -155,12 +155,12 @@ html[data-theme="dark"] #ambient {
   #view > .screen.no-rise.leaving.dir-pop  { z-index: 3; min-height: 100vh; min-height: 100dvh; background: var(--bg); box-shadow: -10px 0 30px rgba(0, 0, 0, .12); animation: gf-g-pop .34s cubic-bezier(.2, .8, .2, 1) both !important; }
   #view > .screen.no-rise.entering.dir-pop { animation: gf-e-pop .34s cubic-bezier(.2, .8, .2, 1) both !important; }
 
-  @keyframes gf-g-l { to { opacity: 0; transform: translate3d(-12px, 0, 0); } }
-  @keyframes gf-g-r { to { opacity: 0; transform: translate3d(12px, 0, 0); } }
-  @keyframes gf-g-f { to { opacity: 0; } }
-  @keyframes gf-e-r { from { opacity: 0; transform: translate3d(18px, 0, 0); } }
-  @keyframes gf-e-l { from { opacity: 0; transform: translate3d(-18px, 0, 0); } }
-  @keyframes gf-e-f { from { opacity: 0; } }
+  @keyframes gf-g-l { to { opacity: 0; transform: translate3d(-20px, 0, 0) scale(.99); } }
+  @keyframes gf-g-r { to { opacity: 0; transform: translate3d(20px, 0, 0) scale(.99); } }
+  @keyframes gf-g-f { to { opacity: 0; transform: scale(.99); } }
+  @keyframes gf-e-r { from { opacity: 0; transform: translate3d(36px, 0, 0); } }
+  @keyframes gf-e-l { from { opacity: 0; transform: translate3d(-36px, 0, 0); } }
+  @keyframes gf-e-f { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
   @keyframes gf-g-dim  { to { transform: scale(.97); opacity: .6; } }
   @keyframes gf-e-up   { from { transform: translate3d(0, 100vh, 0); } }
   @keyframes gf-g-down { to { transform: translate3d(0, 100vh, 0); } }

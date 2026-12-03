@@ -246,7 +246,7 @@
     // 'no-rise' = niente ingresso a cascata dei figli (altrimenti ripartirebbe a fine transizione: la pagina "si ricaricherebbe")
     const screen = h('section', { class: 'screen' + (manual ? ' no-rise entering dir-' + kind : ''), 'data-view': currentName });
     root.append(screen);
-    if (manual) setTimeout(() => screen.classList.remove('entering', 'dir-' + kind), 440);
+    if (manual) setTimeout(() => screen.classList.remove('entering', 'dir-' + kind), 560);
     setTimeout(() => screen.classList.add('no-rise'), 700);
     if (!v) screen.append(h('div', { class: 'empty' }, 'Sezione in arrivo…'));
     else {
@@ -264,7 +264,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack,
-    VERSION: '1.4.1',
+    VERSION: '1.5.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

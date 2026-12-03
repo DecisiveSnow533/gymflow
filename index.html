@@ -28,13 +28,13 @@
 <body>
   <!-- animazione di apertura: logo che compare, manubrio che si disegna, poi dissolvenza verso l'app (la chiude App.start) -->
   <style>
-    #launch{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#0B0C10;overflow:hidden;transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1);}
-    #launch::before{content:"";position:absolute;inset:-20%;background:radial-gradient(45% 35% at 50% 46%,rgba(10,132,255,.34),transparent 70%);animation:l-glow 1.6s ease-out both}
+    #launch{--l-a:#0A84FF;--l-fg:#fff;position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#0B0C10;overflow:hidden;transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1);}
+    #launch::before{content:"";position:absolute;inset:-20%;background:radial-gradient(45% 35% at 50% 46%,color-mix(in srgb,var(--l-a) 34%,transparent),transparent 70%);animation:l-glow 1.6s ease-out both}
     #launch.done{opacity:0;transform:scale(1.06);pointer-events:none}
     .l-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px}
-    .l-logo{position:relative;width:104px;height:104px;border-radius:30px;background:linear-gradient(145deg,#3DA2FF,#0A60FF);display:grid;place-items:center;box-shadow:0 22px 60px rgba(10,132,255,.5);animation:l-pop .8s cubic-bezier(.34,1.5,.5,1) both}
+    .l-logo{position:relative;width:104px;height:104px;border-radius:30px;background:linear-gradient(145deg,color-mix(in srgb,var(--l-a) 72%,#fff),var(--l-a) 55%,color-mix(in srgb,var(--l-a) 82%,#000));display:grid;place-items:center;box-shadow:0 22px 60px color-mix(in srgb,var(--l-a) 50%,transparent),inset 0 1px 0 rgba(255,255,255,.35);animation:l-pop .8s cubic-bezier(.34,1.5,.5,1) both}
     .l-logo::after{content:"";position:absolute;inset:-2px;border-radius:32px;border:2px solid rgba(255,255,255,.55);animation:l-ring 1.3s .35s ease-out both}
-    .l-logo svg{width:58px;height:58px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round}
+    .l-logo svg{width:58px;height:58px;fill:none;stroke:var(--l-fg);stroke-width:2.5;stroke-linecap:round}
     .l-logo svg path{stroke-dasharray:30;stroke-dashoffset:30;animation:l-draw .7s .35s ease-out forwards}
     .l-logo svg path:nth-child(2),.l-logo svg path:nth-child(4){animation-delay:.5s}
     .l-logo svg path:nth-child(3),.l-logo svg path:nth-child(5){animation-delay:.6s}
@@ -54,6 +54,7 @@
       <div class="l-tag">Il tuo diario di allenamento</div>
     </div>
   </div>
+  <script>/* colore scelto dall'utente anche nell'animazione di apertura (lo salva theme.js) */try{var gb=JSON.parse(localStorage.getItem('gf-brand')||'null');if(gb&&gb.a){var L=document.getElementById('launch');L.style.setProperty('--l-a',gb.a);L.style.setProperty('--l-fg',gb.fg||'#fff');}}catch(e){}</script>
   <div id="ambient" aria-hidden="true"></div>
   <div id="app">
     <main id="view"></main>
