@@ -90,13 +90,17 @@
   }
 
   /** stepper: − input + ; onChange(valore numerico) */
+  /** secondi <-> "m:ss" (per durate e recuperi) */
+  const mss = v => { v = Math.max(0, Math.round(v)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
+  const parseMss = t => { t = String(t || '').trim(); if (t.includes(':')) { const [m, s] = t.split(':'); return (parseInt(m, 10) || 0) * 60 + (parseInt(s, 10) || 0); } return parseNum(t); };
   function stepper(value, o) {
-    const { step = 1, min = 0, max = 9999, dec = 0, label = '', onChange } = o;
+    const { step = 1, min = 0, max = 9999, dec = 0, label = '', onChange, time = false } = o;
+    const show = time ? mss : numStr, read = time ? parseMss : parseNum;
     const fix = v => { if (!isFinite(v)) v = min; v = Math.min(max, Math.max(min, v)); return dec ? Math.round(v * 100) / 100 : Math.round(v); };
-    const input = h('input', { type: 'text', inputMode: dec ? 'decimal' : 'numeric', value: numStr(value), 'aria-label': label, class: 'num' });
-    const set = v => { v = fix(v); input.value = numStr(v); onChange && onChange(v); };
-    const cur = () => { const v = parseNum(input.value); return isFinite(v) ? v : value; };
-    input.addEventListener('change', () => set(parseNum(input.value)));
+    const input = h('input', { type: 'text', inputMode: time ? 'text' : dec ? 'decimal' : 'numeric', value: show(value), 'aria-label': label, class: 'num' });
+    const set = v => { v = fix(v); input.value = show(v); onChange && onChange(v); };
+    const cur = () => { const v = read(input.value); return isFinite(v) ? v : value; };
+    input.addEventListener('change', () => set(read(input.value)));
     input.addEventListener('focus', () => { try { input.select(); } catch (e) { } });
     return h('div', { class: 'stepper' },
       h('button', { type: 'button', 'aria-label': 'Diminuisci ' + label, onClick: () => { App.haptic(6); set(cur() - step); } }, '−'),
@@ -106,6 +110,8 @@
 
   // ---------- vista ----------
   const MAXW = 3;                                     // settimane in avanti consentite (0 = questa settimana)
+  const MINW = -12;                                   // settimane passate visibili (si vede cosa hai fatto)
+  let resumeWeek = null;                              // tornando dal riepilogo di un giorno passato si riapre la stessa settimana
   const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const px = v => 'translate3d(' + Math.round(v * 100) / 100 + 'px,0,0)';
   /** fa scorrere un elemento da fromX a toX (px): lo stato finale è già applicato, l'animazione è solo estetica */
@@ -115,7 +121,9 @@
   }
 
   function render(container) {
-    let editor = null, firstPaint = true, reorder = false, weekOff = 0;   // weekOff: 0 = questa settimana, 1.. = prossime
+    let editor = null, firstPaint = true, reorder = false, weekOff = 0;   // weekOff: 0 = questa settimana, 1.. = prossime, -1.. = passate
+    if (resumeWeek && Date.now() - resumeWeek.t < 15 * 60e3) weekOff = resumeWeek.off;
+    resumeWeek = null;
     const unsub = Store.on(() => { if (!editor) draw(); });
 
     function save(reason) { Store.save(reason || 'change'); }
@@ -147,8 +155,11 @@
       const monOf = off => { const m = Store.startOfWeek(now); m.setDate(m.getDate() + 7 * off); m.setHours(0, 0, 0, 0); return m; };
       const dm = d => `${d.getDate()} ${App.fmt.date(d, { month: 'short' }).replace('.', '')}`;
       const rangeOf = off => { const m = monOf(off), e = new Date(m); e.setDate(e.getDate() + 6); return `${dm(m)} – ${dm(e)}`; };
-      const titleOf = off => off === 0 ? 'Questa settimana' : off === 1 ? 'Prossima settimana' : rangeOf(off);
-      const subOf = off => off <= 1 ? rangeOf(off) : `Tra ${off} settimane`;
+      const titleOf = off => off === 0 ? 'Questa settimana' : off === 1 ? 'Prossima settimana' : off === -1 ? 'Settimana scorsa' : rangeOf(off);
+      const subOf = off => (off <= 1 && off >= -1) ? rangeOf(off) : off > 1 ? `Tra ${off} settimane` : `${-off} settimane fa`;
+      // allenamenti fatti, per giorno (il più recente del giorno): nelle settimane passate si vede cosa hai fatto davvero
+      const doneByDay = {};
+      (S().sessions || []).forEach(s => { const k = Store.dayKey(s.date); if (!doneByDay[k]) doneByDay[k] = s; });
 
       let busy = false, suppressClick = false, drag = null;
       let cur = buildStrip(weekOff);
@@ -170,7 +181,7 @@
 
       function updateHead(animate, dir) {
         titleEl.textContent = titleOf(weekOff); subEl.textContent = subOf(weekOff);
-        prevBtn.disabled = weekOff <= 0; nextBtn.disabled = weekOff >= MAXW;
+        prevBtn.disabled = weekOff <= MINW; nextBtn.disabled = weekOff >= MAXW;
         if (animate && !reducedMotion() && titleBox.animate) {
           try { titleBox.animate([{ opacity: 0, transform: `translateX(${dir * 12}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (e) { }
         }
@@ -184,13 +195,16 @@
           const date = new Date(mon); date.setDate(date.getDate() + i);
           const e = Store.entryOn(date); const r = e && e.routineId ? routineById(e.routineId) : null;
           const isToday = Store.dayKey(date) === todayKey, once = Store.hasOverride(date), past = date < today0;
+          const done = doneByDay[Store.dayKey(date)] || null;
+          // giorni passati: conta ciò che hai fatto (cerchio pieno), non ciò che era in programma
+          const showR = past ? null : r;
           const b = h('button', {
-            type: 'button', class: 'plan-sd' + (isToday ? ' today' : '') + (r ? ' on' : '') + (once && r ? ' once' : '') + (past ? ' past' : ''), onClick: () => openDay(date),
-            'aria-label': DAYS[d] + ' ' + date.getDate() + (r ? ': ' + r.name + ' alle ' + ((e && e.time) || '18:00') + (once ? ' (solo questo giorno)' : '') : ': riposo') + (isToday ? ' (oggi)' : '')
+            type: 'button', class: 'plan-sd' + (isToday ? ' today' : '') + (showR ? ' on' : '') + (once && showR ? ' once' : '') + (past ? ' past' : '') + (done ? ' done' : ''), onClick: () => openDay(date),
+            'aria-label': DAYS[d] + ' ' + date.getDate() + (done ? ': fatto ' + (done.name || 'allenamento') : showR ? ': ' + showR.name + ' alle ' + ((e && e.time) || '18:00') + (once ? ' (solo questo giorno)' : '') : past ? ': nessun allenamento' : ': riposo') + (isToday ? ' (oggi)' : '')
           },
             h('span', { class: 'plan-sd-l' }, SHORT[d]),
             h('span', { class: 'plan-sd-n num' }, String(date.getDate())),
-            h('span', { class: 'plan-sd-t' }, r ? abbr(r.name) : ''));
+            h('span', { class: 'plan-sd-t' }, done && past ? abbr(done.name) : showR ? abbr(showR.name) : ''));
           strip.append(b);
         });
         return strip;
@@ -222,7 +236,7 @@
       function go(dir) {
         if (busy || drag && drag.active) return;
         const to = weekOff + dir;
-        if (to < 0 || to > MAXW) {
+        if (to < MINW || to > MAXW) {
           if (!reducedMotion() && cur.animate) { try { cur.animate([{ transform: 'none' }, { transform: px(-dir * 14) }, { transform: 'none' }], { duration: 320, easing: 'ease-out' }); } catch (e) { } }
           return;
         }
@@ -250,7 +264,7 @@
         }
         drag.pts.push([ts, x]); if (drag.pts.length > 8) drag.pts.shift();
         const W = view.clientWidth || 320;
-        const dir = dx < 0 ? 1 : -1, to = weekOff + dir, valid = to >= 0 && to <= MAXW;
+        const dir = dx < 0 ? 1 : -1, to = weekOff + dir, valid = to >= MINW && to <= MAXW;
         if (drag.dir !== dir) {                                              // cambio di direzione: la striscia vicina cambia lato
           if (drag.neigh) { drag.neigh.remove(); drag.neigh = null; }
           drag.dir = dir;
@@ -324,7 +338,13 @@
     function openDay(date) {
       const day0 = new Date(date); day0.setHours(0, 0, 0, 0);
       const today0 = new Date(); today0.setHours(0, 0, 0, 0);
-      if (day0 < today0) { App.toast('Questo giorno è già passato'); return; }
+      if (day0 < today0) {
+        // giorno passato: si apre il riepilogo di quello che hai fatto (se c'è)
+        const s = (S().sessions || []).find(x => Store.dayKey(x.date) === Store.dayKey(day0));
+        if (s) { resumeWeek = { off: weekOff, t: Date.now() }; App.navigate('workout', { summary: s.id }); }
+        else App.toast('Nessun allenamento in questo giorno');
+        return;
+      }
       const d = day0.getDay(), dayName = DAYS[d], dayLow = dayName.toLowerCase();
       const dateTxt = `${day0.getDate()} ${App.fmt.date(day0, { month: 'long' })}`;
       const sch = (S().schedule = S().schedule || {});
@@ -393,11 +413,11 @@
             if (!routineId) delete sch[d]; else sch[d] = entry;
             save('change'); msg = routineId ? `Ogni ${dayLow}: ${routineById(routineId).name}` : `Ogni ${dayLow}: riposo`;
           }
-          App.toast(msg);
+          void msg;   // il calendario si aggiorna da solo: niente avviso
           if (routineId && alarm && window.Notification && Notification.permission === 'default') setTimeout(() => App.toast('Abilita le notifiche per ricevere l’avviso'), 2400);
         }
       }];
-      if (had) actions.push({ label: 'Torna al piano settimanale', kind: 'secondary', onClick: () => { Store.setOverride(day0, null); App.toast('Tornato al piano settimanale'); } });
+      if (had) actions.push({ label: 'Torna al piano settimanale', kind: 'secondary', onClick: () => { Store.setOverride(day0, null); } });
       actions.push({ label: 'Annulla', kind: 'ghost' });
       App.sheet({ title: h('span', { class: 'plan-sheet-t' }, `${dayName} ${dateTxt}`), body, actions });
     }
@@ -487,7 +507,7 @@
       const list = (S().routines = routines());
       const copy = clone(r); copy.id = Store.uid(); copy.name = ((r.name || 'Scheda').trim() || 'Scheda') + ' (copia)';
       list.push(copy); if (after) after();
-      save('change'); App.toast('Scheda duplicata');
+      save('change');
     }
     function deleteRoutine(r, after) {
       return App.confirm({ title: 'Eliminare la scheda?', message: `“${r.name || 'Senza nome'}” verrà eliminata e rimossa dal piano settimanale. Lo storico degli allenamenti resta intatto.`, confirmLabel: 'Elimina', danger: true }).then(ok => {
@@ -497,7 +517,7 @@
         Object.keys(sch).forEach(k => { if (sch[k] && sch[k].routineId === r.id) delete sch[k]; });
         const ov = S().overrides || {}; Object.keys(ov).forEach(k => { if (ov[k] && ov[k].routineId === r.id) delete ov[k]; });
         if (after) after();
-        save('change'); App.toast('Scheda eliminata');
+        save('change');
       });
     }
 
@@ -521,7 +541,7 @@
       const base = list.length;
       window.GF_makeRoutines(t).forEach((r, i) => { r.color = COLORS[(base + i) % COLORS.length]; list.push(r); });
       firstPaint = true;
-      save('change'); App.toast(t.routines.length > 1 ? `${t.routines.length} schede create` : 'Scheda creata', { kind: 'success' });
+      save('change');
     }
 
     // ----- promemoria e calendario (richiudibile) -----
@@ -597,7 +617,7 @@
         const copy = clone(draft);
         if (idx >= 0) list[idx] = copy; else list.push(copy);
         releaseBack(); editor = null; firstPaint = true;
-        save('change'); App.toast('Scheda salvata', { kind: 'success' }); window.scrollTo(0, 0);
+        save('change'); window.scrollTo(0, 0);
       };
 
       const nameInput = h('input', { class: 'plan-name', placeholder: 'Nome scheda (es. Push, Gambe…)', value: draft.name || '', maxlength: 40, 'aria-label': 'Nome scheda', onInput: ev => { draft.name = ev.target.value; } });
@@ -637,12 +657,16 @@
         if (j < 0 || j >= a.length) return;
         [a[i], a[j]] = [a[j], a[i]]; App.haptic(8); paintEx(j);
       }
+      const isT = ex => ex.timed != null ? !!ex.timed : Store.isTimed(ex.exId);
       function specText(ex) {
-        return `${ex.sets}×${ex.reps}` + (ex.weight ? ' · ' + App.fmt.weight(ex.weight) : '');
+        const warm = parseInt(ex.warm, 10) || 0;
+        return [warm ? h('span', { class: 'warm' }, warm + 'R + ') : null,
+          `${ex.sets}×${isT(ex) ? mss(ex.secs || 30) : ex.reps}` + (ex.weight ? ' · ' + App.fmt.weight(ex.weight) : '')];
       }
       function exRow(ex, i, n) {
         const info = Store.exercise(ex.exId);
-        const sub = [info.muscle !== 'Altro' ? info.muscle : '', info.equipment].filter(Boolean).join(' · ');
+        const rest = ex.rest == null ? (S().settings.restDefault || 90) : ex.rest;
+        const sub = [info.muscle !== 'Altro' ? info.muscle : '', 'recupero ' + mss(rest) + (ex.restNext != null && ex.restNext !== rest ? ' · poi ' + mss(ex.restNext) : '')].filter(Boolean).join(' · ');
         const row = h('div', {
           class: 'plan-xr', role: reorder ? null : 'button', tabindex: reorder ? null : '0', 'aria-label': reorder ? null : 'Modifica ' + info.name,
           onClick: () => { if (!reorder) editEx(ex); }, onKeydown: ev => { if (!reorder && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); editEx(ex); } }
@@ -661,13 +685,28 @@
       function editEx(ex) {
         const info = Store.exercise(ex.exId);
         const wLabel = Store.unit();
-        const body = h('div', { class: 'plan-ex-grid' },
-          labeled('layers', 'Serie', stepper(ex.sets, { min: 1, max: 20, label: 'serie', onChange: v => { ex.sets = v; } })),
-          labeled('refresh', 'Ripetizioni', stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
-          labeled('scale', 'Peso (' + wLabel + ')', stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } })),
-          labeled('timer', 'Recupero (s)', stepper(ex.rest == null ? 90 : ex.rest, { min: 0, max: 600, step: 15, label: 'recupero in secondi', onChange: v => { ex.rest = v; } })));
+        if (ex.rest == null) ex.rest = S().settings.restDefault || 90;
+        const body = h('div', { class: 'plan-ex-grid' });
+        // Ripetizioni / Tempo · serie · riscaldamento · peso · recupero tra le serie e prima del prossimo esercizio
+        const paintBody = () => {
+          const timed = isT(ex);
+          const seg = h('div', { class: 'plan-mode-wrap' }, h('div', { class: 'segmented plan-mode' },
+            [[false, 'Ripetizioni'], [true, 'A tempo']].map(([t, l]) => h('button', { type: 'button', class: timed === t ? 'active' : '', onClick: () => { ex.timed = t; if (t && !ex.secs) ex.secs = 30; App.haptic(6); paintBody(); } }, l))));
+          body.replaceChildren(seg,
+            labeled('layers', 'Serie', stepper(ex.sets, { min: 1, max: 20, label: 'serie', onChange: v => { ex.sets = v; } })),
+            timed
+              ? labeled('clock', 'Durata (m:ss)', stepper(ex.secs || 30, { min: 5, max: 3600, step: 15, time: true, label: 'durata di ogni serie', onChange: v => { ex.secs = v; } }))
+              : labeled('refresh', 'Ripetizioni', stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
+            labeled('flame', 'Riscaldamento', stepper(parseInt(ex.warm, 10) || 0, { min: 0, max: 5, label: 'serie di riscaldamento', onChange: v => { if (v) ex.warm = v; else delete ex.warm; } })),
+            labeled('scale', 'Peso (' + wLabel + ')', stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } })),
+            h('p', { class: 'plan-ed-hint' }, 'Le serie di riscaldamento partono più leggere (dal 40% al 70% del peso) e non contano nei record.'),
+            h('div', { class: 'plan-ed-sec' }, 'Recupero'),
+            labeled('timer', 'Tra le serie', stepper(ex.rest, { min: 0, max: 900, step: 15, time: true, label: 'recupero tra le serie', onChange: v => { ex.rest = v; } })),
+            labeled('arrow-right', 'Prima del prossimo', stepper(ex.restNext != null ? ex.restNext : ex.rest, { min: 0, max: 900, step: 15, time: true, label: 'pausa prima del prossimo esercizio', onChange: v => { ex.restNext = v; } })));
+        };
+        paintBody();
         const sh = App.sheet({
-          title: info.name, body, onClose: () => paintEx(),
+          title: info.name, body, onClose: () => { if (ex.restNext === ex.rest) delete ex.restNext; paintEx(); },
           actions: [
             { label: 'Fatto', kind: 'primary' },
             { label: 'Rimuovi dalla scheda', kind: 'ghost', onClick: () => { const k = draft.exercises.indexOf(ex); if (k >= 0) draft.exercises.splice(k, 1); } }
@@ -679,7 +718,9 @@
       function defaultEx(exId) {
         let weight = 0;
         try { const l = Store.lastSets(exId).find(s => s.type !== 'warmup'); if (l && l.weight) weight = l.weight; } catch (e) { }
-        return { exId, sets: 3, reps: 10, weight, rest: S().settings.restDefault || 90 };
+        const o = { exId, sets: 3, reps: 10, weight, rest: S().settings.restDefault || 90 };
+        if (Store.isTimed(exId)) { o.timed = true; o.secs = Store.exercise(exId).muscle === 'Cardio' ? 600 : 30; }
+        return o;
       }
       const addEx = () => App.pickExercise({
         multi: true, title: 'Aggiungi esercizi', selected: [],

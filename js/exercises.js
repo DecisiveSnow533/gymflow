@@ -176,6 +176,10 @@
     list.push({ id, name, muscle, equipment });
   }));
 
+  // esercizi che di solito si misurano a tempo (si può sempre cambiare, per scheda o durante l'allenamento)
+  const TIMED = new Set(['plank', 'plank-laterale', 'dead-hang', 'farmer-walk', 'battle-rope', 'mountain-climber', 'camminata-laterale-elastico']);
+  list.forEach(e => { if (TIMED.has(e.id) || e.muscle === 'Cardio') e.timed = true; });
+
   window.GF_MUSCLES = MUSCLES;
   window.GF_EXERCISES = list;
   window.GF_EQUIPMENT = [B, M, MA, C, CL, K, E, A];

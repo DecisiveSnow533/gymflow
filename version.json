@@ -1,7 +1,8 @@
 {
-  "version": "1.5.1",
+  "version": "2.0.0",
   "notes": [
-    "Sistemate le frecce per tornare indietro: ora riportano sempre alla pagina giusta",
-    "Il tasto Indietro di Android funziona anche nella guida iniziale"
+    "Esercizi a tempo, serie di riscaldamento nella scheda e recupero diverso per ogni esercizio",
+    "Tasto Elimina per togliere una serie, avvisi più discreti in alto e calendario con le settimane passate",
+    "La tastiera non copre più quello che scrivi"
   ]
 }

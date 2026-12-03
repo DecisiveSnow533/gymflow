@@ -159,12 +159,67 @@
       });
     });
   }
-  let toastTimer;
+  // Avviso breve: piccola capsula in alto (non più il riquadro in basso che copriva timer e pulsanti).
+  // Nella schermata allenamento compare sotto l'intestazione; si chiude da sola, con un tocco o scorrendo verso l'alto.
+  let toastTimer, toastEl = null;
+  function hideToast(t) {
+    if (!t || t._gone) return; t._gone = true;
+    t.classList.remove('show'); t.classList.add('hide');
+    setTimeout(() => t.remove(), 320);
+    if (toastEl === t) toastEl = null;
+  }
   function toast(msg, o = {}) {
-    const root = $('#overlay-root'); $$('.toast', root).forEach(t => t.remove());
-    const t = h('div', { class: 'toast ' + (o.kind || '') }, msg); root.append(t);
-    requestAnimationFrame(() => t.classList.add('show'));
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, o.ms || 2200);
+    const root = $('#overlay-root');
+    hideToast(toastEl);
+    const kind = o.kind === 'danger' ? 'error' : (o.kind || 'info');
+    const ico = kind === 'success' ? 'check' : kind === 'error' ? 'x' : 'info';
+    const t = h('div', { class: 'note note-' + kind, role: kind === 'error' ? 'alert' : 'status', 'aria-live': 'polite' },
+      h('span', { class: 'note-ic', html: icon(ico, 14) }), h('span', { class: 'note-t' }, msg));
+    // sotto l'intestazione fissa dell'allenamento, altrimenti in cima allo schermo
+    const head = currentName === 'workout' ? $('.wk-head') : null;
+    if (head) { const b = head.getBoundingClientRect().bottom; if (b > 0) t.style.top = Math.round(b + 8) + 'px'; }
+    let y0 = null;
+    t.addEventListener('pointerdown', e => { y0 = e.clientY; });
+    t.addEventListener('pointermove', e => { if (y0 != null && e.clientY - y0 < -12) { y0 = null; hideToast(t); } });
+    t.addEventListener('click', () => hideToast(t));
+    root.append(t); toastEl = t;
+    requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('show')));
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => hideToast(t), o.ms || 2400);
+  }
+
+  // ---------- tastiera: il campo in cui scrivi resta sempre visibile ----------
+  // App Android: MainActivity restringe la pagina e segnala data-ime="on". Sito (iPhone / Chrome): la tastiera copre la
+  // pagina senza restringerla, la si misura con visualViewport (--kb). In entrambi i casi: le barre in basso (tab bar,
+  // timer, "Termina") si nascondono mentre scrivi e il campo a fuoco viene portato al centro della parte visibile.
+  const isField = el => !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(el.type)) || el.isContentEditable);
+  function keyboardOpen() { const r = document.documentElement; return r.dataset.ime === 'on' || r.classList.contains('kb-vv'); }
+  function revealField(el) {
+    if (!isField(el) || !el.isConnected) return;
+    const vv = window.visualViewport;
+    const top = vv ? vv.offsetTop : 0, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const head = currentName === 'workout' ? $('.wk-head') : null;
+    const minTop = top + (head ? Math.max(0, head.getBoundingClientRect().bottom - top) : 0) + 12;
+    const r = el.getBoundingClientRect();
+    if (r.top >= minTop && r.bottom <= bottom - 16) return;          // già ben visibile
+    try { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+  }
+  function setupKeyboard() {
+    const root = document.documentElement, vv = window.visualViewport;
+    let t1 = 0;
+    const later = (ms) => { clearTimeout(t1); t1 = setTimeout(() => revealField(document.activeElement), ms); };
+    const measure = () => {
+      if (!vv) return;
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      root.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
+      root.classList.toggle('kb-vv', kb > 80);
+    };
+    if (vv) { vv.addEventListener('resize', () => { measure(); if (isField(document.activeElement)) later(60); }); vv.addEventListener('scroll', measure); }
+    window.addEventListener('resize', () => { if (isField(document.activeElement)) later(80); });
+    document.addEventListener('focusin', e => { if (isField(e.target)) { root.classList.add('typing'); later(320); } });
+    document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) root.classList.remove('typing'); }, 60));
+    // Android: quando la tastiera si apre/chiude MainActivity aggiorna data-ime
+    new MutationObserver(() => { if (keyboardOpen() && isField(document.activeElement)) later(120); }).observe(root, { attributes: true, attributeFilter: ['data-ime'] });
+    measure();
   }
   function haptic(ms = 12) {
     // il browser blocca la vibrazione finché l'utente non ha toccato la pagina: evitiamo l'avviso in console
@@ -294,8 +349,8 @@
   }
 
   const App = {
-    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack,
-    VERSION: '1.5.1',
+    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField,
+    VERSION: '2.0.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,
@@ -303,7 +358,7 @@
     start() {
       if (window.Theme) Theme.init();
       if (!Store.state.settings.prsV2) Store.recomputePRs();   // migrazione: record anche per gli allenamenti già salvati
-      buildTabbar(); buildLive();
+      buildTabbar(); buildLive(); setupKeyboard();
       Store.on((s, reason) => { if (reason === 'session' || reason === 'active' || reason === 'import' || reason === 'reset') updateLive(); });
       window.addEventListener('hashchange', onHashChange);
       if (window.Alarms) Alarms.init();

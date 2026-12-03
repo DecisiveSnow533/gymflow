@@ -119,7 +119,7 @@
             if (!warm) n++;
             return h('div', { class: 'prog-sd-set' + (warm ? ' warm' : '') },
               h('span', { class: 'prog-sd-n' }, warm ? 'R' : String(n)),
-              h('span', { class: 'num' }, `${W(x.weight || 0)} ${Store.unit()} × ${x.reps}`),
+              h('span', { class: 'num' }, x.sec && !x.reps ? (x.weight ? `${W(x.weight)} ${Store.unit()} × ` : '') + fmt.time(x.sec) : `${W(x.weight || 0)} ${Store.unit()} × ${x.reps}`),
               warm ? h('span', { class: 'muted prog-sd-tag' }, 'riscaldamento') : null);
           }),
           e.note ? h('div', { class: 'muted prog-sd-note' }, e.note) : null);
@@ -178,7 +178,7 @@
           const entry = { date: key, kg: Math.round(kg * 100) / 100 };
           if (i >= 0) list[i] = entry; else list.push(entry);
           list.sort((a, b) => a.date.localeCompare(b.date));
-          Store.save('change'); App.haptic(); App.toast('Peso registrato');
+          Store.save('change'); App.haptic();
         }
       }, { label: 'Annulla', kind: 'ghost' }]
     });
@@ -384,6 +384,11 @@
     sessions().forEach(s => { if (s.prs && new Date(s.date).getTime() >= recentCut) s.prs.forEach(id => fresh.add(id)); });
     const best = {};
     sessions().forEach(s => s.entries.forEach(e => workSets(e).forEach(x => {
+      if (x.sec && !x.reps) {   // serie a tempo: la più lunga
+        const o = best[e.exId] || (best[e.exId] = { id: e.exId, e1: 0, w: 0, reps: 0, date: '', bwReps: 0, bwDate: '' });
+        if (!o.sec || x.sec > o.sec || (x.sec === o.sec && s.date > o.secDate)) { o.sec = x.sec; o.secDate = s.date; }
+        return;
+      }
       if (!x.reps) return;
       const o = best[e.exId] || (best[e.exId] = { id: e.exId, e1: 0, w: 0, reps: 0, date: '', bwReps: 0, bwDate: '' });
       const e1 = Store.est1RM(x.weight, x.reps);
@@ -391,9 +396,10 @@
       else if (x.reps > o.bwReps || (x.reps === o.bwReps && s.date > o.bwDate)) { o.bwReps = x.reps; o.bwDate = s.date; }
     })));
     return Object.values(best).map(o => {
+      if (!o.e1 && !o.bwReps && o.sec) return { id: o.id, t: true, sec: o.sec, e1: 0, reps: 0, date: o.secDate, isNew: fresh.has(o.id) };
       const bw = !o.e1;   // solo corpo libero
       return { id: o.id, bw, e1: o.e1, w: o.w, reps: bw ? o.bwReps : o.reps, date: bw ? o.bwDate : o.date, isNew: fresh.has(o.id) };
-    }).filter(o => o.reps > 0).sort((a, b) => b.date.localeCompare(a.date) || b.e1 - a.e1);
+    }).filter(o => o.reps > 0 || o.t).sort((a, b) => b.date.localeCompare(a.date) || b.e1 - a.e1);
   }
 
   function buildRecords() {
@@ -407,9 +413,9 @@
         circ('trophy'),
         h('div', { class: 'prog-row-main' },
           h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' }, ex.name)),
-          h('div', { class: 'prog-row-sub' }, h('span', {}, o.bw ? 'Corpo libero' : 'Forza stimata ' + num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit()))),
+          h('div', { class: 'prog-row-sub' }, h('span', {}, o.t ? 'A tempo' : o.bw ? 'Corpo libero' : 'Forza stimata ' + num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit()))),
         h('div', { class: 'prog-best' },
-          h('span', { class: 'num prog-best-val' }, o.bw ? `${o.reps} rip.` : `${W(o.w)} ${Store.unit()} × ${o.reps}`),
+          h('span', { class: 'num prog-best-val' }, o.t ? fmt.time(o.sec) : o.bw ? `${o.reps} rip.` : `${W(o.w)} ${Store.unit()} × ${o.reps}`),
           o.isNew ? tag('Nuovo') : h('span', { class: 'prog-best-lab' }, relDate(o.date))));
       const open = () => row.dispatchEvent(new CustomEvent('prog-ex', { bubbles: true, detail: { id: o.id } }));
       row.addEventListener('click', open);
@@ -476,12 +482,13 @@
     sessions().slice().sort((a, b) => a.date.localeCompare(b.date)).forEach(s => s.entries.forEach(e => {
       const ws = workSets(e);
       if (!ws.length) return;
-      const o = idx[e.exId] || (idx[e.exId] = { id: e.exId, count: 0, last: '', w: 0, e1: 0, series: [], reps: [], wts: [] });
+      const o = idx[e.exId] || (idx[e.exId] = { id: e.exId, count: 0, last: '', w: 0, e1: 0, series: [], reps: [], wts: [], secs: [], t: false });
       o.count++;
       if (s.date > o.last) o.last = s.date;
-      let se = 0, sr = 0, sw = 0;
-      ws.forEach(x => { o.w = Math.max(o.w, x.weight || 0); o.e1 = Math.max(o.e1, Store.est1RM(x.weight, x.reps)); se = Math.max(se, Store.est1RM(x.weight, x.reps)); sr = Math.max(sr, x.reps || 0); sw = Math.max(sw, x.weight || 0); });
-      o.series.push(se); o.reps.push(sr); o.wts.push(Store.toDisplay(sw));
+      let se = 0, sr = 0, sw = 0, ss = 0;
+      ws.forEach(x => { o.w = Math.max(o.w, x.weight || 0); o.e1 = Math.max(o.e1, Store.est1RM(x.weight, x.reps)); se = Math.max(se, Store.est1RM(x.weight, x.reps)); sr = Math.max(sr, x.reps || 0); sw = Math.max(sw, x.weight || 0); ss = Math.max(ss, x.sec || 0); });
+      o.series.push(se); o.reps.push(sr); o.wts.push(Store.toDisplay(sw)); o.secs.push(ss);
+      if (ss && !sr) o.t = true;
     }));
     return Object.values(idx);
   }
@@ -505,12 +512,12 @@
       listBox.append(h('div', { class: 'prog-list' }, rows.map(o => {
         // andamento del peso nel tempo (peso più alto di ogni allenamento); a corpo libero: ripetizioni
         const sp = h('div', { class: 'prog-spark-sm', 'aria-hidden': 'true' });
-        sparks.push([sp, (o.w ? o.wts : o.reps).slice(-12)]);
+        sparks.push([sp, (o.w ? o.wts : o.t ? o.secs : o.reps).slice(-12)]);
         const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
           circ(App.exIconName(o.ex)),
           h('div', { class: 'prog-row-main' }, h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' }, o.ex.name)), h('div', { class: 'prog-row-sub' }, h('span', {}, `${o.ex.muscle || ''} · ${o.count} ${o.count === 1 ? 'volta' : 'volte'}`))),
           sp,
-          h('div', { class: 'prog-best' }, h('span', { class: 'num prog-best-val' }, o.w ? WU(o.w) : Math.max(...o.reps) + ' rip.'), h('span', { class: 'prog-best-lab' }, 'massimo')));
+          h('div', { class: 'prog-best' }, h('span', { class: 'num prog-best-val' }, o.w ? WU(o.w) : o.t ? fmt.time(Math.max(...o.secs)) : Math.max(...o.reps) + ' rip.'), h('span', { class: 'prog-best-lab' }, 'massimo')));
         row.addEventListener('click', () => onOpen(o.id));
         row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(o.id); } });
         return row;
@@ -530,20 +537,29 @@
       h('div', { class: 'prog-ex-titles' }, h('h2', { class: 'prog-ex-name' }, ex.name), h('div', { class: 'muted' }, [ex.muscle, ex.equipment].filter(Boolean).join(' · ')))));
     if (!hist.length) { box.append(emptyState({ icon: 'dumbbell', title: 'Nessuna serie registrata', text: 'Quando allenerai questo esercizio troverai qui carichi, record e andamento.' })); return; }
 
-    const chrono = hist.slice().reverse().map(x => {
+    let chrono = hist.slice().reverse().map(x => {
       const ws = x.sets.filter(t => t.type !== 'warmup');
       const use = ws.length ? ws : x.sets;
-      return { x, date: x.date, maxW: Math.max(...use.map(t => t.weight || 0)), e1: Math.max(...use.map(t => Store.est1RM(t.weight, t.reps))), maxR: Math.max(...use.map(t => t.reps || 0)) };
+      return { x, date: x.date, maxW: Math.max(...use.map(t => t.weight || 0)), e1: Math.max(...use.map(t => Store.est1RM(t.weight, t.reps))), maxR: Math.max(...use.map(t => t.reps || 0)), maxS: Math.max(...use.map(t => t.sec || 0)) };
     });
-    const useReps = chrono.every(c => !c.maxW);
+    let useTime = chrono.every(c => !c.maxR) && chrono.some(c => c.maxS);    // esercizio a tempo: si segue la durata
+    // storico misto (a volte a tempo, a volte a ripetizioni): il grafico segue la misura usata più spesso
+    if (!useTime) {
+      const nT = chrono.filter(c => !c.maxR && c.maxS).length;
+      if (nT > chrono.length / 2) { useTime = true; chrono = chrono.filter(c => c.maxS); }
+      else if (nT) chrono = chrono.filter(c => c.maxR);
+    }
+    const useReps = useTime || chrono.every(c => !c.maxW);
     const unit = Store.unit();
-    const SER = useReps
+    const SER = useTime
+      ? { sec: { tab: 'Tempo massimo', get: c => c.maxS, render: v => fmt.time(v) } }
+      : useReps
       ? { reps: { tab: 'Ripetizioni massime', get: c => c.maxR, render: v => Math.round(v) + '<small>rip.</small>' } }
       : {
         e1: { tab: 'Forza stimata', get: c => Store.toDisplay(c.e1), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` },
         w: { tab: 'Carico massimo', get: c => Store.toDisplay(c.maxW), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` }
       };
-    let key = useReps ? 'reps' : (SER[lastExMetric] ? lastExMetric : 'e1');
+    let key = useTime ? 'sec' : useReps ? 'reps' : (SER[lastExMetric] ? lastExMetric : 'e1');
 
     // hero
     const labEl = h('span', { class: 'prog-hero-lab' });
@@ -599,7 +615,7 @@
       const pr = s && (s.prs || []).includes(exId);
       const row = h('div', { class: 'prog-hrow', role: 'button', tabindex: '0' },
         h('div', { class: 'prog-hdate' }, h('div', { class: 'prog-hday' }, cap(fmt.date(x.date, { day: 'numeric', month: 'short' }).replace('.', ''))), h('div', { class: 'prog-hsub' }, s ? (s.name || '') : '')),
-        h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-pill num' + (t.type === 'warmup' ? ' warm' : '') }, `${W(t.weight || 0)}×${t.reps}`))),
+        h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-pill num' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}`))),
         pr ? tag('Record') : null);
       if (s) row.addEventListener('click', () => sessionSheet(s));
       return row;

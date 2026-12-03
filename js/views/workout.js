@@ -10,6 +10,16 @@
   const restDefault = () => Store.state.settings.restDefault || 90;
   const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mmss = s => fmt.time(s);
+  // serie a tempo: nel campo si scrivono solo cifre, come su un timer ("130" = 1:30)
+  const secStr = s => s > 0 ? fmt.time(s) : '';
+  const digitsToSec = d => { d = String(d || '').replace(/\D/g, '').slice(-4); if (!d) return 0; const n = d.padStart(3, '0'); return (parseInt(n.slice(0, -2), 10) || 0) * 60 + (parseInt(n.slice(-2), 10) || 0); };
+  const digitsView = d => { d = String(d || '').replace(/\D/g, '').replace(/^0+/, '').slice(-4); if (!d) return ''; const n = d.padStart(3, '0'); return (parseInt(n.slice(0, -2), 10) || 0) + ':' + n.slice(-2); };
+  /** "60 kg × 8", "8 rip.", "0:45", "20 kg × 0:45" */
+  const setLabel = (s, withUnit) => {
+    const w = s.weight ? fmt.num(wDisp(s.weight), 1) + (withUnit ? ' ' + unit() : '') : '';
+    if (s.sec && !s.reps) return w ? w + ' × ' + fmt.time(s.sec) : fmt.time(s.sec);
+    return w ? w + ' × ' + (s.reps || 0) : (s.reps || 0) + ' rip.';
+  };
 
   function ago(iso) {
     if (!iso) return null;
@@ -23,21 +33,42 @@
   const lastDone = routineId => { const s = Store.state.sessions.find(x => x.routineId === routineId); return s ? s.date : null; };
 
   // ---------------------------------------------------------------- creazione allenamento
-  function entryFrom(exId, n, reps, weight, rest) {
-    const last = Store.lastSets(exId).filter(s => s.type !== 'warmup');
-    const sets = [];
+  /** o = {timed, secs, warm (n. serie di riscaldamento), restNext (pausa prima dell'esercizio successivo)} */
+  function entryFrom(exId, n, reps, weight, rest, o) {
+    o = o || {};
+    const timed = o.timed != null ? !!o.timed : Store.isTimed(exId);
+    const hist = Store.lastSets(exId);
+    const last = hist.filter(s => s.type !== 'warmup' && (timed ? s.sec > 0 && !s.reps : s.reps > 0));
+    const lastW = hist.filter(s => s.type === 'warmup');
+    const work = [];
     for (let i = 0; i < (n || 3); i++) {
       const ls = last.length ? (last[i] || last[last.length - 1]) : null;
-      sets.push({ reps: ls ? ls.reps : (reps || 0), weight: ls ? ls.weight : (weight || 0), done: false, type: 'normal' });
+      const st = { reps: timed ? 0 : (ls ? ls.reps : (reps || 0)), weight: ls ? ls.weight : (weight || 0), done: false, type: 'normal' };
+      if (timed) st.sec = ls ? ls.sec : (o.secs || (Store.exercise(exId).muscle === 'Cardio' ? 600 : 30));
+      work.push(st);
     }
-    return { exId, note: '', sets, restSec: rest || restDefault() };
+    // serie di riscaldamento previste nella scheda: carico a salire (40% -> 70% della prima serie), oppure quelle della volta scorsa
+    const nW = Math.max(0, Math.min(5, parseInt(o.warm, 10) || 0)), warm = [];
+    const top = work[0] ? work[0].weight : 0, stepW = unit() === 'lb' ? 5 : 2.5;
+    for (let k = 0; k < nW; k++) {
+      const lw = lastW.length >= nW ? lastW[k] : null;
+      const pct = nW === 1 ? 0.5 : 0.4 + 0.3 * k / (nW - 1);
+      const w = lw ? lw.weight : (top ? Store.fromDisplay(Math.max(0, Math.round(wDisp(top) * pct / stepW) * stepW)) : 0);
+      const st = { reps: timed ? 0 : (lw && lw.reps ? lw.reps : Math.max(5, Math.min(12, (work[0] && work[0].reps) || reps || 10))), weight: w, done: false, type: 'warmup' };
+      if (timed) st.sec = lw && lw.sec ? lw.sec : Math.max(10, Math.round(((work[0] && work[0].sec) || 30) / 2));
+      warm.push(st);
+    }
+    const e = { exId, note: '', sets: warm.concat(work), restSec: rest || restDefault() };
+    if (timed) e.timed = true;
+    if (o.restNext != null && o.restNext !== '') e.restNext = o.restNext;
+    return e;
   }
 
   function startWorkout(routine) {
     Store.state.active = {
       id: Store.uid(), date: new Date().toISOString(), startedAt: Date.now(),
       routineId: routine ? routine.id : null, name: routine ? routine.name : 'Allenamento libero', note: '',
-      entries: routine ? (routine.exercises || []).map(re => entryFrom(re.exId, re.sets, re.reps, re.weight, re.rest)) : []
+      entries: routine ? (routine.exercises || []).map(re => entryFrom(re.exId, re.sets, re.reps, re.weight, re.rest, { timed: re.timed, secs: re.secs, warm: re.warm, restNext: re.restNext })) : []
     };
     Store.save('active');
   }
@@ -136,7 +167,11 @@
   }
 
   // ---------------------------------------------------------------- confronto con l'ultima volta (condiviso: fine allenamento e riepilogo dallo storico)
-  const workOf = sets => { const n = sets.filter(s => s.type !== 'warmup'); const w = n.reduce((t, s) => t + (s.weight || 0) * (s.reps || 0), 0); return w > 0 ? { v: w, bw: false } : { v: n.reduce((t, s) => t + (s.reps || 0), 0), bw: true }; };
+  const workOf = sets => {
+    const n = sets.filter(s => s.type !== 'warmup');
+    if (n.length && n.every(s => s.sec && !s.reps)) return { v: n.reduce((t, s) => t + (s.sec || 0), 0), bw: false, t: true };   // a tempo: secondi totali
+    const w = n.reduce((t, s) => t + (s.weight || 0) * (s.reps || 0), 0); return w > 0 ? { v: w, bw: false } : { v: n.reduce((t, s) => t + (s.reps || 0), 0), bw: true };
+  };
   const bestE1 = sets => sets.filter(s => s.type !== 'warmup').reduce((m, s) => Math.max(m, Store.est1RM(s.weight, s.reps)), 0);
   /** date = data della sessione (per rivedere un allenamento passato: si confronta con quelli PRIMA di lui); null = adesso */
   function buildCompare(entries, date, prList) {
@@ -144,7 +179,7 @@
       const before = Store.history(e.exId).filter(x => !date || x.date < date);
       const last = before[0];
       const cur = workOf(e.sets), pw = last ? workOf(last.sets) : null;
-      const pct = pw && pw.v > 0 && pw.bw === cur.bw ? Math.round((cur.v - pw.v) / pw.v * 100) : null;
+      const pct = pw && pw.v > 0 && pw.bw === cur.bw && !!pw.t === !!cur.t ? Math.round((cur.v - pw.v) / pw.v * 100) : null;
       const e1 = bestE1(e.sets), pe1 = last ? bestE1(last.sets) : 0;
       return {
         exId: e.exId, sets: e.sets, work: cur, prevWork: pw, pct, first: !last, lastDate: last && last.date,
@@ -266,9 +301,11 @@
     function prInfo(entry) {
       // Senza storico si parte da zero: la prima serie valida di un esercizio è già un record.
       const res = new Set(), rec = records(entry.exId);
-      let bw = rec.weight || 0, be = rec.e1rm || 0, br = rec.bwReps || 0;
+      let bw = rec.weight || 0, be = rec.e1rm || 0, br = rec.bwReps || 0, bs = rec.sec || 0;
       entry.sets.forEach(s => {
-        if (!s.done || s.type === 'warmup' || !s.reps) return;
+        if (!s.done || s.type === 'warmup') return;
+        if (entry.timed) { if (s.sec > bs) { res.add(s); bs = s.sec; } return; }   // a tempo: record = serie più lunga
+        if (!s.reps) return;
         if (s.weight) {
           const e = Store.est1RM(s.weight, s.reps);
           if (s.weight > bw + 1e-6 || e > be + 1e-6) { res.add(s); bw = Math.max(bw, s.weight); be = Math.max(be, e); }
@@ -332,21 +369,25 @@
         r.row.classList.remove('pop'); void r.row.offsetWidth; r.row.classList.add('pop');
         clearTimeout(r.pt); r.pt = setTimeout(() => r.row.classList.remove('pop'), 900);
       }
-      r.sn.textContent = warm ? 'R' : String(entry.sets.filter(s => s.type !== 'warmup').indexOf(set) + 1);
-      r.sn.setAttribute('aria-label', warm ? 'Serie di riscaldamento' : 'Serie normale');
+      const num = entry.sets.filter(s => s.type !== 'warmup').indexOf(set) + 1;
+      r.sn.textContent = warm ? 'R' : String(num);
+      r.sn.setAttribute('aria-label', (warm ? 'Serie di riscaldamento' : 'Serie ' + num) + ': opzioni');
+      r.del.setAttribute('aria-label', 'Elimina ' + (warm ? 'serie di riscaldamento' : 'serie ' + num));
       const p = prevFor(entry, set);
-      r.prev.textContent = p ? `${numStr(wDisp(p.weight)) || 0} × ${p.reps}` : '—';
-      r.prev.disabled = !p;
+      const pOk = p && (entry.timed ? p.sec > 0 && !p.reps : p.reps > 0);
+      r.prev.textContent = pOk ? (entry.timed ? (p.weight ? numStr(wDisp(p.weight)) + ' × ' : '') + fmt.time(p.sec) : `${numStr(wDisp(p.weight)) || 0} × ${p.reps}`) : '—';
+      r.prev.disabled = !pOk;
       r.meta.replaceChildren();
-      if (set.done && !warm && set.weight && set.reps) {
+      if (set.done && !warm) {
+        // il traguardo si vede qui, sulla riga (niente avviso a comparsa)
         if (isPr) r.meta.append(h('span', { class: 'wk-pr-badge' }, ic('trophy', 14), 'Record'));
-        r.meta.append(h('span', {}, `Forza stimata ${fmt.num(wDisp(Store.est1RM(set.weight, set.reps)), 1)} ${unit()}`));
+        if (!entry.timed && set.weight && set.reps) r.meta.append(h('span', {}, `Forza stimata ${fmt.num(wDisp(Store.est1RM(set.weight, set.reps)), 1)} ${unit()}`));
       }
     }
     const refreshEntry = entry => { const prs = prInfo(entry); entry.sets.forEach(s => refreshRow(entry, s, false, prs)); updateSummary(entry); };
 
     // ---------- stato aperto/compatto delle card
-    const openMap = new Map(), cardRefs = new Map();
+    const openMap = new Map(), cardRefs = new Map(), delMode = new Set();   // delMode: esercizi con il "−" rosso su ogni serie
     const isComplete = e => e.sets.length > 0 && e.sets.every(s => s.done);
     const currentEntry = () => act().entries.find(e => e.sets.some(s => !s.done)) || null;
     const isOpen = entry => { if (!openMap.has(entry)) openMap.set(entry, entry === currentEntry()); return openMap.get(entry); };
@@ -367,38 +408,46 @@
 
     function syncInputs(set) {
       const r = refs.get(set); if (!r) return;
-      r.wIn.value = numStr(wDisp(set.weight)); r.rIn.value = numStr(set.reps);
+      r.wIn.value = numStr(wDisp(set.weight)); r.rIn.value = r.entry && r.entry.timed ? secStr(set.sec) : numStr(set.reps);
       fit(r.wIn); fit(r.rIn);
     }
     /** numeri lunghi (es. 187,5 o 1000): carattere più piccolo, così non vengono tagliati nel campo */
     function fit(input) { input.classList.toggle('long', input.value.length >= 5); }
 
     function cell(entry, set, field) {
-      const isW = field === 'weight';
+      const isW = field === 'weight', isT = field === 'sec';
       const input = h('input', {
-        class: 'wk-in num', type: 'text', inputMode: 'decimal', placeholder: '0',
-        value: isW ? numStr(wDisp(set.weight)) : numStr(set.reps), 'aria-label': isW ? 'Peso' : 'Ripetizioni', autocomplete: 'off', enterkeyhint: isW ? 'next' : 'done', maxlength: isW ? '7' : '4'
+        class: 'wk-in num' + (isT ? ' time' : ''), type: 'text', inputMode: isW ? 'decimal' : 'numeric', placeholder: isT ? '0:00' : '0',
+        value: isW ? numStr(wDisp(set.weight)) : isT ? secStr(set.sec) : numStr(set.reps), 'aria-label': isW ? 'Peso' : isT ? 'Tempo (minuti e secondi)' : 'Ripetizioni', autocomplete: 'off', enterkeyhint: isW ? 'next' : 'done', maxlength: isW ? '7' : isT ? '6' : '4'
       });
       fit(input);
       input.addEventListener('focus', () => { const sel = () => { try { input.select(); input.setSelectionRange(0, 99); } catch (e) { } }; sel(); setTimeout(sel, 30); });
       input.addEventListener('input', () => {
+        if (isT) {
+          const view = digitsView(input.value);
+          input.value = view; try { input.setSelectionRange(view.length, view.length); } catch (e) { }
+          set.sec = digitsToSec(view);
+          fit(input); changed(entry); return;
+        }
         const v = input.value.replace(isW ? /[^0-9.,]/g : /[^0-9]/g, '');
         if (v !== input.value) input.value = v;
         if (isW) set.weight = Store.fromDisplay(v); else set.reps = parseInt(v, 10) || 0;
         fit(input); changed(entry);
       });
+      if (isT) input.addEventListener('blur', () => { input.value = secStr(set.sec); });   // "0:90" diventa "1:30"
       input.addEventListener('keydown', e => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
         const r = refs.get(set);
         if (isW && r) r.rIn.focus(); else input.blur();
       });
-      const inc = isW ? (unit() === 'lb' ? '5' : '2,5') : '1';
+      const inc = isW ? (unit() === 'lb' ? '5' : '2,5') : isT ? '15s' : '1';
       const step = (dir, label) => h('button', {
         class: 'wk-step', type: 'button', tabindex: '-1', 'aria-label': label,
         onMousedown: e => e.preventDefault(), onClick: () => bump(entry, set, field, dir)
       }, (dir < 0 ? '−' : '+') + inc);
-      return { input, el: h('div', { class: 'wk-cell' }, input), steps: h('div', { class: 'wk-stepgrp wk-stepgrp-' + field }, step(-1, isW ? 'Peso meno' : 'Ripetizioni meno'), step(1, isW ? 'Peso più' : 'Ripetizioni più')) };
+      const nm = isW ? 'Peso' : isT ? 'Tempo' : 'Ripetizioni';
+      return { input, el: h('div', { class: 'wk-cell' }, input), steps: h('div', { class: 'wk-stepgrp wk-stepgrp-' + (isW ? 'weight' : 'reps') }, step(-1, nm + ' meno'), step(1, nm + ' più')) };
     }
 
     function bump(entry, set, field, dir) {
@@ -406,7 +455,8 @@
         const st = unit() === 'lb' ? 5 : 2.5;
         const nd = Math.max(0, Math.round((wDisp(set.weight) + dir * st) * 100) / 100);
         set.weight = Store.fromDisplay(nd);
-      } else set.reps = Math.max(0, (set.reps || 0) + dir);
+      } else if (field === 'sec') set.sec = Math.max(0, (set.sec || 0) + dir * 15);
+      else set.reps = Math.max(0, (set.reps || 0) + dir);
       syncInputs(set); App.haptic(6); changed(entry);
     }
 
@@ -430,19 +480,21 @@
     }
 
     function buildRow(entry, set) {
-      const sn = h('button', { class: 'wk-sn', type: 'button', onClick: () => cycleType(entry, set) });
+      const sn = h('button', { class: 'wk-sn', type: 'button', onClick: () => setMenu(entry, set) });
+      const del = h('button', { class: 'wk-sdel', type: 'button', onClick: () => deleteSet(entry, set, refs.get(set) && refs.get(set).row) }, ic('minus', 16));
+      const snw = h('div', { class: 'wk-snw' }, sn, del);
       const prev = h('button', { class: 'wk-prev num', type: 'button', 'aria-label': 'Copia dalla volta scorsa', onClick: () => copyPrev(entry, set) });
-      const cw = cell(entry, set, 'weight'), cr = cell(entry, set, 'reps');
+      const cw = cell(entry, set, 'weight'), cr = cell(entry, set, entry.timed ? 'sec' : 'reps');
       const chk = h('button', { class: 'wk-chk', type: 'button', 'aria-label': 'Completa serie', onClick: () => toggleDone(entry, set) }, h('span', { class: 'icon', html: icon('check', 22) }));
       const meta = h('div', { class: 'wk-meta' });
       const steps = h('div', { class: 'wk-steps' }, cw.steps, cr.steps);
-      const main = h('div', { class: 'wk-set-main' }, sn, prev, cw.el, cr.el, chk, steps, meta);
+      const main = h('div', { class: 'wk-set-main' }, snw, prev, cw.el, cr.el, chk, steps, meta);
       const bg = h('div', { class: 'wk-set-bg' }, ic('trash', 22));
       const row = h('div', { class: 'wk-set' }, bg, main);
       // gli stepper ± compaiono solo mentre un campo è a fuoco
       row.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('wk-in')) row.classList.add('editing'); });
       row.addEventListener('focusout', e => { const n = e.relatedTarget; if (!(n && n.classList && n.classList.contains('wk-in') && row.contains(n))) row.classList.remove('editing'); });
-      refs.set(set, { row, main, sn, prev, wIn: cw.input, rIn: cr.input, chk, meta });
+      refs.set(set, { row, main, sn, del, prev, wIn: cw.input, rIn: cr.input, chk, meta, entry });
       attachSwipe(row, main, () => deleteSet(entry, set, row));
       return row;
     }
@@ -450,9 +502,10 @@
     // ---------- azioni sulle serie
     function toggleDone(entry, set) {
       const before = prInfo(entry);
-      if (!set.done && !set.reps) {
+      if (!set.done && (entry.timed ? !set.sec : !set.reps)) {
         const p = prevFor(entry, set);
-        if (p) { set.reps = p.reps; if (!set.weight) set.weight = p.weight; syncInputs(set); }
+        if (p && entry.timed && p.sec) { set.sec = p.sec; if (!set.weight) set.weight = p.weight; syncInputs(set); }
+        else if (p && !entry.timed && p.reps) { set.reps = p.reps; if (!set.weight) set.weight = p.weight; syncInputs(set); }
       }
       set.done = !set.done;
       Store.save('active');
@@ -462,12 +515,19 @@
       const prog = refreshHeader();
       if (!set.done) { App.haptic(8); return; }
       const ex = Store.exercise(entry.exId);
-      if (prs.has(set) && !before.has(set)) {
-        App.haptic([30, 50, 30, 50, 80]);
-        App.toast(`Record · ${ex.name}: ${wTxt(set.weight)} × ${set.reps}`, { kind: 'success', ms: 3200 });
-      } else App.haptic(18);
+      // record: vibrazione + coppa sulla riga (niente più avviso a comparsa sopra l'allenamento)
+      if (prs.has(set) && !before.has(set)) App.haptic([30, 50, 30, 50, 80]); else App.haptic(18);
       const last = entry.sets.indexOf(set) === entry.sets.length - 1;
-      if (!last && window.RestTimer) RestTimer.start(entry.restSec || restDefault(), { label: ex.name });
+      if (window.RestTimer) {
+        if (!last) RestTimer.start(entry.restSec || restDefault(), { label: ex.name });
+        else {
+          // ultima serie dell'esercizio: pausa prima del prossimo (se impostata diversa, altrimenti lo stesso recupero)
+          const es = act().entries, at = es.indexOf(entry);
+          const nx = es.slice(at + 1).concat(es.slice(0, at)).find(e => e.sets.some(s => !s.done));
+          const pause = entry.restNext != null ? entry.restNext : (entry.restSec || restDefault());
+          if (nx && pause > 0) RestTimer.start(pause, { label: 'Poi: ' + Store.exercise(nx.exId).name });
+        }
+      }
       // tutto fatto: compare la barra in basso con "Termina" (niente avviso sopra al pulsante)
       // e il recupero non serve più: si ferma il timer, che occuperebbe lo stesso spazio della barra
       if (prog && prog.total && prog.done === prog.total) { App.haptic([20, 40, 20]); if (window.RestTimer) RestTimer.stop(); }
@@ -485,6 +545,16 @@
       set.type = set.type === 'warmup' ? 'normal' : 'warmup';
       App.haptic(8); changed(entry);
     }
+    /** tocco sul numero della serie: tipo di serie, duplica oppure elimina */
+    function setMenu(entry, set) {
+      const warm = set.type === 'warmup';
+      const n = entry.sets.filter(s => s.type !== 'warmup').indexOf(set) + 1;
+      menuSheet(warm ? 'Serie di riscaldamento' : 'Serie ' + n, [
+        warm ? { icon: 'layers', label: 'Rendi serie normale', onClick: () => cycleType(entry, set) } : { icon: 'flame', label: 'Rendi riscaldamento', sub: 'Non conta nei record', onClick: () => cycleType(entry, set) },
+        { icon: 'copy', label: 'Duplica serie', onClick: () => { const i = entry.sets.indexOf(set); if (i < 0) return; entry.sets.splice(i + 1, 0, { ...set, done: false }); Store.save('active'); rebuildCard(entry); refreshHeader(); App.haptic(8); } },
+        { icon: 'trash', label: 'Elimina serie', danger: true, onClick: () => deleteSet(entry, set, refs.get(set) && refs.get(set).row) }
+      ]);
+    }
     function copyPrev(entry, set) {
       const p = prevFor(entry, set); if (!p) return;
       set.weight = p.weight; set.reps = p.reps; syncInputs(set); App.haptic(10); changed(entry);
@@ -493,13 +563,16 @@
     }
     function addSet(entry) {
       const l = entry.sets[entry.sets.length - 1];
-      entry.sets.push({ reps: l ? l.reps : 10, weight: l ? l.weight : 0, done: false, type: 'normal' });
+      const ns = { reps: entry.timed ? 0 : (l ? l.reps : 10), weight: l ? l.weight : 0, done: false, type: 'normal' };
+      if (entry.timed) ns.sec = l && l.sec ? l.sec : 30;
+      entry.sets.push(ns);
       Store.save('active'); rebuildCard(entry); refreshHeader(); App.haptic(8);
     }
     function deleteSet(entry, set, row) {
       const run = () => {
         const i = entry.sets.indexOf(set); if (i < 0) return;
         entry.sets.splice(i, 1);
+        if (!entry.sets.length) delMode.delete(entry);
         Store.save('active'); rebuildCard(entry); refreshHeader();
       };
       App.haptic(12);
@@ -512,6 +585,12 @@
       const open = isOpen(entry);
       const setsEl = h('div', { class: 'wk-sets' }, entry.sets.map(s => buildRow(entry, s)));
       const count = h('span', { class: 'wk-ex-count num' });
+      const restChip = h('button', { class: 'wk-rest-chip', type: 'button', 'aria-label': 'Recupero ' + mmss(entry.restSec || restDefault()) + ': tocca per cambiarlo', onClick: e => { e.stopPropagation(); restSheet(entry); } }, h('span', { html: icon('timer', 13) }), mmss(entry.restSec || restDefault()));
+      const deleting = delMode.has(entry);
+      const delBtn = h('button', {
+        class: 'wk-del-mode', type: 'button', 'aria-pressed': deleting ? 'true' : 'false', disabled: !entry.sets.length && !deleting,
+        onClick: () => { if (delMode.has(entry)) delMode.delete(entry); else delMode.add(entry); App.haptic(8); rebuildCard(entry); }
+      }, deleting ? 'Fine' : [ic('trash', 16), 'Elimina']);
       const head = h('div', {
         class: 'wk-ex-head', role: 'button', tabindex: '0', 'aria-expanded': open ? 'true' : 'false',
         onClick: () => setOpen(entry, !openMap.get(entry)),
@@ -520,17 +599,19 @@
         h('span', { class: 'wk-ex-ic' }, ic(App.exIconName(ex), 20)),
         h('div', { class: 'wk-ex-title' },
           h('div', { class: 'wk-ex-name' }, ex.name),
-          h('div', { class: 'wk-ex-sub' }, ex.muscle || '')),
+          h('div', { class: 'wk-ex-sub' }, h('span', {}, ex.muscle || ''), entry.timed ? h('span', { class: 'wk-tag-time' }, 'A tempo') : null, restChip)),
         count,
         h('button', { class: 'wk-dots', type: 'button', 'aria-label': 'Altre opzioni esercizio', onClick: e => { e.stopPropagation(); exMenu(entry); } }, ic('dots', 20)),
         h('span', { class: 'wk-chev', html: icon('chevron-down', 18) }));
       const body = h('div', { class: 'wk-ex-body' }, h('div', { class: 'wk-ex-inner' },
         entry.note ? h('div', { class: 'wk-ex-note', onClick: () => noteEdit(entry) }, ic('notes', 14), h('span', {}, entry.note)) : null,
-        h('div', { class: 'wk-set-head' }, h('span', {}, 'Serie'), h('span', {}, 'Precedente'), h('span', {}, unit()), h('span', {}, 'Rips'), h('span', {})),
+        h('div', { class: 'wk-set-head' }, h('span', {}, 'Serie'), h('span', {}, 'Precedente'), h('span', {}, unit()), h('span', {}, entry.timed ? 'Tempo' : 'Rips'), h('span', {})),
         setsEl,
-        h('button', { class: 'wk-add-set', type: 'button', onClick: () => addSet(entry) }, ic('plus', 16), 'Aggiungi serie')));
+        h('div', { class: 'wk-set-actions' },
+          h('button', { class: 'wk-add-set', type: 'button', onClick: () => addSet(entry) }, ic('plus', 16), 'Aggiungi serie'),
+          delBtn)));
       body.inert = !open;
-      const card = h('div', { class: 'wk-ex' + (open ? ' open' : '') }, head, body);
+      const card = h('div', { class: 'wk-ex' + (open ? ' open' : '') + (deleting ? ' deleting' : '') }, head, body);
       cards.set(entry, card);
       cardRefs.set(entry, { card, head, body, count });
       const prs = prInfo(entry);
@@ -546,7 +627,9 @@
       const first = entry.sets.find(s => s.type !== 'warmup');
       const st = unit() === 'lb' ? 5 : 2.5;
       const w = first && first.weight ? Store.fromDisplay(Math.max(0, Math.round(wDisp(first.weight) * 0.5 / st) * st)) : 0;
-      entry.sets.unshift({ reps: first ? first.reps : 10, weight: w, done: false, type: 'warmup' });
+      const ws = { reps: entry.timed ? 0 : (first ? first.reps : 10), weight: w, done: false, type: 'warmup' };
+      if (entry.timed) ws.sec = first && first.sec ? Math.max(10, Math.round(first.sec / 2)) : 15;
+      entry.sets.unshift(ws);
       Store.save('active'); rebuildCard(entry); refreshHeader(); App.haptic(8);
     }
     const plateWeight = entry => { const s = entry.sets.find(x => x.type !== 'warmup' && x.weight) || entry.sets.find(x => x.weight); return s ? s.weight : 0; };
@@ -556,10 +639,11 @@
       const es = act().entries, i = es.indexOf(entry);
       menuSheet(Store.exercise(entry.exId).name, [
         { icon: 'notes', label: entry.note ? 'Modifica nota' : 'Aggiungi nota', onClick: () => noteEdit(entry) },
-        { icon: 'timer', label: 'Cambia recupero', sub: mmss(entry.restSec || restDefault()), onClick: () => restSheet(entry) },
+        { icon: 'timer', label: 'Recupero', sub: mmss(entry.restSec || restDefault()), onClick: () => restSheet(entry) },
+        { icon: entry.timed ? 'refresh' : 'clock', label: entry.timed ? 'Misura a ripetizioni' : 'Misura a tempo', onClick: () => toggleTimed(entry) },
         { icon: 'scale', label: 'Calcolatore dischi', onClick: () => platesSheet(plateWeight(entry)) },
         { icon: 'flame', label: 'Aggiungi riscaldamento', onClick: () => addWarmup(entry) },
-        { icon: 'minus', label: 'Elimina ultima serie', disabled: !entry.sets.length, onClick: () => { const l = entry.sets[entry.sets.length - 1]; if (l) deleteSet(entry, l, refs.get(l) && refs.get(l).row); } },
+        { icon: 'trash', label: 'Elimina serie', disabled: !entry.sets.length, onClick: () => { delMode.add(entry); setOpen(entry, true); rebuildCard(entry); } },
         { icon: 'arrow-up', label: 'Sposta su', disabled: i <= 0, onClick: () => move(entry, -1) },
         { icon: 'arrow-down', label: 'Sposta giù', disabled: i >= es.length - 1, onClick: () => move(entry, 1) },
         { icon: 'refresh', label: 'Sostituisci esercizio', onClick: () => replaceEx(entry) },
@@ -569,20 +653,42 @@
     function noteEdit(entry) {
       textSheet({ title: 'Nota esercizio', value: entry.note, multiline: true, placeholder: 'Es. presa stretta, cedimento…', onSave: v => { entry.note = v; Store.save('active'); rebuildCard(entry); } });
     }
+    /** recupero di QUESTO esercizio: tra le serie e prima dell'esercizio successivo; viene ricordato anche nella scheda */
     function restSheet(entry) {
-      let v = entry.restSec || restDefault();
+      const vals = { sets: entry.restSec || restDefault(), next: entry.restNext != null ? entry.restNext : (entry.restSec || restDefault()) };
+      let which = 'sets';
       const out = h('div', { class: 'wk-rest-val num' });
-      const chips = [30, 45, 60, 90, 120, 180, 240, 300];
-      const chipEls = chips.map(c => h('button', { class: 'chip', type: 'button', onClick: () => set(c) }, mmss(c)));
-      const set = n => { v = Math.max(0, Math.min(900, n)); out.textContent = mmss(v); chipEls.forEach((el, i) => el.classList.toggle('active', chips[i] === v)); };
-      set(v);
+      const chips = [0, 30, 45, 60, 90, 120, 180, 240, 300];
+      const chipEls = chips.map(c => h('button', { class: 'chip', type: 'button', onClick: () => set(c) }, c ? mmss(c) : 'No'));
+      const seg = h('div', { class: 'segmented' });
+      const hint = h('p', { class: 'muted plan-note' });
+      const paintSeg = () => {
+        seg.replaceChildren(...[['sets', 'Tra le serie'], ['next', 'Prima del prossimo']].map(([k, l]) => h('button', { type: 'button', class: which === k ? 'active' : '', onClick: () => { which = k; App.haptic(6); paintSeg(); set(vals[k]); } }, l)));
+        hint.textContent = which === 'sets' ? 'Il timer parte quando completi una serie.' : 'Pausa dopo l\'ultima serie, prima di passare all\'esercizio successivo.';
+      };
+      const set = n => { const v = Math.max(0, Math.min(900, n)); vals[which] = v; out.textContent = v ? mmss(v) : 'Nessuno'; chipEls.forEach((el, i) => el.classList.toggle('active', chips[i] === v)); };
+      paintSeg(); set(vals.sets);
+      const r = act().routineId && Store.state.routines.find(x => x.id === act().routineId);
+      const re = r && (r.exercises || []).find(x => x.exId === entry.exId);
       App.sheet({
-        title: 'Tempo di recupero',
-        body: h('div', { class: 'stack' },
-          h('div', { class: 'wk-rest-row' }, h('button', { class: 'btn secondary wk-stepbtn', type: 'button', onClick: () => set(v - 15) }, '−15'), out, h('button', { class: 'btn secondary wk-stepbtn', type: 'button', onClick: () => set(v + 15) }, '+15')),
-          h('div', { class: 'wk-chips' }, chipEls)),
-        actions: [{ label: 'Salva', kind: 'primary', onClick: () => { entry.restSec = v; Store.save('active'); rebuildCard(entry); } }, { label: 'Annulla', kind: 'ghost' }]
+        title: 'Recupero',
+        body: h('div', { class: 'stack' }, seg,
+          h('div', { class: 'wk-rest-row' }, h('button', { class: 'btn secondary wk-stepbtn', type: 'button', onClick: () => set(vals[which] - 15) }, '−15'), out, h('button', { class: 'btn secondary wk-stepbtn', type: 'button', onClick: () => set(vals[which] + 15) }, '+15')),
+          h('div', { class: 'wk-chips' }, chipEls), hint,
+          re ? h('p', { class: 'muted plan-note' }, 'Verrà ricordato anche nella scheda «' + r.name + '».') : null),
+        actions: [{ label: 'Salva', kind: 'primary', onClick: () => {
+          entry.restSec = vals.sets || 0; entry.restNext = vals.next;
+          if (re) { re.rest = entry.restSec; if (vals.next === entry.restSec) delete re.restNext; else re.restNext = vals.next; Store.save('change'); }
+          Store.save('active'); rebuildCard(entry);
+        } }, { label: 'Annulla', kind: 'ghost' }]
       });
+    }
+    /** passa da ripetizioni a tempo (e viceversa); le serie già fatte restano come sono */
+    function toggleTimed(entry) {
+      const t = !entry.timed;
+      entry.sets.forEach(s => { if (s.done) return; if (t) { s.sec = s.sec || 30; s.reps = 0; } else { delete s.sec; s.reps = s.reps || 10; } });
+      if (t) entry.timed = true; else delete entry.timed;
+      Store.save('active'); rebuildCard(entry); refreshHeader();
     }
     function move(entry, d) {
       const es = act().entries, i = es.indexOf(entry), j = i + d;
@@ -603,8 +709,8 @@
         title: 'Sostituisci esercizio', multi: false, selected: [entry.exId], onPick: ids => {
           ids = [].concat(ids || []); const id = ids.find(x => x !== entry.exId) || ids[0];
           if (!id || id === entry.exId || !alive) return;
-          const ne = entryFrom(id, entry.sets.length || 3, (entry.sets[0] && entry.sets[0].reps) || 10, 0, entry.restSec);
-          entry.exId = id; entry.sets = ne.sets;
+          const ne = entryFrom(id, entry.sets.filter(s => s.type !== 'warmup').length || 3, (entry.sets.find(s => s.reps) || {}).reps || 10, 0, entry.restSec);
+          entry.exId = id; entry.sets = ne.sets; if (ne.timed) entry.timed = true; else delete entry.timed;
           Store.save('active'); rebuildCard(entry); refreshHeader();
         }
       });
@@ -657,8 +763,8 @@
 
       const now = Date.now();
       const entries = a.entries.map(e => ({
-        exId: e.exId, ...(e.note ? { note: e.note } : {}),
-        sets: e.sets.filter(s => s.done).map(s => ({ reps: s.reps || 0, weight: s.weight || 0, done: true, type: s.type === 'warmup' ? 'warmup' : 'normal' }))
+        exId: e.exId, ...(e.note ? { note: e.note } : {}), ...(e.timed ? { timed: true } : {}),
+        sets: e.sets.filter(s => s.done).map(s => ({ reps: e.timed ? 0 : (s.reps || 0), weight: s.weight || 0, done: true, type: s.type === 'warmup' ? 'warmup' : 'normal', ...(e.timed ? { sec: s.sec || 0 } : {}) }))
       })).filter(e => e.sets.length);
       const prList = [];
       a.entries.forEach(e => {
@@ -780,8 +886,8 @@
 
     const cmp = data.compare || [];
     const pctTxt = p => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%';
-    const workTxt = w => w.bw ? w.v + ' rip.' : fmt.num(wDisp(w.v), 0) + ' ' + unit();
-    const setTxt = s => (s.weight ? fmt.num(wDisp(s.weight), 1) + ' × ' + s.reps : s.reps + ' rip.');
+    const workTxt = w => w.t ? fmt.time(w.v) : w.bw ? w.v + ' rip.' : fmt.num(wDisp(w.v), 0) + ' ' + unit();
+    const setTxt = s => setLabel(s, false);
     if (cmp.length) {
       // riga riassuntiva: quanti esercizi sono migliorati / uguali / peggiorati e quanti record
       const up = cmp.filter(c => c.pct > 0).length, same = cmp.filter(c => c.pct === 0).length, down = cmp.filter(c => c.pct < 0).length, firsts = cmp.filter(c => c.pct === null).length;

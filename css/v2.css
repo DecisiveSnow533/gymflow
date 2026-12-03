@@ -1,0 +1,102 @@
+/* GymFlow 2.0 — avvisi in alto, tastiera, calendario con le settimane passate, recupero / riscaldamento / serie a tempo. */
+
+/* ============================================================ avvisi: capsula in alto */
+.toast { display: none !important; }            /* vecchio riquadro in basso: non più usato */
+.note {
+  position: fixed; z-index: 260; left: 50%; top: calc(var(--safe-t, 0px) + 10px);
+  display: flex; align-items: center; gap: 10px;
+  width: max-content; max-width: min(420px, calc(100vw - 40px - var(--safe-l, 0px) - var(--safe-r, 0px)));
+  min-height: 40px; padding: 7px 16px 7px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
+  box-shadow: 0 10px 30px rgba(16, 24, 40, .14), 0 0 0 .5px var(--sep);
+  color: var(--fg); font-size: 14px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em;
+  transform: translate(-50%, -14px) scale(.92); opacity: 0;
+  transition: transform .5s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease-out;
+  cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none;
+}
+html[data-theme="dark"] .note { box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .08); }
+.note.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
+.note.hide { transform: translate(-50%, -10px) scale(.96); opacity: 0; transition: transform .3s ease-in, opacity .25s ease-in; }
+.note-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); }
+.note-ic svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.note-success .note-ic { background: var(--success, #30D158); color: #fff; }
+.note-error .note-ic { background: var(--danger, #FF453A); color: #fff; }
+.note-warning .note-ic { background: #FF9F0A; color: #fff; }
+.note-t { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+@media (min-width: 900px) { .note { left: calc(50% + var(--sidebar-w, 0px) / 2); } }
+@media (prefers-reduced-motion: reduce) { .note, .note.hide { transition: opacity .2s; transform: translate(-50%, 0); } }
+
+/* ============================================================ tastiera aperta */
+/* le barre fisse in basso si tolgono di mezzo mentre scrivi: non coprono più il campo */
+html[data-ime="on"] .tabbar, html.kb-vv .tabbar,
+html[data-ime="on"] .livebar, html.kb-vv .livebar,
+html[data-ime="on"] .rt-pill, html.kb-vv .rt-pill,
+html[data-ime="on"] .wk-donebar, html.kb-vv .wk-donebar { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; transition: none !important; }
+@media (pointer: coarse) {
+  html.typing .tabbar, html.typing .livebar, html.typing .rt-pill, html.typing .wk-donebar { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; transition: none !important; }
+}
+/* sito (iPhone / Chrome): i fogli salgono sopra la tastiera */
+html.kb-vv .sheet-backdrop { bottom: var(--kb, 0px); transition: opacity .25s ease-out, background-color .25s ease-out, bottom .2s ease-out; }
+html.kb-vv .sheet { max-height: calc(100dvh - var(--kb, 0px) - var(--safe-t, 0px) - 12px); padding-bottom: 8px; }
+html[data-ime="on"] .sheet { padding-bottom: 8px; }
+/* spazio in fondo per poter scorrere fino all'ultimo campo sopra la tastiera */
+html[data-ime="on"] #view > .screen, html.kb-vv #view > .screen { padding-bottom: calc(var(--kb, 0px) + 40vh) !important; }
+html[data-ime="on"] .wk-root.wk-active, html.kb-vv .wk-root.wk-active { padding-bottom: calc(var(--kb, 0px) + 40vh) !important; }
+
+/* ============================================================ Piano: settimane passate */
+.plan-sd.done .plan-sd-n { background: var(--accent-soft); color: var(--accent-text, var(--accent)); border-color: transparent; }
+.plan-sd.past.done:not(.today) { opacity: 1; }
+.plan-sd.past.done .plan-sd-t { color: var(--accent-text, var(--accent)); }
+.plan-sd.today.done .plan-sd-n { background: var(--accent); color: var(--accent-fg, #fff); }
+
+/* ============================================================ allenamento */
+/* recupero visibile sotto il nome dell'esercizio (tocca per cambiarlo) */
+.wk-ex-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wk-rest-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px 0 7px; border: 0; border-radius: 999px;
+  background: var(--fill); color: var(--fg-2); font: inherit; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform .25s var(--wk-spring, ease-out);
+}
+.wk-rest-chip svg { width: 13px; height: 13px; }
+.wk-rest-chip:active { transform: scale(.92); background: var(--fill-strong, var(--fill)); }
+.wk-tag-time { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text, var(--accent)); font-size: 11.5px; font-weight: 700; }
+
+/* azioni sotto le serie: "+ Aggiungi serie" e "Elimina" */
+.wk-set-actions { display: flex; gap: 8px; margin: 10px 0 14px; }
+.wk-set-actions .wk-add-set { flex: 1; margin: 0; }
+.wk-del-mode {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--fill); color: var(--danger, #FF453A); font-size: 15px; font-weight: 650; font-family: inherit; transition: transform .3s var(--wk-spring, ease-out);
+}
+.wk-del-mode:active { transform: scale(.95); }
+.wk-ex.deleting .wk-del-mode { background: var(--danger, #FF453A); color: #fff; }
+.wk-ex.deleting .wk-add-set { opacity: .4; pointer-events: none; }
+/* modalità elimina: al posto del numero della serie compare un "−" rosso, un tocco e la serie sparisce */
+.wk-sdel {
+  display: none; place-items: center; width: 30px; height: 30px; justify-self: center; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
+  background: var(--danger, #FF453A); color: #fff; animation: wk-sdel-in .35s var(--wk-spring, ease-out) both;
+}
+.wk-sdel svg { width: 16px; height: 16px; stroke-width: 3; }
+.wk-ex.deleting .wk-sdel { display: grid; }
+.wk-ex.deleting .wk-sn { display: none; }
+.wk-ex.deleting .wk-set-main { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger, #FF453A) 22%, transparent); }
+.wk-ex.deleting .wk-chk, .wk-ex.deleting .wk-cell, .wk-ex.deleting .wk-prev { opacity: .45; pointer-events: none; }
+@keyframes wk-sdel-in { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* menu del numero della serie: Normale / Riscaldamento / Elimina */
+.wk-sn { position: relative; }
+.wk-set.warmup .wk-sn { font-size: 13px; }
+
+/* serie a tempo: il campo mostra m:ss */
+.wk-in.time { letter-spacing: -.03em; }
+
+/* ============================================================ Piano: editor esercizio */
+.plan-mode-wrap { grid-column: 1 / -1; }
+.plan-mode { margin-bottom: 2px; }
+.plan-ex-grid .plan-fld.full { grid-column: 1 / -1; }
+.plan-xr-spec .warm { color: var(--warning, #FF9F0A); font-weight: 700; }
+.plan-ed-sec { grid-column: 1 / -1; margin: 6px 0 -4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-2); }
+.plan-ed-hint { grid-column: 1 / -1; margin: -2px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--fg-2); }
+.wk-snw { display: grid; place-items: center; min-width: 0; }
+.wk-snw > * { grid-area: 1 / 1; }

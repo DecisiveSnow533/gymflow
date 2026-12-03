@@ -37,6 +37,8 @@
     // ---------- esercizi ----------
     allExercises() { return [...(window.GF_EXERCISES || []), ...state.customExercises]; },
     exercise(id) { return this.allExercises().find(e => e.id === id) || { id, name: id, muscle: 'Altro', equipment: '' }; },
+    /** l'esercizio di solito si misura a tempo (plank, cardio...) */
+    isTimed(id) { return !!this.exercise(id).timed; },
 
     // ---------- sessioni ----------
     addSession(s) { state.sessions.push(s); state.sessions.sort((a, b) => b.date.localeCompare(a.date)); this.save('session'); },
@@ -54,21 +56,24 @@
     est1RM(w, r) { return !w || !r ? 0 : r === 1 ? w : w * (1 + r / 30); },
     /** Record personali (kg): {weight, e1rm}; excludeSessionId per confrontare una sessione appena fatta */
     records(exId, excludeSessionId) {
-      let weight = 0, e1rm = 0, bwReps = 0;   // bwReps = max ripetizioni a corpo libero (peso 0)
-      this.history(exId).forEach(h => { if (h.sessionId === excludeSessionId) return; h.sets.forEach(x => { if (x.type === 'warmup') return; weight = Math.max(weight, x.weight || 0); e1rm = Math.max(e1rm, this.est1RM(x.weight, x.reps)); if (!x.weight) bwReps = Math.max(bwReps, x.reps || 0); }); });
-      return { weight, e1rm, bwReps };
+      let weight = 0, e1rm = 0, bwReps = 0, sec = 0;   // bwReps = max ripetizioni a corpo libero (peso 0); sec = serie a tempo più lunga
+      this.history(exId).forEach(h => { if (h.sessionId === excludeSessionId) return; h.sets.forEach(x => { if (x.type === 'warmup') return; if (x.sec && !x.reps) { sec = Math.max(sec, x.sec); return; } weight = Math.max(weight, x.weight || 0); e1rm = Math.max(e1rm, this.est1RM(x.weight, x.reps)); if (!x.weight) bwReps = Math.max(bwReps, x.reps || 0); }); });
+      return { weight, e1rm, bwReps, sec };
     },
     /** Esercizi in cui la sessione ha stabilito un record (la prima volta conta: si parte da zero) */
     sessionPRs(s, before) {
       const out = [];
       s.entries.forEach(e => {
-        let bw = 0, be = 0, br = 0, hit = false;
+        let bw = 0, be = 0, br = 0, bs = 0, hit = false;
         before.forEach(h => h.entries.filter(x => x.exId === e.exId).forEach(x => x.sets.forEach(y => {
           if (y.done === false || y.type === 'warmup') return;
+          if (y.sec && !y.reps) { bs = Math.max(bs, y.sec); return; }
           bw = Math.max(bw, y.weight || 0); be = Math.max(be, this.est1RM(y.weight, y.reps)); if (!y.weight) br = Math.max(br, y.reps || 0);
         })));
         e.sets.forEach(y => {
-          if (y.done === false || y.type === 'warmup' || !y.reps) return;
+          if (y.done === false || y.type === 'warmup') return;
+          if (y.sec && !y.reps) { if (y.sec > bs) { hit = true; bs = y.sec; } return; }   // serie a tempo: record = più lunga
+          if (!y.reps) return;
           if (y.weight) { const v = this.est1RM(y.weight, y.reps); if (y.weight > bw + 1e-6 || v > be + 1e-6) { hit = true; bw = Math.max(bw, y.weight); be = Math.max(be, v); } }
           else if (y.reps > br) { hit = true; br = y.reps; }
         });
