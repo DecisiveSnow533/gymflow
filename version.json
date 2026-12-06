@@ -1,10 +1,12 @@
 {
-  "version": "2.2.0",
+  "version": "3.0.0",
   "notes": [
-    "Tempo di recupero solo nel Profilo: tra le serie e tra gli esercizi",
-    "I record arrivano dalla seconda volta che fai un esercizio",
-    "Eliminando un allenamento torni subito indietro",
-    "Piano più ricco: prossimo allenamento, obiettivo settimanale, piano rispettato e serie per muscolo",
-    "Progressi: tolti i due grafici piccoli doppioni"
+    "Nuovo look in stile sito: font Geist, colore Blu notte, barra in basso a pillola di vetro",
+    "Oggi: prossimo allenamento in evidenza, settimana con i giorni fatti, obiettivo e costanza",
+    "Piano: calendario con i colori delle schede, schede in griglia, serie per muscolo più chiare",
+    "Allenamento: serie da fare evidenziata, spunta verde, riscaldamento in arancione, badge dei record",
+    "Recupero: nuovo timer ad anello con la prossima serie",
+    "Progressi: grafico del carico che si disegna da solo e totale scritto per intero",
+    "Profilo e benvenuto rinnovati"
   ]
 }

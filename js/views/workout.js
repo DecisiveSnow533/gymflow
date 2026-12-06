@@ -369,6 +369,12 @@
     }
 
     // ---------- righe serie
+    /** badge "Nuovo record" (come sul sito): coppa arancio con scintille (animate solo quando la serie è appena spuntata) */
+    const SPARKS = Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2 + .3, d = i % 2 ? 18 : 24; return [Math.round(Math.cos(a) * d), Math.round(Math.sin(a) * d), i % 3]; });
+    const prBadge = () => h('span', { class: 'wk-pr-badge' },
+      h('span', { class: 'wk-pr-cup', 'aria-hidden': 'true' }, ic('trophy', 12),
+        SPARKS.map(([x, y, c]) => h('span', { class: 'wk-spark wk-spark-' + c, style: `--x:${x};--y:${y}` }))),
+      'Nuovo record');
     function refreshRow(entry, set, pop, prs) {
       const r = refs.get(set); if (!r) return;
       prs = prs || prInfo(entry);
@@ -376,6 +382,8 @@
       r.row.classList.toggle('done', !!set.done);
       r.row.classList.toggle('warmup', warm);
       r.row.classList.toggle('pr', isPr);
+      // serie "attuale" (la prima ancora da fare): evidenziata come nella lista serie del sito
+      r.row.classList.toggle('current', entry.sets.find(s => !s.done) === set);
       r.chk.setAttribute('aria-pressed', set.done ? 'true' : 'false');
       if (pop && set.done && !reduceMotion()) {
         r.row.classList.remove('pop'); void r.row.offsetWidth; r.row.classList.add('pop');
@@ -392,7 +400,7 @@
       r.meta.replaceChildren();
       if (set.done && !warm) {
         // il traguardo si vede qui, sulla riga (niente avviso a comparsa)
-        if (isPr) r.meta.append(h('span', { class: 'wk-pr-badge' }, ic('trophy', 14), 'Record'));
+        if (isPr) r.meta.append(prBadge());
         if (!entry.timed && set.weight && set.reps) r.meta.append(h('span', {}, `Forza stimata ${fmt.num(wDisp(Store.est1RM(set.weight, set.reps)), 1)} ${unit()}`));
       }
     }

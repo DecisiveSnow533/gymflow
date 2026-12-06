@@ -354,7 +354,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField,
-    VERSION: '2.2.0',
+    VERSION: '3.0.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

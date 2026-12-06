@@ -8,8 +8,8 @@
 :root {
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
-  --nav-w: min(520px, calc(100vw - 28px - var(--safe-l) - var(--safe-r)));      /* larghezza tab bar flottante */
-  --live-w: min(520px, calc(100vw - 24px - var(--safe-l) - var(--safe-r)));     /* larghezza barra "allenamento in corso" */
+  --nav-w: min(360px, calc(100vw - 32px - var(--safe-l) - var(--safe-r)));      /* larghezza tab bar flottante (pillola come la nav del sito) */
+  --live-w: min(400px, calc(100vw - 32px - var(--safe-l) - var(--safe-r)));     /* larghezza barra "allenamento in corso" */
 }
 /* home.css usa [data-view="home"] anche sul body (data-view = vista corrente): niente flex/gap sul body */
 body[data-view] { display: block; gap: 0; }
@@ -66,9 +66,7 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   .screen[data-view="home"] > .home-head, .screen[data-view="home"] > .home-sect { grid-column: 1 / -1; }
   .screen[data-view="home"] > .home-hero { grid-column: 1; grid-row: 2 / span 2; align-self: stretch; }
   .screen[data-view="home"] > .home-weekcard, .screen[data-view="home"] > .home-stats { grid-column: 2; }
-  /* Piano: schede su 2 colonne */
-  .plan-rtlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  .plan-rtlist > .plan-rt { height: 100%; }
+  /* Piano: le tessere delle schede passano a 3 colonne (css/plan.css) */
   /* Impostazioni: gruppi su 2 colonne */
   .screen[data-view="settings"] { columns: 2; column-gap: 16px; }
   .screen[data-view="settings"] > * { break-inside: avoid; margin-bottom: 0; }
@@ -92,23 +90,22 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   .section-title, .home-sect-title, .plan-sect-title, .prog-h2 { font-size: 18px; }
   .home-hero, .hero-dark { padding: 18px; }
   .home-hero-title { font-size: 26px; }
-  .home-stat { padding: 14px; }
-  .home-stat-val { font-size: 34px; }
-  .home-weekcard { padding: 12px 6px; }
-  .home-dd { width: 32px; height: 32px; }
+  .home-tile { padding: 12px; }
+  .home-tile-v { font-size: 28px; }
+  .home-weekcard { padding: 12px 8px; }
+  .home-dd-wrap { width: 32px; height: 32px; }
   .prog-card { padding: 16px; }
   .prog-hero { padding: 18px 16px 12px; }
   .prog-stat { padding: 14px 14px 10px; }
-  .prog-hero-pills > button { font-size: 12.5px; padding: 0 2px; }
-  .plan-sd-n { font-size: 16px; }
-  .plan-rt { padding-left: 20px; }
+  .prog-hero-pills.pills > button { padding: 0 8px; }
+  .plan-sd-n { font-size: 14px; }
   .set-profile { padding: 16px; }
   .set-stat { padding: 12px 10px 10px; }
   .set-stat-val { font-size: 24px; }
   .sheet-title { padding-left: 20px; padding-right: 20px; }
   .sheet-body { padding-left: 20px; padding-right: 20px; }
   .sheet-actions { padding-left: 20px; padding-right: 20px; }
-  #tabbar { height: 62px !important; }
+  #tabbar { height: 60px !important; }
   .tab .tab-label { font-size: 10px; }
   .wk-root { --wk-cols: 28px 54px minmax(0, 1fr) minmax(0, 1fr) 42px; }
   .wk-set-head { font-size: 9px; letter-spacing: 0; }
@@ -126,8 +123,9 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
 @media (max-width: 340px) {
   .home-greet, .large-title, .plan-title, .large-title.plan-title { font-size: 27px; }
   .prog-hero-num { font-size: 44px; min-height: 44px; }
-  .prog-stats, .home-stats { gap: 8px; }
-  .home-stat-val { font-size: 30px; }
+  .prog-stats, .home-stats, .pn-goal-grid, .plan-rrlist { gap: 8px; }
+  .home-tile-v { font-size: 26px; }
+  .home-ring { width: 50px; height: 50px; }
   .wk-root { --wk-cols: 26px 48px minmax(0, 1fr) minmax(0, 1fr) 40px; }
   .wk-set-head { font-size: 8.5px; }
   .wk-set-main { column-gap: 4px; }
@@ -154,16 +152,16 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
     position: fixed !important; top: auto !important; right: auto !important; bottom: calc(var(--safe-b) + 8px) !important;
     left: calc(50% + (var(--safe-l) - var(--safe-r)) / 2 - var(--nav-w) / 2) !important; width: var(--nav-w) !important; height: 56px !important;
     display: flex !important; flex-direction: row !important; align-items: stretch !important; justify-content: stretch !important; gap: 0 !important;
-    padding: 5px !important; margin: 0 !important; border-radius: 28px !important;
-    background: var(--nav-glass) !important; border: 1px solid var(--nav-edge) !important;
-    box-shadow: var(--nav-shadow), inset 0 1px 0 var(--nav-edge) !important;
-    -webkit-backdrop-filter: blur(26px) saturate(220%) !important; backdrop-filter: blur(26px) saturate(220%) !important;
+    padding: 5px !important; margin: 0 !important; border-radius: 999px !important;
+    background: var(--glass-bg) !important; border: 0 !important;
+    box-shadow: inset 0 0 0 1px var(--glass-ring), var(--nav-shadow) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.8) !important; backdrop-filter: blur(24px) saturate(1.8) !important;
     z-index: 70;
   }
   #tabbar::before {
     content: '' !important; position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / var(--n, 4)); height: auto; padding: 0 !important;
-    border-radius: 23px; font-size: 0; background: var(--nav-pill);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
+    border-radius: 999px; font-size: 0; background: var(--nav-pill);
+    box-shadow: none;
     transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .55s var(--spring), opacity .2s;
   }
   #tabbar.no-active::before { opacity: 0; }
@@ -185,10 +183,11 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   .rt-pill, body.has-live .rt-pill { left: calc(50% + (var(--safe-l) - var(--safe-r)) / 2); bottom: calc(var(--tabbar-h) + var(--safe-b) + var(--live-bar-h, 0px) + 4px); padding: 6px 8px 6px 6px; }
   body.rt-on #view > .screen:not(:has(> .wk-root)) { padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px + 62px); }
   .rt-full { left: 0; padding: calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) calc(8px + var(--safe-b)) calc(12px + var(--safe-l)); }
-  .rt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "big lab" "big act"; align-items: center; gap: 12px 24px; width: min(100%, 560px); padding: 18px 22px; }
+  .rt-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "big head" "big act" "big next"; align-items: center; gap: 10px 24px; width: min(100%, 560px); padding: 16px 22px; }
   .rt-big { grid-area: big; width: min(44dvh, 150px); }
-  .rt-big-label { grid-area: lab; padding: 0 44px 0 0; text-align: left; min-height: 0; }
+  .rt-head { grid-area: head; padding: 0 44px 0 0; min-height: 0; }
   .rt-big-actions { grid-area: act; margin-top: 0; }
+  .rt-next { grid-area: next; padding-block: 8px; }
   .rt-big-actions .rt-btn { height: 48px; }
   .rt-big-time { font-size: 44px; }
   .rt-big-sub { margin-top: 4px; }
@@ -212,20 +211,20 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   .home-hero-timer { margin-top: 6px; font-size: 40px; }
   .home-load { margin-top: 10px; padding-top: 10px; }
   .home-load-v { font-size: 28px; }
-  .home-weekcard { padding: 8px 8px; }
-  .home-dd { width: 32px; height: 32px; }
+  .home-weekcard { padding: 10px 8px; gap: 8px; }
+  .home-dd-wrap { width: 32px; height: 32px; }
   .home-day { gap: 4px; min-height: 40px; }
   .home-stats { gap: 10px; }
-  .home-stat { padding: 12px 14px; gap: 8px; }
-  .home-stat-val { font-size: 30px; }
+  .home-tile { padding: 12px 14px; gap: 8px; }
+  .home-tile-v { font-size: 28px; }
+  .home-ex, .home-next { margin-top: 8px; }
   .home-lrow { min-height: 58px; padding: 8px 14px; }
   .home-sect { gap: 8px; }
 
   .plan-root { gap: 12px; }
   .plan-sd { min-height: 64px; padding: 6px 0; }
-  .plan-rt { padding: 12px 6px 12px 20px; }
-  .plan-rt-foot { margin-top: 8px; }
-  .plan-new { min-height: 76px; }
+  .plan-rr, .plan-rr-new { min-height: 128px; }
+  .plan-new { min-height: 56px; }
   .plan-remind > summary { min-height: 56px; }
   .plan-empty { padding: 18px 16px; }
   .plan-xr { min-height: 60px; }

@@ -7,22 +7,23 @@
   display: flex; align-items: center; gap: 10px;
   width: max-content; max-width: min(420px, calc(100vw - 40px - var(--safe-l, 0px) - var(--safe-r, 0px)));
   min-height: 40px; padding: 7px 16px 7px 7px; border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
-  box-shadow: 0 10px 30px rgba(16, 24, 40, .14), 0 0 0 .5px var(--sep);
-  color: var(--fg); font-size: 14px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em;
+  background: var(--glass-strong, color-mix(in srgb, var(--bg-elev) 86%, transparent));
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 0 0 1px var(--glass-ring, var(--sep)), var(--glass-shadow, 0 12px 32px -14px rgba(0, 0, 0, .22));
+  color: var(--fg); font-size: 14px; font-weight: 600; line-height: 1.25; letter-spacing: -.015em;
   transform: translate(-50%, -14px) scale(.92); opacity: 0;
-  transition: transform .5s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease-out;
+  transition: transform .55s cubic-bezier(.34, 1.3, .64, 1), opacity .2s ease-out;
   cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none;
 }
-html[data-theme="dark"] .note { box-shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 0 0 .5px rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .note { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09), 0 16px 40px -16px rgba(0, 0, 0, .9); }
+html[data-glass="off"] .note { background: var(--bg-elev); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .note.show { transform: translate(-50%, 0) scale(1); opacity: 1; }
 .note.hide { transform: translate(-50%, -10px) scale(.96); opacity: 0; transition: transform .3s ease-in, opacity .25s ease-in; }
 .note-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-fg, #fff); }
 .note-ic svg { width: 14px; height: 14px; stroke-width: 2.6; }
 .note-success .note-ic { background: var(--success, #30D158); color: #fff; }
 .note-error .note-ic { background: var(--danger, #FF453A); color: #fff; }
-.note-warning .note-ic { background: #FF9F0A; color: #fff; }
+.note-warning .note-ic { background: var(--warning, #FF9F0A); color: #fff; }
 .note-t { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 @media (min-width: 900px) { .note { left: calc(50% + var(--sidebar-w, 0px) / 2); } }
 @media (prefers-reduced-motion: reduce) { .note, .note.hide { transition: opacity .2s; transform: translate(-50%, 0); } }
@@ -45,44 +46,10 @@ html[data-ime="on"] #view > .screen, html.kb-vv #view > .screen { padding-bottom
 html[data-ime="on"] .wk-root.wk-active, html.kb-vv .wk-root.wk-active { padding-bottom: calc(var(--kb, 0px) + 40vh) !important; }
 
 /* ============================================================ Piano: settimane passate */
-.plan-sd.done .plan-sd-n { background: var(--accent-soft); color: var(--accent-text, var(--accent)); border-color: transparent; }
-.plan-sd.past.done:not(.today) { opacity: 1; }
-.plan-sd.past.done .plan-sd-t { color: var(--accent-text, var(--accent)); }
-.plan-sd.today.done .plan-sd-n { background: var(--accent); color: var(--accent-fg, #fff); }
+/* (v3) giorni fatti del calendario: ora tutto in css/plan.css */
 
 /* ============================================================ allenamento */
-/* sotto il nome dell'esercizio: muscolo e, se serve, "A tempo" (il recupero ora sta solo nelle impostazioni) */
-.wk-ex-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.wk-tag-time { display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text, var(--accent)); font-size: 11.5px; font-weight: 700; }
-
-/* azioni sotto le serie: "+ Aggiungi serie" e "Elimina" */
-.wk-set-actions { display: flex; gap: 8px; margin: 10px 0 14px; }
-.wk-set-actions .wk-add-set { flex: 1; margin: 0; }
-.wk-del-mode {
-  flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--fill); color: var(--danger, #FF453A); font-size: 15px; font-weight: 650; font-family: inherit; transition: transform .3s var(--wk-spring, ease-out);
-}
-.wk-del-mode:active { transform: scale(.95); }
-.wk-ex.deleting .wk-del-mode { background: var(--danger, #FF453A); color: #fff; }
-.wk-ex.deleting .wk-add-set { opacity: .4; pointer-events: none; }
-/* modalità elimina: al posto del numero della serie compare un "−" rosso, un tocco e la serie sparisce */
-.wk-sdel {
-  display: none; place-items: center; width: 30px; height: 30px; justify-self: center; border: 0; border-radius: 50%; padding: 0; cursor: pointer;
-  background: var(--danger, #FF453A); color: #fff; animation: wk-sdel-in .35s var(--wk-spring, ease-out) both;
-}
-.wk-sdel svg { width: 16px; height: 16px; stroke-width: 3; }
-.wk-ex.deleting .wk-sdel { display: grid; }
-.wk-ex.deleting .wk-sn { display: none; }
-.wk-ex.deleting .wk-set-main { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger, #FF453A) 22%, transparent); }
-.wk-ex.deleting .wk-chk, .wk-ex.deleting .wk-cell, .wk-ex.deleting .wk-prev { opacity: .45; pointer-events: none; }
-@keyframes wk-sdel-in { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-
-/* menu del numero della serie: Normale / Riscaldamento / Elimina */
-.wk-sn { position: relative; }
-.wk-set.warmup .wk-sn { font-size: 13px; }
-
-/* serie a tempo: il campo mostra m:ss */
-.wk-in.time { letter-spacing: -.03em; }
+/* (v3) "A tempo", modalità elimina, cerchio del numero serie e campi a tempo: ora tutto in css/workout.css */
 
 /* ============================================================ Piano: editor esercizio */
 .plan-mode-wrap { grid-column: 1 / -1; }
@@ -91,5 +58,3 @@ html[data-ime="on"] .wk-root.wk-active, html.kb-vv .wk-root.wk-active { padding-
 .plan-xr-spec .warm { color: var(--warning, #FF9F0A); font-weight: 700; }
 .plan-ed-sec { grid-column: 1 / -1; margin: 6px 0 -4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-2); }
 .plan-ed-hint { grid-column: 1 / -1; margin: -2px 0 0; font-size: 12.5px; line-height: 1.35; color: var(--fg-2); }
-.wk-snw { display: grid; place-items: center; min-width: 0; }
-.wk-snw > * { grid-area: 1 / 1; }

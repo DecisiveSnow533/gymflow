@@ -1,13 +1,13 @@
-/* GymFlow — vista "Profilo" (v5 MODERNO): card profilo (avatar, nome, mini-statistiche), gruppi in card con righe a icona in squircle,
-   tema a anteprime, colori a cerchi con anello animato, "Personalizza" richiudibile.
+/* GymFlow — vista "Profilo" (v3, stile del sito): card profilo (avatar, nome, tre mini-statistiche come quelle del sito),
+   gruppi in card con righe a icona, tema a anteprime, colori presi da Theme.PRESETS con nome, "Personalizza" richiudibile.
    Aggiornamenti mirati: nessun re-render completo, lo scroll resta dov'è. */
 (function () {
   const { h, icon } = App;
   const S = () => Store.state.settings;
 
-  const SWATCHES = ['#1C1C1E', '#0A84FF', '#5E5CE6', '#BF5AF2', '#FF375F', '#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#64D2FF'];
+  const SWATCHES = ['#1D4ED8', '#1C1C1E', '#0A84FF', '#5E5CE6', '#BF5AF2', '#FF375F', '#FF453A', '#FF9F0A', '#FFD60A', '#30D158', '#64D2FF'];
   const RADII = [['sm', 'Netto'], ['md', 'Medio'], ['lg', 'Ampio'], ['xl', 'Extra']];
-  const FONTS = [['system', 'Sistema'], ['rounded', 'Tondo'], ['serif', 'Serif'], ['mono', 'Mono']];
+  const FONTS = [['system', 'Geist'], ['rounded', 'Tondo'], ['serif', 'Serif'], ['mono', 'Mono']];
   const THEMES = [['light', 'Chiaro'], ['dark', 'Scuro'], ['auto', 'Auto']];
 
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -109,18 +109,18 @@
       setNum(stR.v, ss.reduce((n, x) => n + ((x.prs && x.prs.length) || 0), 0));
       setNum(stS.v, Math.round(ss.reduce((n, x) => n + (x.durationSec || 0), 0) / 3600));
     });
-    // intestazione centrata: avatar, nome (si tocca per modificarlo), da quando usi l'app; sotto i tre numeri in una card
+    // card profilo: avatar e nome (si tocca per modificarlo), da quando usi l'app; sotto i tre numeri in mini-tessere
     nameInput.placeholder = 'Aggiungi il tuo nome';
     avatar.addEventListener('click', () => { nameInput.focus(); nameInput.select(); });
-    const profile = h('div', { class: 'set-profile set-profile-c' },
-      avatar,
-      h('div', { class: 'set-name-row' }, nameInput),
-      profileSub,
+    const profile = h('div', { class: 'set-profile' },
+      h('div', { class: 'set-profile-top' },
+        avatar,
+        h('div', { class: 'set-profile-main' }, h('div', { class: 'set-name-row' }, nameInput, h('span', { class: 'set-profile-edit', 'aria-hidden': 'true', html: icon('edit', 18), onClick: () => { nameInput.focus(); nameInput.select(); } })), profileSub)),
       stats);
 
     // ---------- Aspetto ----------
     const presetName = h('span', { class: 'set-preset-name' }, '');
-    const presetBtns = Theme.PRESETS.map(p => {
+    const presetBtns = ((window.Theme && Theme.PRESETS) || []).map(p => {
       const dot = h('span', { class: 'set-dot', html: icon('check', 18) });
       const b = h('button', { type: 'button', class: 'set-preset' + (p.accent === '#1C1C1E' ? ' is-graphite' : ''), 'aria-label': 'Stile ' + p.name, title: p.name, onClick: () => {
         App.haptic(10);

@@ -210,6 +210,8 @@
             h('span', { class: 'plan-sd-l' }, SHORT[d]),
             h('span', { class: 'plan-sd-n num' }, String(date.getDate())),
             h('span', { class: 'plan-sd-t' }, done && past ? abbr(done.name) : showR ? abbr(showR.name) : ''));
+          const rc = done && past ? (routineById(done.routineId) || {}).color : showR && showR.color;
+          if (rc) b.style.setProperty('--rc', rc);
           strip.append(b);
         });
         return strip;
@@ -443,21 +445,28 @@
       wrap.append(h('div', { class: 'plan-sect-head' },
         h('h2', { class: 'plan-sect-title' }, 'Schede'),
         h('button', { class: 'plan-add', type: 'button', 'aria-label': 'Nuova scheda', onClick: openAddMenu }, ic('plus', 20))));
-      wrap.append(h('div', { class: 'plan-rrlist plan-card' }, rs.map(routineRow)));
+      // bento a 2 colonne: una card per scheda (colore della scheda) + tessera tratteggiata "Nuova scheda"
+      wrap.append(h('div', { class: 'plan-rrlist' }, rs.map(routineRow),
+        h('button', { class: 'plan-rr-new', type: 'button', onClick: openAddMenu }, h('span', { class: 'plan-rr-new-ic' }, ic('plus', 20)), h('span', {}, 'Nuova scheda'))));
       return wrap;
     }
 
     function routineRow(r) {
       const n = (r.exercises || []).length, name = r.name || 'Senza nome';
-      const days = daysOfRoutine(r.id);
-      const sub = `${n} ${n === 1 ? 'esercizio' : 'esercizi'}` + (days.length ? ' · ' + days.join(', ') : '');
+      const days = daysOfRoutine(r.id), mus = musclesText(r);
       const row = h('div', {
         class: 'plan-rr', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + name,
         onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.key === 'Enter') openEditor(r.id); }
       },
-        h('span', { class: 'plan-rr-av', 'aria-hidden': 'true' }, name.trim().charAt(0).toUpperCase() || 'S'),
-        h('div', { class: 'plan-rr-main' }, h('div', { class: 'plan-rr-t' }, name), h('div', { class: 'plan-rr-s' }, sub)),
-        h('button', { class: 'plan-rr-go', type: 'button', 'aria-label': 'Inizia ' + name, disabled: !n, onClick: ev => { ev.stopPropagation(); App.navigate('workout', { routineId: r.id }); } }, ic('play', 15)));
+        h('span', { class: 'plan-rr-glow', 'aria-hidden': 'true' }),
+        h('div', { class: 'plan-rr-top' },
+          h('span', { class: 'plan-rr-av', 'aria-hidden': 'true' }, name.trim().charAt(0).toUpperCase() || 'S'),
+          h('button', { class: 'plan-rr-go', type: 'button', 'aria-label': 'Inizia ' + name, disabled: !n, onClick: ev => { ev.stopPropagation(); App.navigate('workout', { routineId: r.id }); } }, ic('play', 15))),
+        h('div', { class: 'plan-rr-main' },
+          h('div', { class: 'plan-rr-t' }, name),
+          h('div', { class: 'plan-rr-s' }, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}` + (mus ? ' · ' + mus : ''))),
+        h('div', { class: 'plan-rr-days' + (days.length ? '' : ' none') },
+          days.length ? days.map(d => h('span', { class: 'plan-rr-day' }, d)) : h('span', {}, 'Nessun giorno')));
       row.style.setProperty('--rc', colorOf(r));
       return row;
     }

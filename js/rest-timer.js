@@ -52,7 +52,7 @@
     st = { end, total, label };
     persist(); lastSec = -1;
     if (fresh) { clearTimeout(doneTimer); finished = false; els.bSub.textContent = 'Recupero'; show(); startTick(); }
-    els.label.textContent = els.bLabel.textContent = st.label;
+    setLabels();
     tick();
   }
   function onNativeAction(ev) {
@@ -141,17 +141,22 @@
     close.addEventListener('click', () => setExpanded(false));
     const big = el('div', 'rt-big');
     big.innerHTML = `${ring(R_B, C_B, 'rt-ring', 8)}<div class="rt-big-txt"><div class="rt-big-time num"></div><div class="rt-big-sub">Recupero</div></div>`;
+    // intestazione come il widget del sito: "Recupero" in accento + esercizio; sotto l'anello i pulsanti e la riga "Dopo"
+    const head = el('div', 'rt-head', '<span class="rt-eyebrow">Recupero</span>');
     const lab = el('div', 'rt-big-label');
+    head.append(lab);
     const row = el('div', 'rt-big-actions');
-    row.append(mk('', '−15', 'Togli 15 secondi', () => adjust(-15)), mk('', '+15', 'Aggiungi 15 secondi', () => adjust(15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()));
-    card.append(close, lab, big, row);
+    row.append(mk('', '−15 s', 'Togli 15 secondi', () => adjust(-15)), mk('', '+15 s', 'Aggiungi 15 secondi', () => adjust(15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()));
+    const next = el('div', 'rt-next', '<span class="rt-next-k">Dopo</span><span class="rt-next-v"></span>');
+    card.append(close, head, big, row, next);
     full.append(card);
     full.addEventListener('click', e => { if (e.target === full) setExpanded(false); });
     root.append(pill, full);
     document.body.append(root);
     els = {
       time: pill.querySelector('.rt-time'), label: pill.querySelector('.rt-label'), fg: pill.querySelector('.rt-ring-fg'),
-      bTime: big.querySelector('.rt-big-time'), bSub: big.querySelector('.rt-big-sub'), bFg: big.querySelector('.rt-ring-fg'), bLabel: lab
+      bTime: big.querySelector('.rt-big-time'), bSub: big.querySelector('.rt-big-sub'), bFg: big.querySelector('.rt-ring-fg'), bLabel: lab,
+      nextV: next.querySelector('.rt-next-v')
     };
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && expanded) setExpanded(false); });
     document.addEventListener('visibilitychange', () => {
@@ -169,6 +174,15 @@
     } else if ('serviceWorker' in navigator) {
       try { navigator.serviceWorker.addEventListener('message', onSwMessage); if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages(); } catch (e) { }
     }
+  }
+
+  /** testi: pillola = etichetta intera ("Panca piana" / "Poi: Military press"); vista grande = esercizio + riga "Dopo" */
+  function setLabels() {
+    if (!st) return;
+    const m = meta(st.label);
+    els.label.textContent = st.label;
+    els.bLabel.textContent = m.label || 'Cambio esercizio';
+    els.nextV.textContent = m.next.replace(/^Poi: /, '');
   }
 
   function setExpanded(v) {
@@ -196,6 +210,7 @@
       lastSec = sec;
       const t = mmss(sec);
       els.time.textContent = t; els.bTime.textContent = t;
+      if (st) els.bSub.textContent = 'di ' + mmss(st.total);
       // il numero grande "scorre" a ogni secondo mentre la vista espansa è aperta
       if (expanded && els.bTime.animate && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
         try { els.bTime.animate([{ transform: 'translateY(-10px)', opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.22,.9,.28,1)' }); } catch (e) { }
@@ -231,7 +246,7 @@
     const next = st ? meta(st.label).next : 'Prossima serie';
     stopTick(); st = null; persist();
     finished = true; lastSec = -1;
-    els.time.textContent = 'Via!'; els.bTime.textContent = 'Via!'; els.bSub.textContent = 'Prossima serie';
+    els.time.textContent = 'Via!'; els.bTime.textContent = 'Via!'; els.bSub.textContent = 'Recupero finito';
     if (els.fg) els.fg.style.strokeDashoffset = '0'; if (els.bFg) els.bFg.style.strokeDashoffset = '0';
     show();
     const s = settings(), g = gn();
@@ -273,7 +288,7 @@
       try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
       if (saved && saved.end && saved.total && saved.end > Date.now()) {
         st = { end: saved.end, total: saved.total, label: saved.label || '' };
-        els.label.textContent = els.bLabel.textContent = st.label;
+        setLabels();
         els.bSub.textContent = 'Recupero'; lastSec = -1;
         show(); tick(); startTick();
       } else if (saved) { st = null; persist(); }
@@ -285,7 +300,7 @@
       clearTimeout(doneTimer); finished = false; lastSec = -1;
       st = { end: Date.now() + sec * 1000, total: sec, label: opts.label || '' };
       persist();
-      els.label.textContent = els.bLabel.textContent = st.label;
+      setLabels();
       els.bSub.textContent = 'Recupero';
       ctx();   // sblocca l'audio durante il gesto utente
       try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { }

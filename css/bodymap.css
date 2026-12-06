@@ -1,8 +1,9 @@
-/* GymFlow - sagoma del corpo con i muscoli evidenziati (scritto dall'agente BODY) */
+/* GymFlow - sagoma del corpo con i muscoli evidenziati (prefisso bm-), card nello stile del sito v3 */
 
 /* ---------- Colori: rosso (chiaro / scuro), neutro opaco, linee ---------- */
 .bm-card, .bm-figs {
   --bm-red: #E5484D;
+  --bm-ease: cubic-bezier(.16, 1, .3, 1);
   --bm-base: color-mix(in srgb, var(--fg) 8%, var(--bg-elev));
   --bm-gap: var(--bg-elev);
   --bm-line: color-mix(in srgb, var(--fg) 24%, var(--bg-elev));
@@ -33,15 +34,19 @@ html[data-theme="dark"] .bm-dot.on { background: color-mix(in srgb, var(--bm-red
 
 /* ---------- Card ---------- */
 .bm-card {
+  position: relative;
   background: var(--bg-elev);
+  border: 1px solid var(--sep);
   border-radius: 24px;
   box-shadow: var(--card-shadow, var(--shadow));
-  padding: 20px 16px 18px;
+  padding: 18px 16px 16px;
   color: var(--fg);
 }
-.bm-head { padding: 0 4px; }
-.bm-title { font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.025em; margin: 0; }
-.bm-sub { margin: 3px 0 0; font-size: 14px; line-height: 1.35; color: var(--fg-2); overflow-wrap: anywhere; }
+.bm-head { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
+.bm-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; }
+/* pallino luminoso come le etichette dei widget del sito */
+.bm-title::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bm-red); box-shadow: 0 0 10px color-mix(in srgb, var(--bm-red) 70%, transparent); }
+.bm-sub { margin: 0; padding-left: 16px; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--fg-2); overflow-wrap: anywhere; }
 
 /* ---------- Sagome ---------- */
 .bm-figs {
@@ -61,13 +66,13 @@ html[data-theme="dark"] .bm-dot.on { background: color-mix(in srgb, var(--bm-red
 .bm-border { fill: none; stroke: color-mix(in srgb, var(--fg) 14%, var(--bm-base)); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .bm-m {
   fill: color-mix(in srgb, var(--bm-red) calc(var(--t, 0) * 100%), var(--bm-base));
-  transition: fill .6s ease var(--d, 0ms);
+  transition: fill .9s var(--bm-ease) var(--d, 0ms);
 }
 @supports not (fill: color-mix(in srgb, red 50%, blue)) { .bm-m.on { fill: var(--bm-red); } }
 
 /* legenda minima */
-.bm-scale { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--fg-2); }
-.bm-grad { display: block; width: 96px; height: 6px; border-radius: 3px;
+.bm-scale { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 8px 0 2px; font-size: 12px; font-weight: 500; color: var(--fg-2); }
+.bm-grad { display: block; width: 96px; height: 6px; border-radius: 999px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--bm-red) 30%, var(--bm-base)), var(--bm-red)); }
 .bm-sub[hidden] { display: none; }
 
@@ -93,7 +98,8 @@ html[data-theme="dark"] .bm-dot.on { background: color-mix(in srgb, var(--bm-red
   display: inline-flex; align-items: center; gap: 8px;
   min-height: 32px; padding: 0 13px 0 11px;
   border-radius: 999px;
-  background: var(--fill);
+  background: var(--bg-elev-2);
+  box-shadow: inset 0 0 0 1px var(--sep);
   color: var(--fg);
   font-size: 13.5px; font-weight: 600; letter-spacing: -.005em; line-height: 1;
   white-space: nowrap;

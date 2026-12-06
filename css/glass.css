@@ -1,28 +1,23 @@
 /* GymFlow — materiali traslucidi in stile iPhone (vetro smerigliato). Caricato per ultimo.
    Si disattiva con Profilo → Aspetto → Vetro (html[data-glass="off"]). */
 
+/* v3.0: stesso vetro dell'header del sito (blur 24 + saturate 1.8, anello 1px) */
 :root, html[data-theme="light"] {
-  --gl-bg: rgba(250, 250, 252, .56);
-  --gl-bg-strong: rgba(250, 250, 252, .70);
-  --gl-line: rgba(0, 0, 0, .10);
-  --gl-hi: rgba(255, 255, 255, .70);
-  --gl-blur: saturate(200%) blur(30px);
+  --gl-bg: rgba(255, 255, 255, .66);
+  --gl-bg-strong: rgba(255, 255, 255, .86);
+  --gl-line: rgba(0, 0, 0, .06);
+  --gl-hi: rgba(255, 255, 255, .7);
+  --gl-blur: blur(24px) saturate(1.8);
 }
 html[data-theme="dark"] {
-  --gl-bg: rgba(30, 31, 36, .54);
-  --gl-bg-strong: rgba(34, 35, 40, .68);
-  --gl-line: rgba(255, 255, 255, .12);
-  --gl-hi: rgba(255, 255, 255, .10);
-  --gl-blur: saturate(190%) blur(30px);
+  --gl-bg: rgba(28, 28, 30, .58);
+  --gl-bg-strong: rgba(22, 22, 24, .84);
+  --gl-line: rgba(255, 255, 255, .09);
+  --gl-hi: rgba(255, 255, 255, .06);
+  --gl-blur: blur(24px) saturate(1.8);
 }
 
-/* ---- barra in basso: il contenuto scorre sotto e si intravede ---- */
-html:not([data-glass="off"]) .tabbar {
-  background: var(--gl-bg) !important;
-  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
-  border-top: .5px solid var(--gl-line) !important;
-  box-shadow: inset 0 .5px 0 var(--gl-hi);
-}
+/* ---- barra in basso: la pillola è in css/modern.css (mobile); qui solo la sidebar desktop ---- */
 
 /* ---- sheet e menu: vetro che sfoca ciò che sta dietro ---- */
 html:not([data-glass="off"]) .sheet-backdrop.open { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); background: rgba(0, 0, 0, .26); }
@@ -38,22 +33,20 @@ html:not([data-glass="off"]) .toast {
   -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
 }
 html:not([data-glass="off"]) .livebar {
-  background: color-mix(in srgb, var(--accent) 76%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
-  box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .35);
-}
-html:not([data-glass="off"]) .rt-pill,
-html:not([data-glass="off"]) .rt-card {
-  background: var(--gl-bg-strong) !important;
+  background-color: color-mix(in srgb, var(--ink) 88%, transparent);
   -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
-  border: .5px solid var(--gl-line);
+}
+/* timer di recupero e header dell'allenamento: vetro come l'header del sito (la card del timer espanso resta piena: css/workout.css) */
+html:not([data-glass="off"]) .rt-pill {
+  background: var(--glass-strong, var(--gl-bg-strong));
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
 }
 html:not([data-glass="off"]) .wk-head {
-  background: var(--gl-bg) !important;
-  -webkit-backdrop-filter: var(--gl-blur); backdrop-filter: var(--gl-blur);
+  background: var(--glass-bg, var(--gl-bg));
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
 }
 
 /* ---- il tab attivo della sidebar su desktop resta leggibile ---- */
 @media (min-width: 900px) {
-  html:not([data-glass="off"]) .tabbar { border-top: 0 !important; border-right: .5px solid var(--gl-line); }
+  html:not([data-glass="off"]) .tabbar { border-top: 0 !important; }
 }

@@ -71,8 +71,9 @@
       });
       plot.append(h('div', { class: 'pb-axis', 'aria-hidden': 'true' }, h('span', { class: 'pb-tick lo' }, String(LO)), h('span', { class: 'pb-tick hi' }, String(HI))));
       card.append(plot);
-      const go = () => fills.forEach(([f, w]) => { f.style.width = w + '%'; });
-      if (animate) requestAnimationFrame(() => requestAnimationFrame(go)); else go();
+      // larghezza finale subito; la barra "cresce" scoprendosi con clip-path (angoli arrotondati intatti, come sul sito)
+      fills.forEach(([f, w]) => { f.style.width = w + '%'; });
+      if (animate) { plot.classList.add('pb-pre'); requestAnimationFrame(() => requestAnimationFrame(() => plot.classList.remove('pb-pre'))); }
     }
 
     if (missing.length) {

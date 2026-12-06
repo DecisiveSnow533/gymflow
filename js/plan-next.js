@@ -68,7 +68,7 @@
     }
     if (!next && !doneRow) return null;
 
-    const el = h('div', { class: 'pn-next plan-card' + (next ? '' : ' only-done') });
+    const el = h('div', { class: 'pn-next plan-card' + (next ? '' : ' only-done') }, h('span', { class: 'pn-glow', 'aria-hidden': 'true' }));
     if (doneRow) {
       el.append(h('div', { class: 'pn-done' },
         h('span', { class: 'pn-done-ic', html: App.icon('check', 14) }),
@@ -155,6 +155,13 @@
     return h('div', { class: 'pn-ring' + (reached ? ' reached' : '') }, svg, h('div', { class: 'pn-ring-c' }, center));
   }
 
+  /** ultime `n` settimane complete (dalla più vecchia a quella scorsa) + questa: true se l'obiettivo è stato raggiunto */
+  function lastWeeks(counts, goal, n) {
+    const out = [], mon = Store.startOfWeek(new Date());
+    for (let i = n - 1; i >= 0; i--) { const m = new Date(mon); m.setDate(m.getDate() - 7 * i); out.push((counts[Store.dayKey(m)] || 0) >= goal); }
+    return out;
+  }
+
   function goal() {
     if (!window.Store) return null;
     const g = goalValue();
@@ -166,19 +173,27 @@
     const center = reached
       ? h('span', { class: 'pn-ring-ok', html: App.icon('check', 26) })
       : h('span', { class: 'pn-ring-v' }, h('span', { class: 'pn-ring-n num' }, String(done)), h('span', { class: 'pn-ring-d num' }, '/' + g));
-    const el = h('div', {
+    const tile = h('div', {
       class: 'pn-goal plan-card' + (reached ? ' reached' : ''), role: 'button', tabindex: '0',
       'aria-label': `Obiettivo settimanale: ${done} di ${g}. Tocca per cambiarlo`,
       onClick: openGoalSheet, onKeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openGoalSheet(); } }
     },
-      ring(g ? done / g : 0, reached, center),
-      h('div', { class: 'pn-goal-main' },
+      h('div', { class: 'pn-goal-head' },
         h('div', { class: 'pn-goal-k' }, 'Obiettivo settimanale'),
-        h('div', { class: 'pn-goal-t' }, h('span', { class: 'num' }, `${done} di ${g}`), ' ' + (g === 1 ? 'allenamento' : 'allenamenti')),
-        h('div', { class: 'pn-goal-s' + (reached ? ' ok' : '') }, reached ? 'Obiettivo raggiunto!' : `Ancora ${left} per l’obiettivo`),
-        h('div', { class: 'pn-streak' + (streak ? ' on' : '') }, ic('flame', 14), h('span', {}, 'Settimane di fila con l’obiettivo: ', h('strong', { class: 'num' }, String(streak))))),
-      h('span', { class: 'pn-goal-chev', 'aria-hidden': 'true', html: App.icon('chevron-right', 18) }));
-    return el;
+        h('span', { class: 'pn-goal-chev', 'aria-hidden': 'true', html: App.icon('chevron-right', 16) })),
+      h('div', { class: 'pn-goal-row' },
+        ring(g ? done / g : 0, reached, center),
+        h('div', { class: 'pn-goal-main' },
+          h('div', { class: 'pn-goal-t' }, h('span', { class: 'num' }, `${done} di ${g}`)),
+          h('div', { class: 'pn-goal-s' + (reached ? ' ok' : '') }, reached ? 'Raggiunto!' : `Ancora ${left}`))),
+      h('div', { class: 'pn-pips', 'aria-hidden': 'true' }, Array.from({ length: g }, (_, i) => h('i', { class: i < done ? 'on' : '', style: '--i:' + i }))));
+    const weeks = lastWeeks(counts, g, 6);
+    const st = h('div', { class: 'pn-streak plan-card' + (streak ? ' on' : ''), role: 'img', 'aria-label': `Settimane di fila con l’obiettivo: ${streak}` },
+      h('div', { class: 'pn-streak-k' }, h('span', { class: 'pn-flame' }, ic('flame', 18)), h('span', {}, 'Di fila')),
+      h('div', { class: 'pn-streak-v' }, h('strong', { class: 'num' }, String(streak)), h('span', {}, streak === 1 ? 'settimana' : 'settimane')),
+      h('div', { class: 'pn-streak-s' }, 'con l’obiettivo raggiunto'),
+      h('div', { class: 'pn-weeks', 'aria-hidden': 'true' }, weeks.map((on, i) => h('i', { class: on ? 'on' : '', style: '--i:' + i }))));
+    return h('div', { class: 'pn-goal-grid' }, tile, st);
   }
 
   function openGoalSheet() {

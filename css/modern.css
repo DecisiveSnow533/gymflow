@@ -1,62 +1,62 @@
-/* GymFlow — v5 "moderno": navigazione flottante in vetro, sfondo con aloni, transizioni di pagina, token e classi condivise.
-   Caricato per ultimo. Proprietà: coordinatore (non modificare dalle viste). */
+/* GymFlow — v3.0 "live bento": navigazione a pillola di vetro (come l'header del sito), transizioni di pagina, token e classi condivise.
+   Parti generiche: agente A. Le viste possono toccare solo i blocchi col proprio prefisso. */
 
 /* =========================================================
-   Token condivisi (Revolut / Apple Fitness)
+   Token condivisi
    ========================================================= */
 :root {
-  --ink: #0B0C10;                 /* card "inchiostro": scura anche in tema chiaro */
-  --ink-2: #1A1B21;
-  --ink-fg: #FFFFFF;
-  --ink-fg-2: rgba(255, 255, 255, .64);
-  --ink-line: rgba(255, 255, 255, .10);
-  --pos: #0B7A37; --pos-bg: rgba(18, 161, 80, .14);      /* contrasto AA (≥4.5:1) anche a 12-13px */
-  --neg: #C42B36; --neg-bg: rgba(229, 72, 77, .13);
-  --glow: color-mix(in srgb, var(--accent) 42%, transparent);
-  --spring: cubic-bezier(.34, 1.35, .5, 1);
-  --card-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 28px rgba(16, 24, 40, .06);
-  --nav-glass: rgba(255, 255, 255, .58);
-  --nav-edge: rgba(255, 255, 255, .75);
-  --nav-pill: color-mix(in srgb, var(--accent) 14%, transparent);
-  --nav-shadow: 0 16px 40px rgba(16, 24, 40, .16), 0 2px 8px rgba(16, 24, 40, .06);
+  --ink: #0B0B0F;                 /* card "inchiostro": scura anche in tema chiaro */
+  --ink-2: #1C1C1E;
+  --ink-fg: #F5F5F7;
+  --ink-fg-2: rgba(245, 245, 247, .62);
+  --ink-line: rgba(255, 255, 255, .09);
+  --pos: #1E8E3E; --pos-bg: rgba(48, 209, 88, .14);      /* contrasto AA anche a 12-13px */
+  --neg: #D70015; --neg-bg: rgba(255, 69, 58, .12);
+  --glow: color-mix(in srgb, var(--accent) 45%, transparent);
+  --spring: cubic-bezier(.34, 1.3, .64, 1);
+  --card-shadow: var(--shadow);
+  --nav-glass: var(--glass-bg);
+  --nav-edge: var(--glass-ring);
+  --nav-pill: rgba(11, 11, 15, .07);          /* come il link attivo del sito: foreground al 7% */
+  --nav-shadow: 0 1px 1px rgba(0, 0, 0, .03), 0 14px 36px -14px rgba(0, 0, 0, .28);
 }
 html[data-theme="dark"] {
-  --ink: #101116; --ink-2: #1D1E25;
-  --pos: #4ADE80; --pos-bg: rgba(74, 222, 128, .16);
-  --neg: #FF7B82; --neg-bg: rgba(255, 123, 130, .16);
-  --card-shadow: none;
-  --nav-glass: rgba(40, 41, 48, .56);
-  --nav-edge: rgba(255, 255, 255, .13);
-  --nav-pill: rgba(255, 255, 255, .13);
-  --nav-shadow: 0 16px 40px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .3);
+  --ink: #141416; --ink-2: #1C1C1E;
+  --pos: #30D158; --pos-bg: rgba(48, 209, 88, .16);
+  --neg: #FF6961; --neg-bg: rgba(255, 69, 58, .16);
+  --card-shadow: var(--shadow);
+  --nav-pill: rgba(255, 255, 255, .10);
+  --nav-shadow: 0 16px 40px -16px rgba(0, 0, 0, .9);
 }
 
 /* classi di utilità condivise */
 .hero-dark {
   position: relative; overflow: hidden; isolation: isolate;
-  border-radius: 28px; padding: 22px; color: var(--ink-fg);
+  border-radius: var(--radius-lg, 28px); padding: 22px; color: var(--ink-fg);
   background: var(--ink);
   background-image:
     radial-gradient(120% 90% at 100% 0%, var(--glow), transparent 62%),
-    radial-gradient(80% 70% at 0% 110%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
-  box-shadow: 0 18px 40px rgba(11, 12, 16, .22);
+    radial-gradient(80% 70% at 0% 110%, color-mix(in srgb, var(--accent-2, var(--accent)) 24%, transparent), transparent 70%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 24px 50px -22px rgba(11, 11, 15, .55);
 }
-html[data-theme="dark"] .hero-dark { box-shadow: inset 0 0 0 1px var(--ink-line); }
+html[data-theme="dark"] .hero-dark { box-shadow: 0 0 0 1px rgba(255, 255, 255, .07), 0 30px 60px -30px rgba(0, 0, 0, .8); }
 .hero-dark .muted, .hero-dark .hd-sub { color: var(--ink-fg-2); }
-.big-num { font-size: 52px; line-height: 1; font-weight: 700; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.big-num small { font-size: 18px; font-weight: 600; letter-spacing: -.01em; opacity: .65; margin-left: 4px; }
-.delta { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; background: var(--fill); color: var(--fg-2); }
+.big-num { font-size: 52px; line-height: .95; font-weight: 700; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.big-num small { font-size: 18px; font-weight: 600; letter-spacing: -.02em; opacity: .6; margin-left: 4px; }
+.eyebrow { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; letter-spacing: -.005em; color: var(--accent-text, var(--accent)); text-transform: none; }
+.hero-dark .eyebrow { color: var(--accent-light, #fff); }
+.delta { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--fill); color: var(--fg-2); }
 .delta.up { background: var(--pos-bg); color: var(--pos); }
 .delta.down { background: var(--neg-bg); color: var(--neg); }
-.hero-dark .delta { background: rgba(255, 255, 255, .12); color: #fff; }
-.hero-dark .delta.up { background: rgba(60, 220, 130, .18); color: #5EE6A0; }
-.hero-dark .delta.down { background: rgba(255, 110, 115, .18); color: #FF8A8E; }
-.pills { display: inline-flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--fill); }
-.pills > button { border: 0; background: none; color: var(--fg-2); font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: background .25s var(--spring), color .2s; -webkit-tap-highlight-color: transparent; }
-.pills > button.active { background: var(--bg-elev); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
-.hero-dark .pills { background: rgba(255, 255, 255, .10); }
-.hero-dark .pills > button { color: rgba(255, 255, 255, .68); }
-.hero-dark .pills > button.active { background: #fff; color: #0B0C10; }
+.hero-dark .delta { background: rgba(255, 255, 255, .10); color: #fff; }
+.hero-dark .delta.up { background: rgba(48, 209, 88, .18); color: #4CE07A; }
+.hero-dark .delta.down { background: rgba(255, 69, 58, .18); color: #FF7A72; }
+.pills { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--fill); }
+.pills > button { border: 0; background: none; color: var(--fg-2); font: inherit; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; padding: 7px 13px; border-radius: 999px; cursor: pointer; transition: background-color .3s var(--ease), color .2s, box-shadow .3s; -webkit-tap-highlight-color: transparent; }
+.pills > button.active { background: var(--seg-active); color: var(--fg); box-shadow: var(--shadow-thumb); }
+.hero-dark .pills { background: rgba(255, 255, 255, .08); }
+.hero-dark .pills > button { color: rgba(255, 255, 255, .62); }
+.hero-dark .pills > button.active { background: rgba(255, 255, 255, .92); color: #0B0B0F; }
 
 /* =========================================================
    Sfondo con aloni: dà al vetro qualcosa da sfocare
@@ -64,58 +64,61 @@ html[data-theme="dark"] .hero-dark { box-shadow: inset 0 0 0 1px var(--ink-line)
 #ambient {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(70% 38% at 100% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%),
-    radial-gradient(60% 34% at 0% 100%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 74%);
+    radial-gradient(70% 36% at 100% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
+    radial-gradient(60% 30% at 0% 100%, color-mix(in srgb, var(--accent-2, var(--accent)) 7%, transparent), transparent 74%);
 }
 html[data-theme="dark"] #ambient {
   background:
-    radial-gradient(70% 38% at 100% 0%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%),
-    radial-gradient(60% 34% at 0% 100%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 74%);
+    radial-gradient(70% 36% at 100% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%),
+    radial-gradient(60% 30% at 0% 100%, color-mix(in srgb, var(--accent-2, var(--accent)) 11%, transparent), transparent 74%);
 }
 
 /* =========================================================
    Barra di navigazione flottante in vetro (mobile)
    ========================================================= */
 @media (max-width: 899px) {
-  :root { --tabbar-h: 96px; }
+  /* pillola di vetro sospesa, centrata, come la nav del sito (h 60, raggio pieno, anello 1px) */
+  :root { --tabbar-h: 88px; --nav-w: min(calc(100vw - 32px), 360px); }
   .tabbar {
     position: fixed !important; top: auto !important;
-    left: 14px !important; right: 14px !important; width: auto !important;
-    bottom: calc(var(--safe-b, 0px) + 12px) !important; height: 66px !important;
-    padding: 6px !important; margin: 0 !important;
+    left: calc((100% - var(--nav-w)) / 2) !important; right: auto !important; width: var(--nav-w) !important;
+    bottom: calc(var(--safe-b, 0px) + 14px) !important; height: 60px !important;
+    padding: 5px !important; margin: 0 !important;
     display: flex !important; align-items: stretch; gap: 0;
-    border-radius: 34px !important;
-    background: var(--nav-glass) !important;
-    -webkit-backdrop-filter: blur(26px) saturate(220%) !important; backdrop-filter: blur(26px) saturate(220%) !important;
-    border: 1px solid var(--nav-edge) !important;
-    box-shadow: var(--nav-shadow), inset 0 1px 0 var(--nav-edge) !important;
+    border: 0 !important; border-radius: 999px !important;
+    background: var(--glass-bg) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.8) !important; backdrop-filter: blur(24px) saturate(1.8) !important;
+    box-shadow: inset 0 0 0 1px var(--glass-ring), inset 0 1px 0 rgba(255, 255, 255, .05), var(--nav-shadow) !important;
     z-index: 70;
   }
-  /* pillola che scivola sotto la tab attiva (con rimbalzo morbido) */
+  html[data-glass="off"] .tabbar { background: var(--bg-elev) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  /* indicatore attivo: pillola (foreground al 7%) che scivola sotto la tab attiva */
   .tabbar::before {
-    content: ''; position: absolute; top: 6px; bottom: 6px; left: 6px;
-    width: calc((100% - 12px) / var(--n, 4)); border-radius: 28px;
+    content: ''; position: absolute; top: 5px; bottom: 5px; left: 5px;
+    width: calc((100% - 10px) / var(--n, 4)); border-radius: 999px;
     background: var(--nav-pill);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent);
     transform: translateX(calc(var(--i, 0) * 100%));
-    transition: transform .55s var(--spring), opacity .2s;
+    transition: transform .6s var(--spring), opacity .2s;
   }
   .tabbar.no-active::before { opacity: 0; }
   .tab {
     position: relative; z-index: 1; flex: 1 1 0; min-width: 0;
     display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    background: none !important; border-radius: 28px; color: var(--fg-2);
-    transition: color .25s, transform .2s var(--spring);
+    background: none !important; border-radius: 999px; color: var(--fg-2);
+    transition: color .25s, transform .3s var(--spring);
   }
-  .tab:active { transform: scale(.92); }
+  .tab:active { transform: scale(.9); }
   .tab .tab-icon { display: grid; place-items: center; }
   .tab .tab-icon svg { width: 24px; height: 24px; stroke-width: 1.7; }
-  .tab .tab-label { font-size: 10.5px; font-weight: 650; letter-spacing: .01em; }
+  .tab .tab-label { font-size: 10.5px; font-weight: 600; letter-spacing: 0; }
   .tab.active { color: var(--accent-text, var(--accent)); }
+  /* puntino accent sotto l'icona attiva */
+  .tab::after { content: ''; position: absolute; left: 50%; bottom: 7px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; opacity: 0; transform: scale(0); transition: opacity .2s, transform .4s var(--spring); }
+  .tab.active::after { opacity: 1; transform: none; }
   .tab.active .tab-icon { animation: gf-tab-pop .5s var(--spring); }
-  @keyframes gf-tab-pop { 0% { transform: scale(.78) translateY(2px); } 100% { transform: none; } }
+  @keyframes gf-tab-pop { 0% { transform: scale(.8) translateY(2px); } 100% { transform: none; } }
   /* barra "allenamento in corso" sopra la capsula */
-  .livebar { bottom: calc(var(--safe-b, 0px) + 12px + 66px + 10px) !important; }
+  .livebar { bottom: calc(var(--safe-b, 0px) + 14px + 60px + 10px) !important; }
   /* schermate a tutto schermo: niente tab bar (deve battere il display:flex !important sopra) */
   body[data-view="workout"] .tabbar,
   body[data-view="welcome"] .tabbar { display: none !important; }
@@ -195,10 +198,8 @@ html { overscroll-behavior-y: none; }
   .tab .tab-label { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 }
 @media (max-width: 899px) {
-  .tabbar { height: 60px !important; }
   .tab { gap: 0; }
-  .tab .tab-icon svg { width: 27px; height: 27px; stroke-width: 1.7; }
-  .tabbar::before { border-radius: 26px; }
-  :root { --tabbar-h: 90px; }
-  .livebar { bottom: calc(var(--safe-b, 0px) + 12px + 60px + 10px) !important; }
+  .tab .tab-icon { transition: transform .4s var(--spring); }
+  .tab.active .tab-icon { transform: translateY(-2px); }
+  .tab .tab-icon svg { width: 25px; height: 25px; stroke-width: 1.7; }
 }

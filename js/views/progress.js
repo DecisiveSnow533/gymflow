@@ -1,5 +1,6 @@
-/* GymFlow — vista Progressi v5 "moderno" (stile Revolut / Apple Fitness): hero scura con grafico ad area e scrub, tessere 2x2 con sparkline,
-   record, muscoli, costanza, peso. Tab: Panoramica · Esercizi · Storico. Espone anche window.GFProgress (usato dalla Home). */
+/* GymFlow — vista Progressi v3 (stile del sito): card "Carico totale" con numero grande, chip delta e grafico che si disegna,
+   tessere bento con sparkline, record col trofeo arancio, muscoli a barre, giorni di allenamento, peso.
+   Tab: Panoramica · Esercizi · Storico. Espone anche window.GFProgress (usato dalla Home). */
 (function () {
   const h = App.h, fmt = App.fmt;
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -37,7 +38,7 @@
   // ---------- componenti condivisi ----------
   const ic = (n, s) => h('span', { class: 'icon', html: App.icon(n, s || 20) });
   /** squircle 40px con icona lineare (stile Revolut) */
-  const circ = (n, cls) => h('span', { class: 'prog-ic' + (cls ? ' ' + cls : '') }, ic(n, cls === 'lg' ? 24 : 20));
+  const circ = (n, cls) => h('span', { class: 'prog-ic' + (cls ? ' ' + cls : '') }, ic(n, /\blg\b/.test(cls || '') ? 24 : n === 'trophy' ? 18 : 20));
   /** tag con trophy sottile */
   const tag = label => h('span', { class: 'prog-tag' }, ic('trophy', 12), label);
   /** sezione: titolo 20/700 (+ extra a destra) e contenuto */
@@ -52,10 +53,10 @@
     cancelAnimationFrame(el._raf);
     const from = el._cu == null ? 0 : el._cu;
     if (animate === false || reduced() || from === to) { el.innerHTML = render(to); el._cu = to; return; }
-    const t0 = performance.now(), D = dur || 600;
+    const t0 = performance.now(), D = dur || 900;
     el.innerHTML = render(from);
     const step = now => {
-      const p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 3), v = from + (to - from) * e;
+      const p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 4), v = from + (to - from) * e;
       el._cu = p < 1 ? v : to;
       el.innerHTML = render(p < 1 ? v : to);
       if (p < 1 && el.isConnected) el._raf = requestAnimationFrame(step); else el._cu = to;
@@ -86,13 +87,18 @@
     const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
       circ('dumbbell'),
       h('div', { class: 'prog-row-main' },
-        h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' + (s.prs && s.prs.length ? ' one' : '') }, s.name || 'Allenamento'), s.prs && s.prs.length ? tag('Record') : null),
+        h('div', { class: 'prog-row-title' }, h('i', { class: 'prog-row-dot', 'aria-hidden': 'true', style: { background: routineColor(s) } }), h('span', { class: 'prog-row-name' + (s.prs && s.prs.length ? ' one' : '') }, s.name || 'Allenamento'), s.prs && s.prs.length ? tag('Record') : null),
         h('div', { class: 'prog-row-sub' }, h('span', {}, `${relDate(s.date)} · ${fmt.dur(s.durationSec || 0)}`))),
       h('div', { class: 'prog-row-tr' }, h('span', { class: 'num prog-row-val' }, vol(sessionVol(s))), h('span', { class: 'icon prog-chev', html: App.icon('chevron-right', 16) })));
     const go = () => (onTap || sessionSheet)(s);
     row.addEventListener('click', go);
     row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     return row;
+  }
+
+  function routineColor(s) {
+    const r = s.routineId && (Store.state.routines || []).find(x => x.id === s.routineId);
+    return (r && r.color) || 'var(--accent)';
   }
 
   // Il dettaglio di un allenamento ora è il riepilogo completo (stessa schermata di fine allenamento, con le percentuali)
@@ -192,7 +198,7 @@
   const PERIODS = [['1S', '1S'], ['1M', '1M'], ['3M', '3M'], ['all', 'Tutto']];
   const timeRender = v => v >= 60 ? num(v / 60, 1) + '<small>h</small>' : Math.round(v) + '<small>min</small>';
   const METRICS = {
-    load: { tab: 'Carico', long: 'Carico totale', render: v => (v >= 10000 ? num(v / 1000, 1) + 'k' : num(v, 0)) + `<small>${Store.unit()}</small>` },
+    load: { tab: 'Carico', long: 'Carico totale', render: v => (v >= 1000000 ? num(v / 1000, 0) + 'k' : num(v, 0)) + `<small>${Store.unit()}</small>` },
     count: { tab: 'Allenamenti', long: 'Allenamenti', render: v => Math.round(v) + `<small>${Math.round(v) === 1 ? 'allenamento' : 'allenamenti'}</small>` },
     time: { tab: 'Tempo', long: 'Tempo in palestra', render: timeRender }
   };
@@ -228,27 +234,33 @@
     return { n, b, start, buckets, cur, prev: pid === 'all' ? null : prev, sessions: inWin };
   }
 
-  // ---------- hero con grafico principale ----------
+  // ---------- card principale (come "Carico totale" del sito) ----------
+  /** etichetta col pallino luminoso + sottotitolo, controllo a destra, numero grande + delta, grafico, piede */
+  function heroCard(o) {
+    return h('div', { class: 'prog-card prog-hero' },
+      h('div', { class: 'prog-hero-head' },
+        h('div', { class: 'prog-hero-titles' }, h('div', { class: 'prog-hero-labrow' }, h('i', { class: 'prog-hero-dot', 'aria-hidden': 'true' }), o.labEl), o.subEl),
+        o.aside || null),
+      h('div', { class: 'prog-hero-numrow' }, o.numEl, o.deltaBox),
+      o.chartEl, o.foot || null);
+  }
+
   function buildHero(st) {
     const labEl = h('span', { class: 'prog-hero-lab' });
-    const subEl = h('span', { class: 'hd-sub prog-hero-sub' });
+    const subEl = h('span', { class: 'prog-hero-sub' });
     const numEl = h('div', { class: 'big-num prog-hero-num' });
     const deltaBox = h('div', { class: 'prog-hero-delta' });
     const chartEl = h('div', { class: 'prog-hero-chart' });
     const chips = Object.keys(METRICS).map(k => h('button', { type: 'button', class: 'prog-mchip', 'data-k': k, onClick: () => { if (lastMetric !== k) { lastMetric = k; numEl._cu = null; update(true); } } }, METRICS[k].tab));
     const pills = h('div', { class: 'pills prog-hero-pills' }, PERIODS.map(([id, l]) =>
       h('button', { type: 'button', 'data-p': id, onClick: () => { if (st.period !== id) { st.period = lastPeriod = id; update(true); st.onPeriod(); } } }, l)));
-    const el = h('div', { class: 'hero-dark prog-hero' },
-      h('div', { class: 'prog-hero-head' }, labEl, subEl),
-      h('div', { class: 'prog-hero-numrow' }, numEl, deltaBox),
-      h('div', { class: 'prog-mchips' }, chips),
-      chartEl, pills);
+    const el = heroCard({ labEl, subEl, numEl, deltaBox, chartEl, aside: pills, foot: h('div', { class: 'prog-mchips', role: 'group', 'aria-label': 'Cosa mostrare' }, chips) });
 
     function update(animate) {
       const M = METRICS[lastMetric], A = analyze(st.period);
       st.A = A;
-      chips.forEach(c => c.classList.toggle('active', c.dataset.k === lastMetric));
-      pills.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.p === st.period));
+      chips.forEach(c => { const on = c.dataset.k === lastMetric; c.classList.toggle('active', on); c.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      pills.querySelectorAll('button').forEach(b => { const on = b.dataset.p === st.period; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       const total = A.cur[lastMetric], prev = A.prev ? A.prev[lastMetric] : null;
       const sub = A.cur.count ? PER[st.period].name : 'Nessun allenamento ' + PER[st.period].name.replace('ultimi', 'negli ultimi').replace('dall\'inizio', 'ancora');
       labEl.textContent = M.long; subEl.textContent = sub;
@@ -256,10 +268,10 @@
       deltaBox.style.visibility = '';
       deltaBox.replaceChildren();
       const dEl = deltaPct(total, prev);
-      if (dEl) deltaBox.append(dEl, h('span', { class: 'hd-sub prog-vs' }, PER[st.period].vs));
+      if (dEl) deltaBox.append(dEl, h('span', { class: 'prog-vs' }, PER[st.period].vs));
       const data = A.buckets.map(b => ({ x: b.d0, y: b[lastMetric], label: b.label }));
       Charts.area(chartEl, data, {
-        dark: true, zero: true, height: 196, animate, format: v => plain(M.render(v)),
+        zero: true, height: 200, animate, format: v => plain(M.render(v)),
         xFormat: d => dayShort(d),
         onScrub: p => {
           if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); labEl.textContent = p.label; subEl.textContent = M.long; deltaBox.style.visibility = 'hidden'; }
@@ -272,8 +284,8 @@
 
   // ---------- due tessere affiancate (allenamenti e tempo sono già nel grafico principale) ----------
   const STAT_DEFS = [
-    { key: 'sets', label: 'Serie totali' },
-    { key: 'prs', label: 'Record' }
+    { key: 'sets', label: 'Serie totali', icon: 'list', tone: '' },
+    { key: 'prs', label: 'Record', icon: 'trophy', tone: 'gold', color: 'var(--warning)' }
   ];
   const countRender = v => String(Math.round(v));
   /** foglio con il grafico di una statistica (Serie totali, Record) e scelta del periodo */
@@ -312,8 +324,8 @@
   function buildStats(st) {
     const cards = STAT_DEFS.map(d => {
       const num_ = h('div', { class: 'prog-stat-val' }), delta = h('div', { class: 'prog-stat-delta' }), sp = h('div', { class: 'prog-spark' });
-      const el = h('div', { class: 'prog-card prog-stat', role: 'button', tabindex: '0', 'aria-label': d.label + ': apri il grafico' },
-        h('div', { class: 'prog-stat-top' }, delta),
+      const el = h('div', { class: 'prog-card prog-stat' + (d.tone ? ' ' + d.tone : ''), role: 'button', tabindex: '0', 'aria-label': d.label + ': apri il grafico' },
+        h('div', { class: 'prog-stat-top' }, circ(d.icon, 'sm' + (d.tone ? ' ' + d.tone : '')), delta),
         h('div', { class: 'prog-stat-main' }, num_, h('div', { class: 'prog-stat-lab' }, d.label, h('span', { html: App.icon('chevron-right', 14) }))), sp);
       const open = () => { App.haptic && App.haptic(6); statSheet(d, st && st.period); };
       el.addEventListener('click', open);
@@ -328,7 +340,7 @@
         c.delta.replaceChildren();
         const dEl = A.prev ? deltaPct(A.cur[k], A.prev[k]) : null;
         if (dEl) c.delta.append(dEl);
-        Charts.spark(c.sp, A.buckets.map(b => b[k]), { height: 38, zero: true, animate });
+        Charts.spark(c.sp, A.buckets.map(b => b[k]), { height: 38, zero: true, animate, color: c.d.color });
       });
     }
     return { el, update };
@@ -364,10 +376,10 @@
     let wrap;
     const link = all.length ? h('button', { class: 'prog-link', type: 'button', onClick: () => wrap.dispatchEvent(new CustomEvent('prog-tab', { bubbles: true, detail: { tab: 'exercises' } })) }, 'Vedi tutti') : null;
     if (!rows.length) { wrap = sect('Record', link, h('div', { class: 'prog-card' }, h('p', { class: 'prog-sect-empty' }, 'Il tuo primo allenamento stabilirà i tuoi primi record.'))); return wrap; }
-    wrap = sect('Record', link, h('div', { class: 'prog-list' }, rows.map(o => {
+    wrap = sect('Record', link, h('div', { class: 'prog-list with-ic' }, rows.map(o => {
       const ex = Store.exercise(o.id);
       const row = h('div', { class: 'prog-row', role: 'button', tabindex: '0' },
-        circ('trophy'),
+        circ('trophy', 'gold'),
         h('div', { class: 'prog-row-main' },
           h('div', { class: 'prog-row-title' }, h('span', { class: 'prog-row-name' }, ex.name)),
           h('div', { class: 'prog-row-sub' }, h('span', {}, o.t ? 'A tempo' : o.bw ? 'Corpo libero' : 'Forza stimata ' + num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit()))),
@@ -520,24 +532,22 @@
 
     // hero
     const labEl = h('span', { class: 'prog-hero-lab' });
-    const subEl = h('span', { class: 'hd-sub prog-hero-sub' }, `${chrono.length} ${chrono.length === 1 ? 'sessione' : 'sessioni'}`);
+    const subEl = h('span', { class: 'prog-hero-sub' }, `${chrono.length} ${chrono.length === 1 ? 'sessione' : 'sessioni'}`);
     const numEl = h('div', { class: 'big-num prog-hero-num' });
     const deltaBox = h('div', { class: 'prog-hero-delta' });
     const chartEl = h('div', { class: 'prog-hero-chart' });
-    const pills = useReps ? null : h('div', { class: 'pills prog-hero-pills' }, Object.keys(SER).map(k => h('button', { type: 'button', 'data-k': k, onClick: () => { if (key !== k) { key = lastExMetric = k; upd(true); } } }, SER[k].tab)));
-    box.append(h('div', { class: 'hero-dark prog-hero' },
-      h('div', { class: 'prog-hero-head' }, labEl, subEl),
-      h('div', { class: 'prog-hero-numrow' }, numEl, deltaBox), chartEl, pills));
+    const pills = useReps ? null : h('div', { class: 'prog-mchips', role: 'group', 'aria-label': 'Cosa mostrare' }, Object.keys(SER).map(k => h('button', { type: 'button', class: 'prog-mchip', 'data-k': k, onClick: () => { if (key !== k) { key = lastExMetric = k; upd(true); } } }, SER[k].tab)));
+    box.append(heroCard({ labEl, subEl, numEl, deltaBox, chartEl, foot: pills }));
     function upd(anim) {
       const M = SER[key], ys = chrono.map(M.get), last = ys[ys.length - 1];
-      if (pills) pills.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.k === key));
+      if (pills) pills.querySelectorAll('button').forEach(b => { const on = b.dataset.k === key; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       labEl.textContent = M.tab;
       countUp(numEl, last, M.render, anim);
       deltaBox.style.visibility = ''; deltaBox.replaceChildren();
       const dEl = ys.length > 1 ? deltaPct(last, ys[0]) : null;
-      if (dEl) deltaBox.append(dEl, h('span', { class: 'hd-sub prog-vs' }, 'dalla prima volta'));
+      if (dEl) deltaBox.append(dEl, h('span', { class: 'prog-vs' }, 'dalla prima volta'));
       Charts.area(chartEl, chrono.map((c, i) => ({ x: new Date(c.date), y: ys[i], label: cap(fmt.date(c.date, { day: 'numeric', month: 'long', year: 'numeric' })) })), {
-        dark: true, height: 190, animate: anim, format: v => plain(M.render(v)),
+        height: 196, animate: anim, format: v => plain(M.render(v)),
         onScrub: p => {
           if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); deltaBox.style.visibility = 'hidden'; }
           else { deltaBox.style.visibility = ''; countUp(numEl, last, M.render, true, 350); }
@@ -556,12 +566,12 @@
       if (!bestV || v > bestV.val) bestV = { val: v, date: x.date, w: t.weight, reps: t.reps };
     }));
     const dshort = d => fmt.date(d, { day: 'numeric', month: 'short', year: '2-digit' }).replace('.', '');
-    const rec = (icon, label, value, sub) => h('div', { class: 'prog-rec' },
-      circ(icon), h('div', { class: 'prog-rec-lab' }, label), h('div', { class: 'prog-rec-val num' }, value), h('div', { class: 'prog-rec-sub' }, sub));
+    const rec = (icon, label, value, sub, tone) => h('div', { class: 'prog-rec' + (tone ? ' ' + tone : '') },
+      circ(icon, 'sm' + (tone ? ' ' + tone : '')), h('div', { class: 'prog-rec-lab' }, label), h('div', { class: 'prog-rec-val num' }, value), h('div', { class: 'prog-rec-sub' }, sub));
     if (!useReps && bestW) {
       box.append(sect('Record', null,
-        h('div', { class: 'prog-card prog-recs' },
-          rec('dumbbell', 'Più pesante', WUc(bestW.val), `× ${bestW.reps} · ${dshort(bestW.date)}`),
+        h('div', { class: 'prog-recs' },
+          rec('trophy', 'Più pesante', WUc(bestW.val), `× ${bestW.reps} · ${dshort(bestW.date)}`, 'gold'),
           rec('bolt', 'Forza stimata', WUc(bestE.val), dshort(bestE.date)),
           rec('target', 'Miglior serie', `${Store.toDisplay(bestV.w) >= 100000 ? num(Store.toDisplay(bestV.w) / 1000, 1) + 'k' : W(bestV.w)} × ${bestV.reps}`, `${WUc(bestV.val)} · ${dshort(bestV.date)}`))));
     }
