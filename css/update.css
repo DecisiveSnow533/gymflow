@@ -1,79 +1,57 @@
-/* GymFlow — pop-up di aggiornamento: vetro liquido su uno sfondo appena opaco/sfocato (si capisce che dietro c'è l'app, ma non si legge). */
+/* GymFlow — pop-up "Aggiornamento disponibile" v4.0 (prefisso upd-).
+   Elemento flottante = vetro del core (.glass-strong sulla card). Su telefono è una card che sale dal basso,
+   staccata dai bordi; su schermi larghi è centrata. Note di rilascio in un riquadro leggibile, un solo pulsante primario. */
 .upd-backdrop {
   position: fixed; inset: 0; z-index: 250;
-  display: grid; place-items: center;
-  padding: calc(var(--safe-t, 0px) + 20px) calc(var(--safe-r, 0px) + 24px) calc(var(--safe-b, 0px) + 20px) calc(var(--safe-l, 0px) + 24px);
-  background: rgba(10, 12, 20, 0);
-  -webkit-backdrop-filter: blur(0px) saturate(100%); backdrop-filter: blur(0px) saturate(100%);
-  transition: background .45s ease, backdrop-filter .45s ease, -webkit-backdrop-filter .45s ease;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px);
+  background: transparent;
+  transition: background-color .3s ease-out;
 }
-.upd-backdrop.open {
-  background: rgba(10, 12, 20, .30);
-  -webkit-backdrop-filter: blur(14px) saturate(130%); backdrop-filter: blur(14px) saturate(130%);
-}
-html[data-theme="dark"] .upd-backdrop.open { background: rgba(0, 0, 0, .42); }
+.upd-backdrop.open { background: var(--backdrop); }
 
 .upd-card {
-  --upd-bg: rgba(255, 255, 255, .56);
-  --upd-edge: rgba(255, 255, 255, .72);
-  --upd-text: #1D1D1F;
-  --upd-text2: rgba(29, 29, 31, .66);
-  position: relative; overflow: hidden; isolation: isolate;
-  width: min(100%, 340px); padding: 26px 22px 18px;
-  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px;
-  color: var(--upd-text); border-radius: 32px;
-  background: var(--upd-bg);
-  -webkit-backdrop-filter: blur(38px) saturate(200%); backdrop-filter: blur(38px) saturate(200%);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .28), 0 2px 10px rgba(0, 0, 0, .10), inset 0 0 0 1px var(--upd-edge), inset 0 1.5px 0 rgba(255, 255, 255, .9);
-  opacity: 0; transform: translateY(18px) scale(.9);
-  transition: opacity .35s ease, transform .55s cubic-bezier(.34, 1.4, .5, 1);
-}
-html[data-theme="dark"] .upd-card {
-  --upd-bg: rgba(44, 45, 52, .50); --upd-edge: rgba(255, 255, 255, .16); --upd-text: #F5F5F7; --upd-text2: rgba(245, 245, 247, .68);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), inset 0 0 0 1px var(--upd-edge), inset 0 1.5px 0 rgba(255, 255, 255, .22);
+  position: relative; isolation: isolate;
+  display: flex; flex-direction: column; gap: 18px;
+  width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  padding: 22px 20px 14px;
+  border-radius: var(--radius-lg);
+  opacity: 0; transform: translateY(40px) scale(.98);
+  transition: opacity .25s ease-out, transform .55s var(--spring-soft);
 }
 .upd-backdrop.open .upd-card { opacity: 1; transform: none; }
-/* riflesso diagonale tipico del vetro liquido */
-.upd-sheen {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .10) 34%, rgba(255, 255, 255, 0) 58%),
-    radial-gradient(120% 70% at 100% 100%, color-mix(in srgb, var(--accent, #0A84FF) 18%, transparent), transparent 70%);
+
+.upd-head { display: flex; align-items: center; gap: 14px; }
+.upd-logo { flex: none; width: 52px; height: 52px; color: var(--accent); filter: drop-shadow(0 6px 14px rgba(var(--accent-rgb), .28)); }
+.upd-logo svg { width: 100%; height: 100%; }
+.upd-head-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.upd-title { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; color: var(--fg); }
+.upd-text { margin: 0; font-size: 14.5px; line-height: 1.4; color: var(--fg-2); }
+
+.upd-notes { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--fill); }
+.upd-notes-t { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--fg-2); }
+.upd-notes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.upd-notes li { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.4; color: var(--fg); letter-spacing: -.01em; }
+.upd-li-ic { flex: none; display: grid; place-items: center; width: 16px; height: 21px; color: var(--accent-text); }
+.upd-li-ic svg { width: 16px; height: 16px; stroke-width: 2.2; }
+
+.upd-actions { display: flex; flex-direction: column; gap: 4px; }
+.upd-actions .btn { min-height: 52px; }
+.upd-go:disabled { opacity: .7; }
+
+/* schermi larghi e alti: finestra centrata */
+@media (min-width: 700px) and (min-height: 501px) {
+  .upd-backdrop { align-items: center; }
+  .upd-card { padding: 26px 24px 16px; transform: translateY(14px) scale(.96); transition: opacity .2s ease-out, transform .5s var(--spring); }
 }
-html[data-theme="dark"] .upd-sheen {
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, .20) 0%, rgba(255, 255, 255, .04) 34%, rgba(255, 255, 255, 0) 58%),
-    radial-gradient(120% 70% at 100% 100%, color-mix(in srgb, var(--accent, #0A84FF) 26%, transparent), transparent 70%);
+/* orizzontale su telefono: centrata, compatta, pulsanti in riga */
+@media (max-height: 500px) {
+  .upd-backdrop { align-items: center; padding-top: calc(var(--safe-t) + 8px); padding-bottom: calc(var(--safe-b) + 8px); }
+  .upd-card { max-width: 560px; gap: 12px; padding: 16px 18px 12px; }
+  .upd-logo { width: 42px; height: 42px; }
+  .upd-notes { padding: 10px 14px; }
+  .upd-notes li { font-size: 14px; }
+  .upd-actions { flex-direction: row-reverse; gap: 8px; }
+  .upd-actions .btn { flex: 1; min-height: 46px; }
 }
-.upd-logo {
-  width: 64px; height: 64px; border-radius: 19px; display: grid; place-items: center; margin-bottom: 4px;
-  /* logo nel colore scelto dall'utente */
-  color: var(--accent-fg, #fff);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--accent, #0A84FF) 72%, #fff), var(--accent, #0A84FF) 55%, color-mix(in srgb, var(--accent, #0A84FF) 82%, #000));
-  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent, #0A84FF) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .45);
-}
-.upd-logo svg { width: 36px; height: 36px; }
-.upd-title { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 700; letter-spacing: -.025em; }
-.upd-text { margin: 0; font-size: 15px; line-height: 1.4; color: var(--upd-text2); text-wrap: balance; }
-.upd-notes { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; width: 100%; text-align: left; }
-.upd-notes li { position: relative; padding-left: 16px; font-size: 13.5px; line-height: 1.35; color: var(--upd-text2); }
-.upd-notes li::before { content: ''; position: absolute; left: 3px; top: .55em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent, #0A84FF); }
-.upd-actions { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.upd-btn {
-  width: 100%; min-height: 50px; border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 650; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(.34, 1.4, .5, 1), opacity .2s;
-}
-.upd-btn:active { transform: scale(.97); opacity: .9; }
-.upd-btn.primary { color: var(--accent-fg, #fff); background: var(--accent, #0A84FF); box-shadow: 0 8px 20px color-mix(in srgb, var(--accent, #0A84FF) 38%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35); }
-.upd-btn.primary[disabled] { opacity: .7; }
-.upd-btn.ghost { color: var(--upd-text); background: rgba(120, 120, 128, .16); }
-html[data-theme="dark"] .upd-btn.ghost { background: rgba(255, 255, 255, .12); }
-.upd-btn:focus-visible { outline: 2px solid var(--accent, #0A84FF); outline-offset: 2px; }
-@media (max-height: 460px) and (orientation: landscape) {
-  .upd-card { flex-direction: row; flex-wrap: wrap; width: min(100%, 560px); text-align: left; align-items: center; padding: 16px 20px; }
-  .upd-logo { margin: 0 6px 0 0; width: 52px; height: 52px; }
-  .upd-title, .upd-text { flex: 1 1 60%; }
-  .upd-notes { display: none; }
-  .upd-actions { flex-direction: row; margin-top: 4px; }
-}
-@media (prefers-reduced-motion: reduce) { .upd-backdrop, .upd-card, .upd-btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .upd-backdrop, .upd-card { transition: none; } }

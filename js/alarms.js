@@ -96,11 +96,11 @@
     clearTimeout(bannerTimer);
     const { h, icon } = App;
     const close = () => { b.classList.remove('show'); setTimeout(() => b.remove(), 300); };
-    const b = h('div', { class: 'plan-alarm-banner', role: 'alert' },
-      h('span', { class: 'plan-alarm-ico', html: icon('bell', 22) }),
+    const b = h('div', { class: 'plan-alarm-banner glass-strong', role: 'alert' },
+      h('span', { class: 'plan-alarm-ico', html: icon('bell', 18) }),
       h('div', { class: 'plan-alarm-txt' }, h('strong', {}, msg.title), h('span', {}, msg.body)),
       h('button', { class: 'btn primary sm', type: 'button', onClick: () => { close(); App.navigate('workout', { routineId: routine.id }); } }, 'Inizia'),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Chiudi', onClick: close, html: icon('x', 18) }));
+      h('button', { class: 'icon-btn plan-alarm-x', type: 'button', 'aria-label': 'Chiudi', onClick: close, html: icon('x', 18) }));
     root.append(b);
     requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('show')));
     bannerTimer = setTimeout(close, 60000);

@@ -1,4 +1,4 @@
-/* GymFlow — controllo aggiornamenti + pop-up "Aggiorna ora / Più tardi" (vetro liquido, sfondo appena opaco).
+/* GymFlow — controllo aggiornamenti + pop-up "Aggiorna ora / Più tardi" (v4.0: vetro del core, note di rilascio leggibili).
    - App Android: confronta App.VERSION con l'ultima release su GitHub; "Aggiorna ora" apre il download (APK se allegato, altrimenti la pagina della release).
    - Sito / PWA (iPhone, browser): confronta App.VERSION con version.json del sito; "Aggiorna ora" svuota la cache offline e ricarica
      (i dati dell'utente, salvati nel telefono, non vengono toccati).
@@ -27,16 +27,21 @@
   function showUpdate(o) {
     if (open) return open;
     const h = App.h, root = App.$('#overlay-root');
-    const lines = (o.notes || []).slice(0, 3);
-    const logo = h('div', { class: 'upd-logo', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M8 12h8"/><path d="M6.5 8.5v7"/><path d="M4.5 10v4"/><path d="M17.5 8.5v7"/><path d="M19.5 10v4"/></svg>' });
-    const later = h('button', { class: 'upd-btn ghost', type: 'button', onClick: () => close(true) }, 'Più tardi');
-    const go = h('button', { class: 'upd-btn primary', type: 'button', onClick: () => { go.disabled = true; go.textContent = 'Aggiornamento…'; try { o.onUpdate && o.onUpdate(); } catch (e) { console.error(e); } setTimeout(() => close(false), 600); } }, 'Aggiorna ora');
-    const card = h('div', { class: 'upd-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title' },
-      h('span', { class: 'upd-sheen', 'aria-hidden': 'true' }),
-      logo,
-      h('h2', { class: 'upd-title', id: 'upd-title' }, 'Aggiornamento disponibile'),
-      h('p', { class: 'upd-text' }, `È pronta la versione ${o.version} di GymFlow. Vuoi aggiornare adesso o aspettare la prossima volta?`),
-      lines.length ? h('ul', { class: 'upd-notes' }, lines.map(l => h('li', {}, l))) : null,
+    const lines = (o.notes || []).slice(0, 4);
+    // logo dell'app (manubrio su quadrato nel colore accento)
+    const logo = h('div', { class: 'upd-logo', 'aria-hidden': 'true', html: '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="currentColor"/><g fill="var(--accent-fg, #fff)"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>' });
+    const later = h('button', { class: 'btn ghost block upd-later', type: 'button', onClick: () => close(true) }, 'Più tardi');
+    const go = h('button', { class: 'btn primary block upd-go', type: 'button', onClick: () => { go.disabled = true; go.textContent = 'Aggiornamento…'; try { o.onUpdate && o.onUpdate(); } catch (e) { console.error(e); } setTimeout(() => close(false), 600); } }, 'Aggiorna ora');
+    const check = App.icon ? App.icon('check', 16) : '';
+    const card = h('div', { class: 'upd-card glass-strong', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title' },
+      h('div', { class: 'upd-head' },
+        logo,
+        h('div', { class: 'upd-head-main' },
+          h('h2', { class: 'upd-title', id: 'upd-title' }, 'Aggiornamento disponibile'),
+          h('p', { class: 'upd-text' }, `GymFlow ${o.version} è pronta. Aggiorni ora o la prossima volta.`))),
+      lines.length ? h('div', { class: 'upd-notes' },
+        h('div', { class: 'upd-notes-t' }, 'Novità'),
+        h('ul', {}, lines.map(l => h('li', {}, h('span', { class: 'upd-li-ic', html: check }), h('span', {}, l))))) : null,
       h('div', { class: 'upd-actions' }, go, later));
     const backdrop = h('div', { class: 'upd-backdrop' }, card);
     let closed = false, fromBack = false;

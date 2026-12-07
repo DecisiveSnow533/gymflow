@@ -1,12 +1,12 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "notes": [
-    "Nuovo look in stile sito: font Geist, colore Blu notte, barra in basso a pillola di vetro",
-    "Oggi: prossimo allenamento in evidenza, settimana con i giorni fatti, obiettivo e costanza",
-    "Piano: calendario con i colori delle schede, schede in griglia, serie per muscolo più chiare",
-    "Allenamento: serie da fare evidenziata, spunta verde, riscaldamento in arancione, badge dei record",
-    "Recupero: nuovo timer ad anello con la prossima serie",
-    "Progressi: grafico del carico che si disegna da solo e totale scritto per intero",
-    "Profilo e benvenuto rinnovati"
+    "Nuovo stile Glass minimal: pulito, pochi colori e un tocco di vetro liquido",
+    "Barra in basso a capsula di vetro con la pillola che scivola tra le schede",
+    "Oggi: una sola card principale con Inizia, settimana, obiettivo e costanza",
+    "Piano: calendario, prossimo allenamento e schede più ordinati",
+    "Allenamento: campi più grandi, spunta animata e timer di recupero di vetro",
+    "Progressi: un grafico principale chiaro, record e serie per muscolo",
+    "Profilo e benvenuto riordinati, più semplici da usare"
   ]
 }

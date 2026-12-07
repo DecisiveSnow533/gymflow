@@ -1,4 +1,5 @@
-/* GymFlow — onboarding "welcome" v3.0 (stile del sito): 4 passi (benvenuto con titolo grande e widget vivi, giorni, programma, quando) + conferma. Prefisso ob- */
+/* GymFlow — onboarding "welcome" v4.0 "Glass minimal": 4 passi (benvenuto con titolo che compare parola per parola e tre punti di valore
+   con piccoli widget monocromatici, giorni, programma, quando) + conferma. Pulsante primario sempre in basso. Prefisso ob- */
 (function () {
   const { h, icon } = App;
   const DOW = [1, 2, 3, 4, 5, 6, 0];                       // Lun → Dom (chiave schedule = getDay())
@@ -21,9 +22,8 @@
       name: (S.settings && S.settings.name) || '',
       trainDays: new Set(SUGGEST[3]), daysEdited: false, time: '18:00', remind: false, finished: false
     };
-    const timers = [], ivs = [];
+    const timers = [];
     const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
-    const every = (fn, ms) => { const t = setInterval(fn, ms); ivs.push(t); return t; };
 
     const root = h('div', { class: 'ob-root' });
     const backBtn = h('button', { class: 'ob-back', type: 'button', onClick: () => back() }, ic('chevron-left', 18), h('span', {}, 'Indietro'));
@@ -31,7 +31,7 @@
     const dots = h('div', { class: 'ob-dots', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(STEPS) }, Array.from({ length: STEPS }, () => h('span', { class: 'ob-dot' })));
     const top = h('div', { class: 'ob-top' }, backBtn, dots, skipBtn);
     const stage = h('div', { class: 'ob-stage' });
-    const cta = h('button', { class: 'ob-cta', type: 'button', onClick: () => next() });
+    const cta = h('button', { class: 'btn primary lg block ob-cta', type: 'button', onClick: () => next() });
     const setCta = (label, icon) => { cta.innerHTML = ''; cta.append(h('span', {}, label), ic(icon, 18)); };
     setCta('Continua', 'arrow-right');
     const demoBtn = h('button', { class: 'ob-link', type: 'button', onClick: loadDemo }, 'Prova con dati demo');
@@ -85,66 +85,72 @@
 
     function panelFor(step) { return [pWelcome, pDays, pProgram, pWhen][step](); }
 
-    // logo del sito (manubrio su quadrato nel colore accent)
+    // logo del sito (manubrio su quadrato nel colore accento)
     const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="currentColor"/><g fill="var(--accent-fg, #fff)"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>';
+    const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-    // widget "vivi" come nella hero del sito: serie con spunte, timer di recupero, grafico del carico
-    function wSets() {
-      const w = App.fmt.weight;
-      const row = (n, kg, reps, done, i) => h('div', { class: 'ob-w-set' + (done ? ' done' : ''), style: { '--d': i } },
-        h('span', { class: 'ob-w-sn num' }, String(n)),
-        h('span', { class: 'ob-w-sv num' }, w(kg), h('i', {}, ' × '), String(reps)),
-        h('span', { class: 'ob-w-chk', html: icon('check', 14) }));
-      return h('div', { class: 'ob-tile ob-tile-sets' },
-        h('div', { class: 'ob-tile-h' }, h('span', { class: 'ob-tile-t' }, 'Panca piana'), h('span', { class: 'ob-w-live' }, h('i'), 'In corso')),
-        h('div', { class: 'ob-w-sets' }, row(1, 80, 8, true, 0), row(2, 80, 8, true, 1), row(3, 82.5, 6, false, 2)),
-        h('div', { class: 'ob-tile-l' }, h('b', {}, 'Segna serie e pesi'), h('span', {}, 'Annota ogni serie in pochi tocchi')));
+    // ---- piccoli widget monocromatici (accento + neutri), animati UNA volta all'ingresso ----
+    // serie: tre righe che si spuntano una dopo l'altra
+    function wgSets() {
+      const r = i => h('span', { class: 'ob-wg-set', style: { '--d': i } }, h('i', { class: 'ob-wg-bar' }), h('i', { class: 'ob-wg-chk', html: icon('check', 10) }));
+      return h('span', { class: 'ob-wg ob-wg-sets', 'aria-hidden': 'true' }, r(0), r(1), r(2));
     }
-    function wRest() {
-      const TOT = 90, C = 2 * Math.PI * 26;
-      const arc = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ob-w-track" cx="32" cy="32" r="26"/><circle class="ob-w-arc" cx="32" cy="32" r="26" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="0"/></svg>';
-      const ring = h('div', { class: 'ob-w-ring', html: arc });
-      const t = h('span', { class: 'ob-w-rt num' }, '1:30');
+    // recupero: anello che si svuota e numeri che scendono (1:30 → 1:12), poi si ferma
+    function wgRest() {
+      const R = 19, C = 2 * Math.PI * R;
+      const ring = h('span', { class: 'ob-wg ob-wg-rest', 'aria-hidden': 'true', html:
+        '<svg viewBox="0 0 48 48"><circle class="ob-wg-track" cx="24" cy="24" r="' + R + '"/><circle class="ob-wg-arc" cx="24" cy="24" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="0"/></svg>' });
+      const t = h('span', { class: 'ob-wg-time num' }, '1:30');
       ring.append(t);
-      let left = 72;
-      const paint = () => {
-        const a = ring.querySelector('.ob-w-arc'); if (!a) return;
-        a.setAttribute('stroke-dashoffset', (C * (1 - left / TOT)).toFixed(2));
-        t.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      const FROM = 90, TO = 72;
+      const paint = left => {
+        const a = ring.querySelector('.ob-wg-arc'); if (a) a.setAttribute('stroke-dashoffset', (C * (1 - left / FROM)).toFixed(2));
+        t.textContent = Math.floor(left / 60) + ':' + String(Math.round(left) % 60).padStart(2, '0');
       };
-      paint();
-      const iv = every(() => { if (!ring.isConnected) { clearInterval(iv); return; } left = left <= 1 ? TOT : left - 1; paint(); }, 1000);
-      return h('div', { class: 'ob-tile ob-tile-rest' }, ring,
-        h('div', { class: 'ob-tile-l' }, h('b', {}, 'Recupero automatico'), h('span', {}, 'Parte da solo tra le serie')));
+      if (reduced()) { paint(TO); return ring; }
+      later(() => {
+        const t0 = performance.now(), D = 1800;
+        const step = now => {
+          if (!ring.isConnected) return;
+          const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+          paint(FROM - (FROM - TO) * e);
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }, 900);
+      return ring;
     }
-    function wChart() {
-      const pts = [[0, 46], [16, 42], [32, 44], [48, 34], [64, 36], [80, 24], [96, 26], [112, 14]];
-      let d = 'M' + pts[0].join(' ');
-      for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], cx = (x0 + x1) / 2; d += ` C${cx} ${y0} ${cx} ${y1} ${x1} ${y1}`; }
-      const svg = '<svg viewBox="0 0 120 56" preserveAspectRatio="none" aria-hidden="true"><defs>' +
-        '<linearGradient id="obg-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".32"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient>' +
-        '<linearGradient id="obg-s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--accent-light, var(--accent))"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs>' +
-        '<path class="ob-w-area" d="' + d + ' L112 56 L0 56 Z" fill="url(#obg-f)"/>' +
-        '<path class="ob-w-line" d="' + d + '" pathLength="1" fill="none" stroke="url(#obg-s)"/></svg>';
-      return h('div', { class: 'ob-tile ob-tile-chart' },
-        h('div', { class: 'ob-tile-h' }, h('span', { class: 'ob-w-num num' }, '+12', h('small', {}, '%')), h('span', { class: 'ob-w-cap' }, 'Carico')),
-        h('div', { class: 'ob-w-chart', html: svg }, h('span', { class: 'ob-w-dot' })),
-        h('div', { class: 'ob-tile-l' }, h('b', {}, 'Vedi i progressi'), h('span', {}, 'Grafici e record')));
+    // progressi: linea che si disegna, area sfumata, punto finale
+    function wgChart() {
+      const d = 'M4 34 C10 34 10 30 16 30 C22 30 22 31 28 26 C34 21 34 23 40 17 C44 13 44 12 44 12';
+      return h('span', { class: 'ob-wg ob-wg-chart', 'aria-hidden': 'true', html:
+        '<svg viewBox="0 0 48 48"><defs><linearGradient id="ob-wg-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
+        '<path class="ob-wg-area" d="' + d + ' L44 40 L4 40 Z" fill="url(#ob-wg-f)"/>' +
+        '<path class="ob-wg-line" d="' + d + '" pathLength="1"/><circle class="ob-wg-dot" cx="44" cy="12" r="3.2"/></svg>' });
     }
+    const valueRow = (wg, t, s, i) => h('div', { class: 'ob-value', style: { '--d': i } }, wg, h('span', { class: 'ob-value-main' }, h('span', { class: 'ob-value-t' }, t), h('span', { class: 'ob-value-s' }, s)));
+
+    // titolo parola per parola, come l'apertura del sito
+    const words = (line, start, cls) => h('span', { class: 'ob-line' + (cls ? ' ' + cls : '') },
+      line.split(' ').map((w, i) => [h('span', { class: 'ob-word', style: { '--w': start + i } }, w), ' ']));
 
     function pWelcome() {
       const name = h('input', {
-        class: 'ob-name input', type: 'text', placeholder: 'Il tuo nome', value: st.name, maxlength: 30, autocomplete: 'given-name', 'aria-label': 'Come ti chiami?',
+        class: 'ob-name', type: 'text', placeholder: 'Il tuo nome', value: st.name, maxlength: 30, autocomplete: 'given-name', 'aria-label': 'Come ti chiami? (facoltativo)',
         onInput: e => { st.name = e.target.value; }, onKeydown: e => { if (e.key === 'Enter') { e.preventDefault(); next(); } }
       });
       return h('div', { class: 'ob-welcome' },
         h('div', { class: 'ob-hero' },
-          h('span', { class: 'ob-brand' }, h('span', { class: 'ob-brand-mark', html: LOGO }), 'GymFlow'),
-          h('h1', { class: 'ob-title ob-title-xl ob-hero-t' }, h('span', { class: 'ob-hl' }, 'Ogni serie.'), h('span', { class: 'ob-hl ob-grad' }, 'Ogni record.')),
-          h('p', { class: 'ob-sub' }, 'Il tuo diario di allenamento: serie, recuperi e progressi in un posto solo.')),
-        h('div', { class: 'ob-bento' }, wSets(), wRest(), wChart()),
-        h('label', { class: 'ob-card ob-namecard' }, circle('user'),
-          h('span', { class: 'ob-opt-main' }, h('span', { class: 'ob-field-l' }, 'Come ti chiami? ', h('em', {}, 'facoltativo')), name)));
+          h('span', { class: 'ob-brand' }, h('span', { class: 'ob-brand-mark', html: LOGO }), h('span', { class: 'ob-brand-t' }, 'GymFlow')),
+          h('h1', { class: 'ob-title ob-hero-t', 'aria-label': 'Ogni serie. Ogni record.' }, words('Ogni serie.', 0), words('Ogni record.', 2, 'ob-accent')),
+          h('p', { class: 'ob-sub ob-hero-sub' }, 'Il diario di allenamento che registra serie, carichi e recuperi in un tocco.')),
+        h('div', { class: 'ob-side' },
+          h('div', { class: 'ob-values' },
+            valueRow(wgSets(), 'Segna serie e pesi', 'Un tocco per serie, pesi già pronti', 0),
+            valueRow(wgRest(), 'Recupero automatico', 'Il timer parte da solo tra le serie', 1),
+            valueRow(wgChart(), 'Vedi i progressi', 'Grafici e record di ogni settimana', 2)),
+          h('label', { class: 'ob-namecard' },
+            h('span', { class: 'ob-field-l' }, 'Come ti chiami?', h('em', {}, 'Facoltativo')), name)));
     }
 
     function pDays() {
@@ -301,13 +307,13 @@
         h('h1', { class: 'ob-title ob-title-xl' }, 'Tutto pronto'),
         h('p', { class: 'ob-sub' }, (name ? `Ciao ${name}, il tuo` : 'Il tuo') + (plan.routines.length ? ' piano è pronto' + (first != null ? `: si parte ${FULL[first].toLowerCase()} alle ${st.time}.` : '.') : ' diario è pronto: crea la tua prima scheda dal Piano.')),
         lines.length ? h('div', { class: 'ob-card ob-sums' }, lines) : null),
-        h('div', { class: 'ob-foot' }, h('button', { class: 'ob-cta', type: 'button', onClick: () => App.navigate('home') }, h('span', {}, 'Vai a Oggi'), ic('arrow-right', 20))));
+        h('div', { class: 'ob-foot' }, h('button', { class: 'btn primary lg block ob-cta', type: 'button', onClick: () => App.navigate('home') }, h('span', {}, 'Vai a Oggi'), ic('arrow-right', 20))));
     }
 
     show(0);
     // tasto Indietro di Android: torna al passo precedente (finché la guida non è conclusa)
     App.welcomeBack = () => { if (!st.finished && st.step > 0) { back(); return true; } return false; };
-    return () => { timers.forEach(clearTimeout); ivs.forEach(clearInterval); App.welcomeBack = null; };
+    return () => { timers.forEach(clearTimeout); App.welcomeBack = null; };
   }
 
   App.registerView('welcome', { render });

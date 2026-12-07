@@ -31,7 +31,6 @@
       if (!confirmBtn) return;
       confirmBtn.textContent = sel.size ? `Aggiungi (${sel.size})` : 'Aggiungi';
       confirmBtn.disabled = !sel.size;
-      confirmBtn.style.opacity = sel.size ? '' : '.45';
     }
 
     function finishSingle(id) {
@@ -52,7 +51,7 @@
       const on = sel.has(id), chk = btn.querySelector('.plan-pk-check');
       btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
       if (!chk) return;
-      chk.classList.toggle('on', on); chk.innerHTML = icon('check', 16);
+      chk.classList.toggle('on', on); chk.innerHTML = icon('check', 14);
       if (pop && on) { chk.classList.remove('pop'); void chk.offsetWidth; chk.classList.add('pop'); }
     }
 
@@ -65,20 +64,20 @@
       items.sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'it'));
       if (!items.length) {
         listEl.append(h('div', { class: 'plan-pk-empty' },
-          h('div', { class: 'muted' }, 'Nessun esercizio trovato.'),
+          h('div', { class: 'plan-pk-empty-t' }, 'Nessun esercizio trovato.'),
           h('button', { class: 'btn ghost sm', type: 'button', onClick: openCreate }, h('span', { class: 'icon', html: icon('plus', 16) }), 'Crea “' + (search.value.trim() || 'nuovo esercizio') + '”')));
         return;
       }
-      const wrap = h('div', { class: 'plan-pk-rows' });
+      const wrap = h('div', { class: 'list plan-pk-rows' });
       items.forEach(ex => {
         const on = sel.has(ex.id);
-        const btn = h('button', { class: 'plan-pk-item' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onClick: () => toggle(ex.id) },
-          h('span', { class: 'plan-pk-ic', html: App.exIcon(ex, 20) }),
+        const btn = h('button', { class: 'list-item plan-pk-item' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', onClick: () => toggle(ex.id) },
+          h('span', { class: 'li-icon plan-pk-ic', html: App.exIcon(ex, 22) }),
           h('div', { class: 'li-main' },
-            h('div', { class: 'li-title' }, ex.name, ex.custom ? h('span', { class: 'plan-pk-own' }, 'Tuo') : null),
+            h('div', { class: 'li-title' }, ex.name, ex.custom ? h('span', { class: 'badge plan-pk-own' }, 'Tuo') : null),
             h('div', { class: 'li-sub' }, [ex.muscle, ex.equipment].filter(Boolean).join(' · '))),
-          multi ? h('span', { class: 'li-trailing plan-pk-check' + (on ? ' on' : ''), html: icon('check', 16) })
-            : h('span', { class: 'li-trailing muted', html: icon('plus', 18) }));
+          multi ? h('span', { class: 'plan-pk-check' + (on ? ' on' : ''), html: icon('check', 14) })
+            : h('span', { class: 'li-trailing plan-plus', html: icon('plus', 18) }));
         rows.set(ex.id, btn); wrap.append(btn);
       });
       listEl.append(wrap);
@@ -91,10 +90,10 @@
       const name = h('input', { class: 'input', placeholder: 'Es. Curl al cavo singolo', value: search.value.trim(), maxlength: 60 });
       const mus = h('select', { class: 'input' }, muscles.map(m => h('option', { value: m, selected: muscle === m }, m)));
       const eq = h('select', { class: 'input' }, equip.map(m => h('option', { value: m }, m)));
-      const body = h('div', { class: 'stack' },
-        h('label', { class: 'field' }, h('span', {}, 'Nome'), name),
-        h('label', { class: 'field' }, h('span', {}, 'Gruppo muscolare'), mus),
-        h('label', { class: 'field' }, h('span', {}, 'Attrezzo'), eq));
+      const body = h('div', { class: 'plan-sheet' },
+        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Nome'), name),
+        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Gruppo muscolare'), mus),
+        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Attrezzo'), eq));
       App.sheet({
         title: 'Crea esercizio', body,
         actions: [
@@ -120,7 +119,7 @@
 
     const body = h('div', { class: 'plan-pk' },
       h('div', { class: 'plan-pk-head' },
-        h('div', { class: 'plan-pk-search' }, h('span', { class: 'plan-pk-search-ico', html: icon('search', 22) }), search),
+        h('div', { class: 'plan-pk-search' }, h('span', { class: 'plan-pk-search-ico', html: icon('search', 20) }), search),
         chipsEl),
       listEl,
       h('button', { class: 'btn ghost block plan-pk-create', type: 'button', onClick: openCreate }, h('span', { class: 'icon', html: icon('plus', 18) }), 'Crea esercizio'));

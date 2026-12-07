@@ -123,7 +123,7 @@
     if (root) return;
     root = el('div', 'rt-root');
     // --- pillola
-    pill = el('div', 'rt-pill');
+    pill = el('div', 'rt-pill glass-strong');
     pill.setAttribute('role', 'timer');
     const main = el('button', 'rt-main');
     main.type = 'button'; main.setAttribute('aria-label', 'Apri timer di recupero');
@@ -136,8 +136,8 @@
     // --- vista grande
     full = el('div', 'rt-full');
     full.setAttribute('role', 'dialog'); full.setAttribute('aria-label', 'Timer di recupero');
-    const card = el('div', 'rt-card');
-    const close = el('button', 'rt-close', window.App && App.icon ? '<span class="icon">' + App.icon('x', 18) + '</span>' : '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Riduci');
+    const card = el('div', 'rt-card glass-strong');
+    const close = el('button', 'icon-btn rt-close', window.App && App.icon ? '<span class="icon">' + App.icon('x', 18) + '</span>' : '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Riduci');
     close.addEventListener('click', () => setExpanded(false));
     const big = el('div', 'rt-big');
     big.innerHTML = `${ring(R_B, C_B, 'rt-ring', 8)}<div class="rt-big-txt"><div class="rt-big-time num"></div><div class="rt-big-sub">Recupero</div></div>`;

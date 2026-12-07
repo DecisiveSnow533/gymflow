@@ -5,7 +5,7 @@
   const DAYS = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
   const SHORT = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
   const COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#FF453A', '#BF5AF2', '#64D2FF', '#FF375F', '#FFD60A'];
-  const LEADS = [[0, 'Alla partenza'], [15, '15 min'], [30, '30 min'], [60, '60 min']];
+  const LEADS = [[0, '0 min'], [15, '15 min'], [30, '30 min'], [60, '60 min']];
 
   // ---------- modelli di scheda (condivisi con l'onboarding) ----------
   // ex: [exId, serie, ripetizioni, recupero s]
@@ -48,7 +48,8 @@
     }));
   };
 
-  let remindOpen = false;
+  let remindOpen = false;   // (compatibilità) la sezione promemoria ora è sempre visibile
+  void remindOpen;
 
   // ---------- helpers ----------
   const ic = (n, s) => h('span', { class: 'icon', html: icon(n, s || 20) });
@@ -60,6 +61,9 @@
   const parseNum = s => parseFloat(String(s).replace(',', '.'));
   const leadOf = e => { const n = parseInt(e && e.lead, 10); return isFinite(n) && n > 0 ? n : 0; };
   const colorOf = r => (r && r.color) || 'var(--accent)';
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  /** pallino 8px del colore della scheda (l'unico posto dove si vede routine.color) */
+  const dot = r => h('span', { class: 'plan-dot', style: '--rc:' + colorOf(r), 'aria-hidden': 'true' });
   const abbr = n => {
     n = String(n || '').trim(); if (!n) return '?';
     const w = n.split(/\s+/);
@@ -81,18 +85,12 @@
     const once = Object.keys(ov).sort().filter(k => k >= today && ov[k] && ov[k].routineId === id).slice(0, 2).map(k => { const dt = new Date(k + 'T12:00:00'); return dt.getDate() + ' ' + App.fmt.date(dt, { month: 'short' }).replace('.', ''); });
     return weekly.concat(once);
   }
-  function whenText(date) {
-    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
-    const d0 = new Date(date); d0.setHours(0, 0, 0, 0);
-    const diff = Math.round((d0 - t0) / 86400000);
-    const hhmm = String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
-    return (diff === 0 ? 'Oggi' : diff === 1 ? 'Domani' : DAYS[date.getDay()]) + ' alle ' + hhmm;
-  }
+  const leadText = n => n ? `avviso ${n} min prima` : 'avviso alla partenza';
 
-  /** stepper: − input + ; onChange(valore numerico) */
   /** secondi <-> "m:ss" (per durate e recuperi) */
   const mss = v => { v = Math.max(0, Math.round(v)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
   const parseMss = t => { t = String(t || '').trim(); if (t.includes(':')) { const [m, s] = t.split(':'); return (parseInt(m, 10) || 0) * 60 + (parseInt(s, 10) || 0); } return parseNum(t); };
+  /** stepper: − input + ; onChange(valore numerico) */
   function stepper(value, o) {
     const { step = 1, min = 0, max = 9999, dec = 0, label = '', onChange, time = false } = o;
     const show = time ? mss : numStr, read = time ? parseMss : parseNum;
@@ -102,10 +100,10 @@
     const cur = () => { const v = read(input.value); return isFinite(v) ? v : value; };
     input.addEventListener('change', () => set(read(input.value)));
     input.addEventListener('focus', () => { try { input.select(); } catch (e) { } });
-    return h('div', { class: 'stepper' },
-      h('button', { type: 'button', 'aria-label': 'Diminuisci ' + label, onClick: () => { App.haptic(6); set(cur() - step); } }, '−'),
+    return h('div', { class: 'stepper plan-stepper' },
+      h('button', { type: 'button', 'aria-label': 'Diminuisci ' + label, onClick: () => { App.haptic(6); set(cur() - step); }, html: icon('minus', 18) }),
       input,
-      h('button', { type: 'button', 'aria-label': 'Aumenta ' + label, onClick: () => { App.haptic(6); set(cur() + step); } }, '+'));
+      h('button', { type: 'button', 'aria-label': 'Aumenta ' + label, onClick: () => { App.haptic(6); set(cur() + step); }, html: icon('plus', 18) }));
   }
 
   // ---------- vista ----------
@@ -129,34 +127,50 @@
     function save(reason) { Store.save(reason || 'change'); }
 
     function draw() {
-      const y = window.scrollY;
+      const y = window.scrollY, enter = firstPaint;
       container.innerHTML = '';
-      try { editor ? drawEditor() : drawMain(); }
+      try { editor ? drawEditor(enter) : drawMain(enter); }
       catch (e) { console.error(e); container.append(h('div', { class: 'empty' }, 'Errore nel Piano: ' + e.message)); }
       if (!firstPaint) window.scrollTo(0, y);
       firstPaint = false;
     }
 
+    const sectionHead = (title, link) => h('div', { class: 'section-head plan-head' }, h('h2', { class: 'section-title' }, title), link || null);
+
     // ===== schermata unica =====
-    function drawMain() {
-      const root = h('div', { class: 'plan-root stack plan-enter' });
+    function drawMain(enter) {
+      const root = h('div', { class: 'plan-root' + (enter ? ' plan-enter' : '') });
       root.append(h('h1', { class: 'large-title plan-title' }, 'Piano'));
       const rs = routines();
       // card extra del Piano (js/plan-next.js, js/plan-balance.js): se un modulo manca o fallisce, il resto della pagina resta
-      const extra = (mod, fn) => { try { const m = window[mod]; const el = m && typeof m[fn] === 'function' ? m[fn]() : null; if (el) root.append(el); } catch (e) { console.warn(mod + '.' + fn, e); } };
-      if (rs.length) extra('PlanNext', 'card');
-      if (rs.length) root.append(weekStrip());
-      if (rs.length) { extra('PlanNext', 'goal'); extra('PlanBalance', 'adherence'); }
-      root.append(routinesBlock());
-      if (rs.length) extra('PlanBalance', 'muscles');
-      root.append(remindBlock());
+      const extra = (mod, fn) => { try { const m = window[mod]; return m && typeof m[fn] === 'function' ? m[fn]() : null; } catch (e) { console.warn(mod + '.' + fn, e); return null; } };
+      if (!rs.length) { root.append(emptyBlock()); container.append(root); return; }
+
+      const top = h('div', { class: 'plan-group' }, extra('PlanNext', 'card'), weekStrip());
+      root.append(top);
+      const goal = extra('PlanNext', 'goal'), adh = extra('PlanBalance', 'adherence');
+      if (goal || adh) root.append(sectionHead('Andamento'), h('div', { class: 'plan-duo' + (goal && adh ? '' : ' one') }, goal, adh));
+      root.append(...routinesBlock());
+      root.append(...scheduleBlock());
+      const mus = extra('PlanBalance', 'muscles');
+      if (mus) root.append(sectionHead('Serie per muscolo'), mus);
       container.append(root);
     }
 
-    // ----- striscia settimana: trascinabile (dito/mouse), frecce e tastiera; date vere, si programma anche la settimana prossima -----
+    // ----- stato vuoto: nessuna scheda -----
+    function emptyBlock() {
+      return h('div', { class: 'empty plan-empty' },
+        h('div', { class: 'empty-icon', html: icon('dumbbell', 26) }),
+        h('div', { class: 'empty-title' }, 'Crea la tua prima scheda'),
+        h('p', { class: 'plan-empty-t' }, 'Una scheda è l’elenco degli esercizi di un allenamento. Parti da un modello già pronto o creane una tua.'),
+        h('div', { class: 'plan-empty-acts' },
+          h('button', { class: 'btn primary block', type: 'button', onClick: openTemplates }, ic('grid', 18), 'Scegli un modello'),
+          h('button', { class: 'btn ghost block', type: 'button', onClick: () => openEditor(null) }, ic('plus', 18), 'Crea da zero')));
+    }
+
+    // ----- striscia settimana: trascinabile (dito/mouse), frecce e tastiera; date vere, settimane passate e prossime -----
     function weekStrip() {
       const now = new Date(), todayKey = Store.dayKey(now), today0 = new Date(now); today0.setHours(0, 0, 0, 0);
-      const nw = window.Alarms && Alarms.nextWorkout ? Alarms.nextWorkout() : null;
       const monOf = off => { const m = Store.startOfWeek(now); m.setDate(m.getDate() + 7 * off); m.setHours(0, 0, 0, 0); return m; };
       const dm = d => `${d.getDate()} ${App.fmt.date(d, { month: 'short' }).replace('.', '')}`;
       const rangeOf = off => { const m = monOf(off), e = new Date(m); e.setDate(e.getDate() + 6); return `${dm(m)} – ${dm(e)}`; };
@@ -170,23 +184,26 @@
       let cur = buildStrip(weekOff);
 
       const titleEl = h('div', { class: 'plan-wk-title' });
-      const subEl = h('div', { class: 'plan-wk-sub' });
-      const prevBtn = h('button', { class: 'plan-wk-btn', type: 'button', 'aria-label': 'Settimana precedente', onClick: () => go(-1), html: icon('chevron-left', 18) });
-      const nextBtn = h('button', { class: 'plan-wk-btn', type: 'button', 'aria-label': 'Settimana successiva', onClick: () => go(1), html: icon('chevron-right', 18) });
+      const subEl = h('div', { class: 'plan-wk-sub num' });
+      const todayBtn = h('button', { class: 'link plan-wk-today', type: 'button', onClick: () => goTo(0) }, 'Oggi');
+      const prevBtn = h('button', { class: 'icon-btn plan-wk-btn', type: 'button', 'aria-label': 'Settimana precedente', onClick: () => go(-1), html: icon('chevron-left', 18) });
+      const nextBtn = h('button', { class: 'icon-btn plan-wk-btn', type: 'button', 'aria-label': 'Settimana successiva', onClick: () => go(1), html: icon('chevron-right', 18) });
       const titleBox = h('div', { class: 'plan-wk-ttl', 'aria-live': 'polite' }, titleEl, subEl);
-      const head = h('div', { class: 'plan-wk-head' }, titleBox, h('div', { class: 'plan-wk-nav' }, prevBtn, nextBtn));
+      const head = h('div', { class: 'plan-wk-head' }, titleBox, todayBtn, h('div', { class: 'plan-wk-nav' }, prevBtn, nextBtn));
       const view = h('div', {
         class: 'plan-wk-view', tabindex: '0', role: 'group', 'aria-roledescription': 'carosello',
         'aria-label': 'Settimana: usa le frecce sinistra e destra per cambiarla'
       }, cur);
-      // il prossimo allenamento ora ha la sua card in cima (js/plan-next.js): qui solo il suggerimento
-      void nw;
-      const cap = h('p', { class: 'plan-week-cap' }, ic('calendar', 16), h('span', { class: 'muted' }, 'Tocca un giorno per scegliere scheda e orario.'));
-      const card = h('div', { class: 'plan-week plan-card' }, head, view, cap);
+      const foot = h('div', { class: 'plan-wk-foot' },
+        h('span', { class: 'plan-wk-key' }, h('i', { class: 'k-done' }), 'Fatto'),
+        h('span', { class: 'plan-wk-key' }, h('i', { class: 'k-plan' }), 'Previsto'),
+        h('span', { class: 'plan-wk-hint' }, 'Tocca un giorno'));
+      const card = h('section', { class: 'card plan-week', 'aria-label': 'Calendario della settimana' }, head, view, foot);
 
       function updateHead(animate, dir) {
         titleEl.textContent = titleOf(weekOff); subEl.textContent = subOf(weekOff);
         prevBtn.disabled = weekOff <= MINW; nextBtn.disabled = weekOff >= MAXW;
+        todayBtn.classList.toggle('hidden', weekOff === 0);
         if (animate && !reducedMotion() && titleBox.animate) {
           try { titleBox.animate([{ opacity: 0, transform: `translateX(${dir * 12}px)` }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' }); } catch (e) { }
         }
@@ -208,20 +225,18 @@
             'aria-label': DAYS[d] + ' ' + date.getDate() + (done ? ': fatto ' + (done.name || 'allenamento') : showR ? ': ' + showR.name + ' alle ' + ((e && e.time) || '18:00') + (once ? ' (solo questo giorno)' : '') : past ? ': nessun allenamento' : ': riposo') + (isToday ? ' (oggi)' : '')
           },
             h('span', { class: 'plan-sd-l' }, SHORT[d]),
-            h('span', { class: 'plan-sd-n num' }, String(date.getDate())),
+            h('span', { class: 'plan-sd-n num' }, String(date.getDate()), done ? h('span', { class: 'plan-sd-ok', html: icon('check', 10) }) : null),
             h('span', { class: 'plan-sd-t' }, done && past ? abbr(done.name) : showR ? abbr(showR.name) : ''));
-          const rc = done && past ? (routineById(done.routineId) || {}).color : showR && showR.color;
-          if (rc) b.style.setProperty('--rc', rc);
           strip.append(b);
         });
         return strip;
       }
 
       /** cambio settimana completato: la nuova entra, la vecchia esce */
-      function settle(dir, neigh, curX) {
+      function settle(dir, neigh, curX, to) {
         busy = true;
         const W = view.clientWidth || 320, old = cur, hadFocus = view.contains(document.activeElement);
-        weekOff += dir; cur = neigh;
+        weekOff = to != null ? to : weekOff + dir; cur = neigh;
         updateHead(true, dir);
         const ms = reducedMotion() ? 0 : 360;
         slide(old, curX, -dir * W, ms);
@@ -250,6 +265,13 @@
         App.haptic(6);
         const neigh = buildStrip(to); neigh.classList.add('plan-strip-abs'); view.append(neigh);
         settle(dir, neigh, 0);
+      }
+      /** salto diretto a una settimana ("Oggi") */
+      function goTo(to) {
+        if (busy || drag && drag.active || to === weekOff) return;
+        App.haptic(6);
+        const neigh = buildStrip(to); neigh.classList.add('plan-strip-abs'); view.append(neigh);
+        settle(to > weekOff ? 1 : -1, neigh, 0, to);
       }
 
       // ----- trascinamento: tocco (touch events, i più affidabili nella WebView di Android) e mouse (pointer events) -----
@@ -342,7 +364,7 @@
     }
 
     // ----- sheet giorno: "solo questo giorno" oppure "ogni <giorno>" -----
-    function openDay(date) {
+    function openDay(date, opt) {
       const day0 = new Date(date); day0.setHours(0, 0, 0, 0);
       const today0 = new Date(); today0.setHours(0, 0, 0, 0);
       if (day0 < today0) {
@@ -357,21 +379,22 @@
       const sch = (S().schedule = S().schedule || {});
       const weekly = sch[d] && routineById(sch[d].routineId) ? sch[d] : null;
       const had = Store.hasOverride(day0);
-      const cur = Store.entryOn(day0);
-      let scope = (had || weekly) ? 'once' : 'weekly';          // se il giorno ha già un allenamento ripetuto si modifica di solito solo quella volta
+      const weeklyMode = !!(opt && opt.weekly);                // dal "Programma settimanale": si modifica il giorno ripetuto
+      const cur = weeklyMode ? weekly : Store.entryOn(day0);
+      let scope = weeklyMode ? 'weekly' : (had || weekly) ? 'once' : 'weekly';   // un giorno già ripetuto di solito si cambia solo quella volta
       let routineId = cur && routineById(cur.routineId) ? cur.routineId : null;
       let time = (cur && cur.time) || '18:00';
       let alarm = cur ? !!cur.alarm : true;
       let lead = cur ? leadOf(cur) : 30;
 
       const scopeSeg = h('div', { class: 'segmented plan-scope' });
-      const scopeNote = h('p', { class: 'muted plan-note plan-scope-note' });
-      const choices = h('div', { class: 'list plan-choices plan-sheet-list' });
-      const extra = h('div', { class: 'stack plan-day-extra' });
-      const timeInput = h('input', { class: 'input', type: 'time', value: time, 'aria-label': 'Orario', onInput: ev => { if (ev.target.value) time = ev.target.value; } });
+      const scopeNote = h('p', { class: 'plan-note' });
+      const choices = h('div', { class: 'list plan-choices' });
+      const extra = h('div', { class: 'plan-day-extra' });
+      const timeInput = h('input', { class: 'plan-time num', type: 'time', value: time, 'aria-label': 'Orario', onInput: ev => { if (ev.target.value) time = ev.target.value; } });
       const swInput = h('input', { type: 'checkbox', checked: alarm, 'aria-label': 'Ricordami', onChange: ev => { alarm = ev.target.checked; paint(); } });
       const leadSeg = h('div', { class: 'segmented plan-lead' });
-      const leadWrap = h('div', { class: 'plan-lead-wrap' }, leadSeg);
+      const leadWrap = h('div', { class: 'plan-lead-wrap' }, h('div', { class: 'plan-lead-k' }, 'Quanto prima'), leadSeg);
 
       function paint() {
         scopeSeg.innerHTML = '';
@@ -381,141 +404,104 @@
           ? `Vale solo per ${dayLow} ${dateTxt}. Il piano settimanale non cambia.`
           : `Cambia il piano di ogni ${dayLow}, da ${dayLow === 'domenica' ? 'questa' : 'questo'} in poi.`;
         choices.innerHTML = '';
-        const item = (id, title, sub, dot) => h('button', { type: 'button', class: 'list-item plan-choice' + (routineId === id ? ' on' : ''), onClick: () => { routineId = id; App.haptic(6); paint(); } },
-          dot,
+        const item = (id, title, sub, lead) => h('button', { type: 'button', class: 'list-item plan-choice' + (routineId === id ? ' on' : ''), 'aria-pressed': routineId === id ? 'true' : 'false', onClick: () => { routineId = id; App.haptic(6); paint(); } },
+          lead,
           h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, title), sub ? h('div', { class: 'li-sub' }, sub) : null),
-          h('span', { class: 'li-trailing plan-check' + (routineId === id ? ' on' : ''), html: icon('check', 16) }));
-        choices.append(item(null, 'Riposo', 'Nessun allenamento', h('span', { class: 'plan-sq rest' }, ic('moon', 20))));
-        routines().forEach(r => choices.append(item(r.id, r.name, `${(r.exercises || []).length === 1 ? '1 esercizio' : (r.exercises || []).length + ' esercizi'}${musclesText(r) ? ' · ' + musclesText(r) : ''}`, h('span', { class: 'plan-sq tone', style: '--tone:' + colorOf(r) }, ic('dumbbell', 20)))));
+          h('span', { class: 'plan-check' + (routineId === id ? ' on' : ''), html: icon('check', 14) }));
+        choices.append(item(null, 'Riposo', 'Nessun allenamento', h('span', { class: 'li-icon', html: icon('moon', 20) })));
+        routines().forEach(r => choices.append(item(r.id, r.name, plural((r.exercises || []).length, 'esercizio', 'esercizi') + (musclesText(r) ? ' · ' + musclesText(r) : ''), h('span', { class: 'li-icon' }, dot(r)))));
         extra.classList.toggle('hidden', !routineId);
         leadSeg.innerHTML = '';
-        LEADS.forEach(([n, label]) => leadSeg.append(h('button', { type: 'button', class: lead === n ? 'active' : '', onClick: () => { lead = n; paint(); } }, label)));
+        LEADS.forEach(([n, label]) => leadSeg.append(h('button', { type: 'button', class: lead === n ? 'active' : '', onClick: () => { lead = n; App.haptic(6); paint(); } }, label)));
         leadWrap.classList.toggle('hidden', !alarm);
       }
 
       extra.append(
-        h('div', { class: 'list plan-sheet-list plan-opts' },
-          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'plan-sq' }, ic('clock', 20)), h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ora')), timeInput),
-          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'plan-sq' }, ic('bell', 20)),
-            h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ricordami'), h('span', { class: 'li-sub' }, 'Avviso prima dell’allenamento')),
+        h('div', { class: 'list plan-opts' },
+          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'li-icon', html: icon('clock', 20) }), h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ora')), timeInput),
+          h('label', { class: 'list-item plan-opt' }, h('span', { class: 'li-icon', html: icon('bell', 20) }),
+            h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Ricordami'), h('span', { class: 'li-sub' }, 'Avviso prima di iniziare')),
             h('span', { class: 'switch' }, swInput, h('span'))),
           leadWrap));
-      const body = h('div', { class: 'stack plan-day-body' }, h('div', { class: 'plan-scope-wrap' }, scopeSeg, scopeNote), choices, extra);
-      if (!routines().length) body.prepend(h('p', { class: 'muted' }, 'Non hai ancora nessuna scheda. Creane una, poi assegnala a un giorno.'));
+      const body = h('div', { class: 'plan-sheet' }, h('div', { class: 'plan-scope-wrap' }, scopeSeg, scopeNote), choices, extra);
+      if (!routines().length) body.prepend(h('p', { class: 'plan-note' }, 'Non hai ancora nessuna scheda. Creane una, poi assegnala a un giorno.'));
       paint();
 
       const actions = [{
         label: 'Salva', kind: 'primary', onClick: () => {
           const entry = { routineId, time: time || '18:00', alarm, lead };
-          let msg;
           if (scope === 'once') {
-            if (!routineId) { Store.setOverride(day0, weekly ? 'rest' : null); msg = `${dayName} ${dateTxt}: riposo`; }
+            if (!routineId) Store.setOverride(day0, weekly ? 'rest' : null);
             else {
               const same = weekly && weekly.routineId === routineId && (weekly.time || '18:00') === entry.time && !!weekly.alarm === alarm && leadOf(weekly) === lead;
               Store.setOverride(day0, same ? null : entry);
-              msg = `${dayName} ${dateTxt}: ${routineById(routineId).name}`;
             }
           } else {
-            if (Store.hasOverride(day0)) Store.setOverride(day0, null);   // la modifica ripetuta sostituisce l'eccezione di questo giorno
+            if (!weeklyMode && Store.hasOverride(day0)) Store.setOverride(day0, null);   // la modifica ripetuta sostituisce l'eccezione di questo giorno
             if (!routineId) delete sch[d]; else sch[d] = entry;
-            save('change'); msg = routineId ? `Ogni ${dayLow}: ${routineById(routineId).name}` : `Ogni ${dayLow}: riposo`;
+            save('change');
           }
-          void msg;   // il calendario si aggiorna da solo: niente avviso
+          // il calendario si aggiorna da solo: niente avviso
           if (routineId && alarm && window.Notification && Notification.permission === 'default') setTimeout(() => App.toast('Abilita le notifiche per ricevere l’avviso'), 2400);
         }
       }];
-      if (had) actions.push({ label: 'Torna al piano settimanale', kind: 'secondary', onClick: () => { Store.setOverride(day0, null); } });
+      if (had && !weeklyMode) actions.push({ label: 'Torna al piano settimanale', kind: 'secondary', onClick: () => { Store.setOverride(day0, null); } });
       actions.push({ label: 'Annulla', kind: 'ghost' });
-      App.sheet({ title: h('span', { class: 'plan-sheet-t' }, `${dayName} ${dateTxt}`), body, actions });
+      App.sheet({ title: weeklyMode ? `Ogni ${dayLow}` : `${dayName} ${dateTxt}`, body, actions });
     }
-    // ----- schede -----
+
+    // ----- schede: lista raggruppata, colore solo come pallino -----
     function routinesBlock() {
       const rs = routines();
-      const wrap = h('div', { class: 'plan-sec' });
-      if (!rs.length) {
-        wrap.append(h('div', { class: 'plan-empty plan-card' },
-          h('div', { class: 'plan-empty-ic', html: icon('dumbbell', 26) }),
-          h('div', { class: 'empty-title' }, 'Crea la tua prima scheda'),
-          h('p', { class: 'muted' }, 'Una scheda è l’elenco degli esercizi di un allenamento. Parti da un modello già pronto o creane una tua.'),
-          h('button', { class: 'btn primary lg plan-pill', type: 'button', onClick: openTemplates }, ic('grid', 18), 'Scegli un modello'),
-          h('button', { class: 'btn ghost', type: 'button', onClick: () => openEditor(null) }, ic('plus', 18), 'Crea da zero')));
-        return wrap;
-      }
-      // elenco unico e ordinato (stile Impostazioni di iPhone): titolo con "+" a destra, una riga per scheda
-      wrap.append(h('div', { class: 'plan-sect-head' },
-        h('h2', { class: 'plan-sect-title' }, 'Schede'),
-        h('button', { class: 'plan-add', type: 'button', 'aria-label': 'Nuova scheda', onClick: openAddMenu }, ic('plus', 20))));
-      // bento a 2 colonne: una card per scheda (colore della scheda) + tessera tratteggiata "Nuova scheda"
-      wrap.append(h('div', { class: 'plan-rrlist' }, rs.map(routineRow),
-        h('button', { class: 'plan-rr-new', type: 'button', onClick: openAddMenu }, h('span', { class: 'plan-rr-new-ic' }, ic('plus', 20)), h('span', {}, 'Nuova scheda'))));
-      return wrap;
+      const head = sectionHead('Schede', h('button', { class: 'link', type: 'button', onClick: openAddMenu }, 'Nuova'));
+      return [head, h('div', { class: 'list plan-rlist' }, rs.map(routineRow))];
     }
 
     function routineRow(r) {
       const n = (r.exercises || []).length, name = r.name || 'Senza nome';
       const days = daysOfRoutine(r.id), mus = musclesText(r);
-      const row = h('div', {
-        class: 'plan-rr', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + name,
-        onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.key === 'Enter') openEditor(r.id); }
+      return h('div', {
+        class: 'list-item plan-rr', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + name,
+        onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openEditor(r.id); } }
       },
-        h('span', { class: 'plan-rr-glow', 'aria-hidden': 'true' }),
-        h('div', { class: 'plan-rr-top' },
-          h('span', { class: 'plan-rr-av', 'aria-hidden': 'true' }, name.trim().charAt(0).toUpperCase() || 'S'),
-          h('button', { class: 'plan-rr-go', type: 'button', 'aria-label': 'Inizia ' + name, disabled: !n, onClick: ev => { ev.stopPropagation(); App.navigate('workout', { routineId: r.id }); } }, ic('play', 15))),
-        h('div', { class: 'plan-rr-main' },
-          h('div', { class: 'plan-rr-t' }, name),
-          h('div', { class: 'plan-rr-s' }, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}` + (mus ? ' · ' + mus : ''))),
-        h('div', { class: 'plan-rr-days' + (days.length ? '' : ' none') },
-          days.length ? days.map(d => h('span', { class: 'plan-rr-day' }, d)) : h('span', {}, 'Nessun giorno')));
-      row.style.setProperty('--rc', colorOf(r));
-      return row;
+        h('span', { class: 'li-icon' }, dot(r)),
+        h('div', { class: 'li-main' },
+          h('div', { class: 'li-title plan-rr-t' }, name),
+          h('div', { class: 'li-sub' }, plural(n, 'esercizio', 'esercizi') + (mus ? ' · ' + mus : '')),
+          h('div', { class: 'plan-rr-days' + (days.length ? '' : ' none') }, ic('calendar', 14), h('span', {}, days.length ? days.join(' · ') : 'Nessun giorno'))),
+        h('button', {
+          class: 'icon-btn plan-rr-go', type: 'button', 'aria-label': 'Inizia ' + name, disabled: !n,
+          onClick: ev => { ev.stopPropagation(); App.navigate('workout', { routineId: r.id }); }, html: icon('play', 16)
+        }));
     }
 
+    const menuList = items => h('div', { class: 'list' }, items.map(([label, sub, ico, fn, danger]) => h('button', {
+      type: 'button', class: 'list-item plan-menu-item' + (danger ? ' danger' : ''),
+      onClick: () => { sh.close(); setTimeout(fn, 120); }
+    }, h('span', { class: 'li-icon', html: icon(ico, 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, label), sub ? h('div', { class: 'li-sub' }, sub) : null),
+      h('span', { class: 'li-trailing', html: icon('chevron-right', 18) }))));
+    let sh = null;
     function openAddMenu() {
-      const item = (label, sub, ico, fn) => h('button', { type: 'button', class: 'list-item plan-menu-item', onClick: () => { sh.close(); setTimeout(fn, 120); } },
-        h('span', { class: 'plan-sq', html: icon(ico, 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, label), h('div', { class: 'li-sub' }, sub)));
-      const sh = App.sheet({
+      sh = App.sheet({
         title: 'Nuova scheda',
-        body: h('div', { class: 'list plan-sheet-list' },
-          item('Crea da zero', 'Scegli tu gli esercizi', 'plus', () => openEditor(null)),
-          item('Da un modello', 'Schede già pronte da modificare', 'grid', openTemplates)),
+        body: menuList([
+          ['Crea da zero', 'Scegli tu gli esercizi', 'plus', () => openEditor(null)],
+          ['Da un modello', 'Schede già pronte da modificare', 'grid', openTemplates]]),
         actions: [{ label: 'Annulla', kind: 'ghost' }]
       });
     }
-
-    function routineCard(r, i) {   // vecchia card, non più usata
-      const n = (r.exercises || []).length;
-      const days = daysOfRoutine(r.id);
-      const card = h('div', { class: 'plan-rt plan-card' },
-        h('div', {
-          class: 'plan-rt-top', role: 'button', tabindex: '0', 'aria-label': 'Modifica ' + (r.name || 'scheda'),
-          onClick: () => openEditor(r.id), onKeydown: ev => { if (ev.key === 'Enter') openEditor(r.id); }
-        },
-          h('div', { class: 'plan-rt-main' },
-            h('div', { class: 'plan-rt-title' }, r.name || 'Senza nome'),
-            h('div', { class: 'plan-rt-sub' }, `${n} ${n === 1 ? 'esercizio' : 'esercizi'}${musclesText(r) ? ' · ' + musclesText(r) : ''}`))),
-        h('button', { class: 'icon-btn plan-rt-more', type: 'button', 'aria-label': 'Altre azioni', onClick: ev => { ev.stopPropagation(); openMenu(r); }, html: icon('dots', 20) }),
-        h('div', { class: 'plan-rt-foot' },
-          days.length ? h('div', { class: 'plan-rt-days' }, ic('calendar', 14), h('span', {}, days.join(' · '))) : h('span', { class: 'spacer' }),
-          h('button', { class: 'plan-go', type: 'button', 'aria-label': 'Inizia ' + r.name, disabled: !n, onClick: () => App.navigate('workout', { routineId: r.id }) }, ic('play', 14), 'Inizia')));
-      card.style.setProperty('--rc', colorOf(r));
-      return card;
-    }
-
+    /** menu azioni di una scheda (Modifica / Duplica / Elimina) */
     function openMenu(r) {
-      const item = (label, ico, fn, danger) => h('button', {
-        type: 'button', class: 'list-item plan-menu-item' + (danger ? ' danger' : ''),
-        onClick: () => { sh.close(); setTimeout(fn, 120); }
-      }, h('span', { class: 'plan-sq' + (danger ? ' danger' : ''), html: icon(ico, 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, label)));
-      const sh = App.sheet({
+      sh = App.sheet({
         title: r.name || 'Scheda',
-        body: h('div', { class: 'list plan-sheet-list' },
-          item('Modifica', 'edit', () => openEditor(r.id)),
-          item('Duplica', 'copy', () => duplicateRoutine(r)),
-          item('Elimina', 'trash', () => deleteRoutine(r), true)),
+        body: menuList([
+          ['Modifica', '', 'edit', () => openEditor(r.id)],
+          ['Duplica', '', 'copy', () => duplicateRoutine(r)],
+          ['Elimina', '', 'trash', () => deleteRoutine(r), true]]),
         actions: [{ label: 'Annulla', kind: 'ghost' }]
       });
     }
+    void openMenu;
 
     function duplicateRoutine(r, after) {
       const list = (S().routines = routines());
@@ -537,16 +523,16 @@
 
     // ----- modelli -----
     function openTemplates() {
-      const sh = App.sheet({
+      const s = App.sheet({
         title: 'Da un modello',
-        body: h('div', { class: 'stack' },
-          h('p', { class: 'muted plan-note' }, 'Schede già pronte: potrai modificarle come vuoi.'),
-          h('div', { class: 'list plan-sheet-list' }, TEMPLATES.map(t => h('button', { type: 'button', class: 'list-item plan-menu-item', onClick: () => { sh.close(); createFromTemplate(t); } },
-            h('span', { class: 'plan-sq', html: icon('dumbbell', 20) }),
+        body: h('div', { class: 'plan-sheet' },
+          h('p', { class: 'plan-note' }, 'Schede già pronte: potrai modificarle come vuoi.'),
+          h('div', { class: 'list' }, TEMPLATES.map(t => h('button', { type: 'button', class: 'list-item plan-menu-item', onClick: () => { s.close(); createFromTemplate(t); } },
+            h('span', { class: 'li-icon', html: icon('dumbbell', 20) }),
             h('div', { class: 'li-main' },
               h('div', { class: 'li-title' }, t.name),
-              h('div', { class: 'li-sub' }, `${t.routines.length} ${t.routines.length === 1 ? 'scheda' : 'schede'} · ${t.desc}`)),
-            h('span', { class: 'li-trailing muted', html: icon('plus', 18) }))))),
+              h('div', { class: 'li-sub' }, `${plural(t.routines.length, 'scheda', 'schede')} · ${t.desc}`)),
+            h('span', { class: 'li-trailing plan-plus', html: icon('plus', 18) }))))),
         actions: [{ label: 'Annulla', kind: 'ghost' }]
       });
     }
@@ -558,36 +544,69 @@
       save('change');
     }
 
-    // ----- promemoria e calendario (richiudibile) -----
-    function remindBlock() {
+    // ----- programma settimanale (giorno → scheda, orario, avviso) + promemoria e calendario -----
+    function nextDateOf(dow) {
+      const d = new Date(); d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7));
+      return d;
+    }
+    function scheduleBlock() {
+      const sch = S().schedule || {}, todayDow = new Date().getDay();
+      const rows = DOW.map(d => {
+        const e = sch[d], r = e && routineById(e.routineId);
+        const open = () => openDay(nextDateOf(d), { weekly: true });
+        const sw = r ? h('label', { class: 'switch', onClick: ev => ev.stopPropagation() },
+          h('input', {
+            type: 'checkbox', checked: !!e.alarm, 'aria-label': 'Avviso ' + DAYS[d].toLowerCase(),
+            onChange: ev => { e.alarm = ev.target.checked; App.haptic(6); save('change'); }
+          }), h('span')) : null;
+        return h('div', {
+          class: 'list-item plan-pg' + (r ? '' : ' rest') + (d === todayDow ? ' today' : ''), role: 'button', tabindex: '0',
+          'aria-label': DAYS[d] + ': ' + (r ? r.name + ' alle ' + (e.time || '18:00') : 'riposo') + '. Tocca per cambiare',
+          onClick: open, onKeydown: ev => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } }
+        },
+          h('span', { class: 'plan-pg-d' }, DAYS[d].slice(0, 3)),
+          h('div', { class: 'li-main' },
+            r ? h('div', { class: 'li-title plan-pg-t' }, dot(r), h('span', {}, r.name)) : h('div', { class: 'li-title plan-pg-t' }, 'Riposo'),
+            r ? h('div', { class: 'li-sub num' }, (e.time || '18:00') + ' · ' + (e.alarm ? leadText(leadOf(e)) : 'senza avviso')) : null),
+          sw || h('span', { class: 'li-trailing', html: icon('chevron-right', 18) }));
+      });
+
+      // promemoria: notifiche (sito) e file .ics per il calendario del telefono
       const supported = 'Notification' in window;
       const perm = supported ? Notification.permission : 'unsupported';
-      const inner = h('div', { class: 'stack plan-remind-in' });
+      const rem = [];
       if (supported && perm === 'default') {
-        inner.append(h('button', {
-          class: 'btn secondary block', type: 'button', onClick: () => {
+        rem.push(h('button', {
+          class: 'list-item plan-rem', type: 'button', onClick: () => {
             const done = () => { App.toast(Notification.permission === 'granted' ? 'Notifiche abilitate' : 'Notifiche non abilitate'); firstPaint = false; draw(); };
             try { const r = Notification.requestPermission(done); if (r && r.then) r.then(done); } catch (e) { done(); }
           }
-        }, ic('bell', 18), ' Abilita notifiche'));
+        }, h('span', { class: 'li-icon', html: icon('bell', 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title plan-accent' }, 'Abilita notifiche'))));
       } else if (supported && perm === 'granted') {
-        inner.append(h('div', { class: 'plan-ok-row' }, ic('check', 18), h('span', {}, 'Notifiche attive')));
+        rem.push(h('div', { class: 'list-item plan-rem' }, h('span', { class: 'li-icon', html: icon('bell', 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, 'Notifiche')),
+          h('span', { class: 'li-trailing' }, ic('check', 16), 'Attive')));
+      } else if (supported && perm === 'denied') {
+        rem.push(h('div', { class: 'list-item plan-rem' }, h('span', { class: 'li-icon', html: icon('bell-off', 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, 'Notifiche')),
+          h('span', { class: 'li-trailing' }, 'Bloccate')));
       }
       if (!window.GFNative) {
-        inner.append(h('button', { class: 'btn secondary block', type: 'button', onClick: () => window.Alarms && Alarms.exportICS() }, ic('calendar', 18), ' Aggiungi al calendario (.ics)'));
+        rem.push(h('button', { class: 'list-item plan-rem', type: 'button', onClick: () => window.Alarms && Alarms.exportICS() },
+          h('span', { class: 'li-icon', html: icon('calendar', 20) }),
+          h('div', { class: 'li-main' }, h('div', { class: 'li-title plan-accent' }, 'Aggiungi al calendario'), h('div', { class: 'li-sub' }, 'File .ics con orari e avvisi')),
+          h('span', { class: 'li-trailing', html: icon('download', 18) })));
       }
       const note = window.GFNative
         ? 'Gli avvisi sono gestiti dal sistema e suonano anche ad app chiusa.'
         : 'Le notifiche partono solo mentre GymFlow è aperto o in background: un sito web non può impostare sveglie di sistema. '
         + 'Per una vera sveglia, importa il file .ics nel calendario del telefono: l’avviso suonerà anche con l’app chiusa.'
         + (perm === 'denied' ? ' (Le notifiche sono bloccate nelle impostazioni del browser.)' : !supported ? ' (Questo browser non supporta le notifiche.)' : '');
-      inner.append(h('p', { class: 'muted plan-note' }, note));
-      const det = h('details', { class: 'plan-remind plan-card' },
-        h('summary', {}, h('span', { class: 'plan-sq plan-remind-ico', html: icon('bell', 20) }), h('span', { class: 'plan-remind-t' }, 'Promemoria e calendario'), h('span', { class: 'plan-remind-chev', html: icon('chevron-down', 18) })),
-        inner);
-      if (remindOpen) det.setAttribute('open', '');
-      det.addEventListener('toggle', () => { remindOpen = det.open; });
-      return det;
+      return [
+        sectionHead('Programma settimanale'),
+        h('div', { class: 'list plan-prog' }, rows),
+        rem.length ? h('div', { class: 'list plan-remind' }, rem) : null,
+        h('p', { class: 'hint plan-remind-note' }, note)
+      ].filter(Boolean);
     }
 
     // ===== EDITOR =====
@@ -615,7 +634,7 @@
 
     function closeEditor() { releaseBack(); editor = null; firstPaint = true; draw(); window.scrollTo(0, 0); }
 
-    function drawEditor() {
+    function drawEditor(enter) {
       const { draft, isNew } = editor;
       const dirty = () => JSON.stringify(draft) !== editor.snap;
       const leave = () => {
@@ -634,37 +653,39 @@
         save('change'); window.scrollTo(0, 0);
       };
 
-      const nameInput = h('input', { class: 'plan-name', placeholder: 'Nome scheda (es. Push, Gambe…)', value: draft.name || '', maxlength: 40, 'aria-label': 'Nome scheda', onInput: ev => { draft.name = ev.target.value; } });
-      const notes = h('textarea', { class: 'input', rows: 2, placeholder: 'Note (facoltative)', 'aria-label': 'Note', onInput: ev => { draft.notes = ev.target.value; } });
+      const nameInput = h('input', { class: 'plan-name', placeholder: 'Nome della scheda', value: draft.name || '', maxlength: 40, 'aria-label': 'Nome scheda', enterkeyhint: 'done', onInput: ev => { draft.name = ev.target.value; } });
+      const notes = h('textarea', { class: 'input plan-notes', rows: 2, placeholder: 'Note (facoltative)', 'aria-label': 'Note', onInput: ev => { draft.notes = ev.target.value; } });
       notes.value = draft.notes || '';
 
       const swatches = h('div', { class: 'plan-swatches', role: 'radiogroup', 'aria-label': 'Colore' });
       const paintSw = () => {
         swatches.innerHTML = '';
         COLORS.forEach(c => swatches.append(h('button', {
-          type: 'button', class: 'plan-swatch' + (draft.color === c ? ' on' : ''), style: { background: c, color: c }, role: 'radio', 'aria-checked': draft.color === c ? 'true' : 'false', 'aria-label': 'Colore ' + c,
+          type: 'button', class: 'plan-swatch' + (draft.color === c ? ' on' : ''), style: '--sw:' + c, role: 'radio', 'aria-checked': draft.color === c ? 'true' : 'false', 'aria-label': 'Colore ' + c,
           onClick: () => { draft.color = c; App.haptic(6); paintSw(); }
         })));
       };
       paintSw();
 
-      const exList = h('div', { class: 'plan-exlist' });
-      const countEl = h('div', { class: 'plan-sect-head plan-ed-count' });
-      const reorderBtn = h('button', { class: 'btn ghost sm plan-reorder', type: 'button', onClick: () => { reorder = !reorder; paintEx(); } });
+      const exList = h('div', { class: 'list plan-exlist' });
+      const countEl = h('span', { class: 'plan-count num' });
+      const reorderBtn = h('button', { class: 'link plan-reorder', type: 'button', onClick: () => { reorder = !reorder; App.haptic(6); paintEx(); } });
+      const addRow = () => h('button', { class: 'list-item plan-add-row', type: 'button', onClick: addEx },
+        h('span', { class: 'li-icon', html: icon('plus', 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, 'Aggiungi esercizi')));
       function paintEx(flash) {
         exList.innerHTML = '';
         const n = draft.exercises.length;
-        countEl.replaceChildren(h('span', { class: 'plan-sect-title' }, 'Esercizi'), n ? h('span', { class: 'plan-sect-n num' }, String(n)) : '');
+        countEl.textContent = n ? String(n) : '';
         reorderBtn.textContent = reorder ? 'Fine' : 'Riordina';
         reorderBtn.classList.toggle('hidden', n < 2);
         exList.classList.toggle('reorder', reorder);
-        exList.classList.toggle('plan-card', n > 0);
-        if (!n) exList.append(h('div', { class: 'plan-ex-empty plan-card' }, h('span', { class: 'plan-sq' }, ic('dumbbell', 20)), h('span', { class: 'muted' }, 'Nessun esercizio: aggiungine uno per iniziare.')));
+        if (!n) exList.append(h('div', { class: 'plan-ex-empty' }, 'Nessun esercizio: aggiungine uno per iniziare.'));
         draft.exercises.forEach((ex, i) => {
           const el = exRow(ex, i, n);
           if (flash === i) el.classList.add('plan-flash');
           exList.append(el);
         });
+        if (!reorder) exList.append(addRow());
       }
       function move(i, dir) {
         const j = i + dir, a = draft.exercises;
@@ -674,54 +695,57 @@
       const isT = ex => ex.timed != null ? !!ex.timed : Store.isTimed(ex.exId);
       function specText(ex) {
         const warm = parseInt(ex.warm, 10) || 0;
-        return [warm ? h('span', { class: 'warm' }, warm + 'R + ') : null,
-          `${ex.sets}×${isT(ex) ? mss(ex.secs || 30) : ex.reps}` + (ex.weight ? ' · ' + App.fmt.weight(ex.weight) : '')];
+        return [h('span', { class: 'plan-spec-main' }, `${ex.sets} × ${isT(ex) ? mss(ex.secs || 30) : ex.reps}`),
+          ex.weight ? h('span', { class: 'plan-spec-sub' }, App.fmt.weight(ex.weight)) : null,
+          warm ? h('span', { class: 'plan-spec-sub' }, `+${warm} risc.`) : null];
       }
       function exRow(ex, i, n) {
         const info = Store.exercise(ex.exId);
         const sub = [info.muscle !== 'Altro' ? info.muscle : '', info.equipment].filter(Boolean).join(' · ');
-        const row = h('div', {
-          class: 'plan-xr', role: reorder ? null : 'button', tabindex: reorder ? null : '0', 'aria-label': reorder ? null : 'Modifica ' + info.name,
-          onClick: () => { if (!reorder) editEx(ex); }, onKeydown: ev => { if (!reorder && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); editEx(ex); } }
+        return h('div', {
+          class: 'list-item plan-xr', role: reorder ? null : 'button', tabindex: reorder ? null : '0', 'aria-label': reorder ? null : 'Modifica ' + info.name,
+          onClick: () => { if (!reorder) editEx(ex); }, onKeydown: ev => { if (!reorder && ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); editEx(ex); } }
         },
-          h('span', { class: 'plan-sq' }, ic(App.exIconName(info), 20)),
-          h('div', { class: 'plan-xr-name' }, h('div', { class: 'plan-xr-title' }, info.name), h('div', { class: 'muted plan-cap' }, sub)),
+          h('span', { class: 'li-icon', html: App.exIcon(info, 22) }),
+          h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, info.name), sub ? h('div', { class: 'li-sub' }, sub) : null),
           reorder
             ? h('div', { class: 'plan-xr-tools' },
               h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sposta su', disabled: i === 0, onClick: () => move(i, -1), html: icon('arrow-up', 18) }),
               h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sposta giù', disabled: i === n - 1, onClick: () => move(i, 1), html: icon('arrow-down', 18) }),
-              h('button', { class: 'icon-btn plan-del', type: 'button', 'aria-label': 'Rimuovi esercizio', onClick: () => { draft.exercises.splice(i, 1); paintEx(); }, html: icon('trash', 18) }))
+              h('button', { class: 'icon-btn plan-del', type: 'button', 'aria-label': 'Rimuovi esercizio', onClick: () => { draft.exercises.splice(i, 1); App.haptic(8); paintEx(); }, html: icon('trash', 18) }))
             : h('span', { class: 'plan-xr-spec num' }, specText(ex)));
-        return row;
       }
-      const labeled = (ico, t, el) => h('label', { class: 'plan-fld' }, h('span', { class: 'plan-cap muted plan-fld-l' }, ic(ico, 14), t), el);
+      /** riga dell'editor esercizio: etichetta (+ nota) a sinistra, stepper a destra */
+      const field = (t, sub, ctl) => h('div', { class: 'list-item plan-fld' }, h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, t), sub ? h('div', { class: 'li-sub' }, sub) : null), ctl);
       function editEx(ex) {
         const info = Store.exercise(ex.exId);
         const wLabel = Store.unit();
-        const body = h('div', { class: 'plan-ex-grid' });
-        // Ripetizioni / Tempo · serie · riscaldamento · peso (il recupero si imposta nel Profilo, uguale per tutti gli esercizi)
+        const body = h('div', { class: 'plan-sheet plan-ex-ed' });
+        // Ripetizioni / A tempo · serie · peso · riscaldamento (il recupero si imposta nel Profilo, uguale per tutti gli esercizi)
         const paintBody = () => {
           const timed = isT(ex);
-          const seg = h('div', { class: 'plan-mode-wrap' }, h('div', { class: 'segmented plan-mode' },
-            [[false, 'Ripetizioni'], [true, 'A tempo']].map(([t, l]) => h('button', { type: 'button', class: timed === t ? 'active' : '', onClick: () => { ex.timed = t; if (t && !ex.secs) ex.secs = 30; App.haptic(6); paintBody(); } }, l))));
+          const seg = h('div', { class: 'segmented plan-mode' },
+            [[false, 'Ripetizioni'], [true, 'A tempo']].map(([t, l]) => h('button', { type: 'button', class: timed === t ? 'active' : '', onClick: () => { ex.timed = t; if (t && !ex.secs) ex.secs = 30; App.haptic(6); paintBody(); } }, l)));
           body.replaceChildren(seg,
-            labeled('layers', 'Serie', stepper(ex.sets, { min: 1, max: 20, label: 'serie', onChange: v => { ex.sets = v; } })),
-            timed
-              ? labeled('clock', 'Durata (m:ss)', stepper(ex.secs || 30, { min: 5, max: 3600, step: 15, time: true, label: 'durata di ogni serie', onChange: v => { ex.secs = v; } }))
-              : labeled('refresh', 'Ripetizioni', stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
-            labeled('flame', 'Riscaldamento', stepper(parseInt(ex.warm, 10) || 0, { min: 0, max: 5, label: 'serie di riscaldamento', onChange: v => { if (v) ex.warm = v; else delete ex.warm; } })),
-            labeled('scale', 'Peso (' + wLabel + ')', stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } })),
-            h('p', { class: 'plan-ed-hint' }, 'Le serie di riscaldamento partono più leggere (dal 40% al 70% del peso) e non contano nei record.'));
+            h('div', { class: 'list' },
+              field('Serie', null, stepper(ex.sets, { min: 1, max: 20, label: 'serie', onChange: v => { ex.sets = v; } })),
+              timed
+                ? field('Durata', 'minuti:secondi', stepper(ex.secs || 30, { min: 5, max: 3600, step: 15, time: true, label: 'durata di ogni serie', onChange: v => { ex.secs = v; } }))
+                : field('Ripetizioni', null, stepper(ex.reps, { min: 1, max: 100, label: 'ripetizioni', onChange: v => { ex.reps = v; } })),
+              field('Peso', wLabel, stepper(Store.toDisplay(ex.weight || 0), { min: 0, max: 1500, dec: 1, step: wLabel === 'lb' ? 5 : 2.5, label: 'peso', onChange: v => { ex.weight = Store.fromDisplay(v); } }))),
+            h('div', { class: 'list' },
+              field('Riscaldamento', 'Serie leggere iniziali', stepper(parseInt(ex.warm, 10) || 0, { min: 0, max: 5, label: 'serie di riscaldamento', onChange: v => { if (v) ex.warm = v; else delete ex.warm; } }))),
+            h('p', { class: 'plan-note' }, 'Le serie di riscaldamento partono più leggere (dal 40% al 70% del peso) e non contano nei record.'));
         };
         paintBody();
-        const sh = App.sheet({
+        const s = App.sheet({
           title: info.name, body, onClose: () => paintEx(),
           actions: [
             { label: 'Fatto', kind: 'primary' },
             { label: 'Rimuovi dalla scheda', kind: 'ghost', onClick: () => { const k = draft.exercises.indexOf(ex); if (k >= 0) draft.exercises.splice(k, 1); } }
           ]
         });
-        const rm = sh.el.querySelector('.sheet-actions .btn:last-child'); if (rm) rm.classList.add('plan-soft-danger');
+        const rm = s.el.querySelector('.sheet-actions .btn:last-child'); if (rm) rm.classList.add('danger');
       }
 
       function defaultEx(exId) {
@@ -733,26 +757,27 @@
       }
       const addEx = () => App.pickExercise({
         multi: true, title: 'Aggiungi esercizi', selected: [],
-        onPick: ids => { (ids || []).forEach(id => draft.exercises.push(defaultEx(id))); paintEx(draft.exercises.length - 1); setTimeout(() => { const l = exList.lastElementChild; l && l.scrollIntoView && l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); }
+        onPick: ids => { (ids || []).forEach(id => draft.exercises.push(defaultEx(id))); paintEx(draft.exercises.length - 1); setTimeout(() => { const l = exList.querySelector('.plan-flash'); l && l.scrollIntoView && l.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); }
       });
       paintEx();
 
-      container.append(h('div', { class: 'plan-root plan-editor stack plan-enter' },
-        h('div', { class: 'row plan-ed-top' },
-          h('button', { class: 'btn ghost sm', type: 'button', onClick: leave }, ic('chevron-left', 16), ' Piano'),
-          h('span', { class: 'spacer' }),
-          h('button', { class: 'btn ghost sm plan-save', type: 'button', onClick: doSave }, 'Salva')),
-        h('h1', { class: 'large-title plan-title' }, isNew ? 'Nuova scheda' : 'Modifica scheda'),
-        h('div', { class: 'plan-head-card plan-card' },
-          nameInput, swatches,
-          h('details', { class: 'plan-more' }, h('summary', {}, ic('notes', 16), 'Note'), h('div', { class: 'plan-more-in' }, notes))),
-        h('div', { class: 'row plan-ex-head' }, countEl, h('span', { class: 'spacer' }), reorderBtn),
+      const afterLeave = () => { releaseBack(); editor = null; firstPaint = true; };
+      container.append(h('div', { class: 'plan-root plan-editor' + (enter ? ' plan-enter' : '') },
+        h('div', { class: 'plan-ed-bar' },
+          h('button', { class: 'icon-btn glass', type: 'button', 'aria-label': 'Torna al Piano', onClick: leave, html: icon('chevron-left', 22) }),
+          h('span', { class: 'plan-ed-bar-t' }, isNew ? 'Nuova scheda' : (draft.name || 'Scheda')),
+          h('button', { class: 'btn glass sm plan-save', type: 'button', onClick: doSave }, 'Salva')),
+        h('div', { class: 'eyebrow plan-ed-k' }, isNew ? 'Nuova scheda' : 'Modifica scheda'),
+        h('div', { class: 'card plan-ed-card' },
+          nameInput,
+          h('div', { class: 'plan-ed-row' }, swatches),
+          notes),
+        h('div', { class: 'section-head plan-head' }, h('h2', { class: 'section-title' }, 'Esercizi', countEl), reorderBtn),
         exList,
-        h('button', { class: 'plan-new plan-add', type: 'button', onClick: addEx }, h('span', { class: 'plan-new-ic' }, ic('plus', 22)), h('span', {}, 'Aggiungi esercizi')),
-        h('button', { class: 'btn primary lg block plan-pill', type: 'button', onClick: doSave }, ic('check', 18), 'Salva scheda'),
-        isNew ? null : h('div', { class: 'grid-2 plan-ed-more' },
-          h('button', { class: 'btn ghost', type: 'button', onClick: () => duplicateRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }) }, ic('copy', 18), 'Duplica'),
-          h('button', { class: 'btn ghost plan-del-btn', type: 'button', onClick: () => deleteRoutine(draft, () => { releaseBack(); editor = null; firstPaint = true; }) }, ic('trash', 18), 'Elimina'))));
+        h('button', { class: 'btn primary block plan-save-big', type: 'button', onClick: doSave }, 'Salva scheda'),
+        isNew ? null : h('div', { class: 'list plan-ed-more' },
+          h('button', { class: 'list-item', type: 'button', onClick: () => duplicateRoutine(draft, afterLeave) }, h('span', { class: 'li-icon', html: icon('copy', 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, 'Duplica scheda'))),
+          h('button', { class: 'list-item plan-danger', type: 'button', onClick: () => deleteRoutine(draft, afterLeave) }, h('span', { class: 'li-icon danger', html: icon('trash', 20) }), h('div', { class: 'li-main' }, h('div', { class: 'li-title' }, 'Elimina scheda'))))));
       if (isNew) setTimeout(() => { try { nameInput.focus({ preventScroll: true }); } catch (e) { } }, 350);
     }
 

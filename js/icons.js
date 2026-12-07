@@ -1,4 +1,5 @@
-/* GymFlow — icone SVG inline, stile v5 "MODERNO": linea sottile ma con presenza (stroke 1.6, viewBox 24, terminazioni e giunzioni arrotondate), nessuna icona piena.
+/* GymFlow — icone SVG inline, stile v7 "GLASS MINIMAL": lineari, stroke 1.6 su viewBox 24, estremi e giunzioni arrotondati,
+   currentColor, nessuna icona piena. Le dimensioni visive sono uniformate (area utile ~16-17px dentro i 24).
    Icons.svg(name, size = 20, {stroke, filled}) — `filled` è solo una velatura morbida (18% di colore), mai un riempimento pieno. */
 (function () {
   // "punto" = tratto di lunghezza zero con cap tondo (resta una linea, ma visibile come puntino)
@@ -18,7 +19,7 @@
     'eq-cardio': '<path d="M12 20.2s-7.4-4.7-7.4-10.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7.4 2.2c0 5.7-7.4 10.4-7.4 10.4z"/><path d="M7.4 12.4h2.4l1.2-2.4 2 4.4 1.2-2h2.4"/>',
     'eq-other': '<rect x="4" y="15.6" width="16" height="3.8" rx="1.3"/><rect x="6.4" y="10.4" width="11.2" height="3.8" rx="1.3"/><rect x="8.8" y="5.2" width="6.4" height="3.8" rx="1.3"/>',
     'chart': '<path d="M4.5 20.5h15"/><rect x="5.5" y="11.5" width="3.4" height="9" rx="1.2"/><rect x="10.3" y="4.5" width="3.4" height="16" rx="1.2"/><rect x="15.1" y="8.5" width="3.4" height="12" rx="1.2"/>',
-    'gear': '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" transform="translate(12 12) scale(.84) translate(-12 -12)"/>',
+    'gear': '<circle cx="12" cy="12" r="3"/><path stroke-width="1.9" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" transform="translate(12 12) scale(.84) translate(-12 -12)"/>',
     'plus': '<path d="M12 5v14M5 12h14"/>',
     'minus': '<path d="M5 12h14"/>',
     'check': '<path d="M5 12.6l4.6 4.6L19 7.6"/>',
@@ -84,7 +85,13 @@
     'arrow-right': '<path d="M5 12h13.5M13 6.4l5.6 5.6-5.6 5.6"/>',
     'arrow-left': '<path d="M19 12H5.5M11 6.4 5.4 12l5.6 5.6"/>',
     'check-circle': '<circle cx="12" cy="12" r="8.6"/><path d="M8.2 12.4l2.6 2.6 5-5.4"/>',
-    'shield': '<path d="M12 3.4 5 6v5.6c0 4.2 2.9 7.2 7 9 4.1-1.8 7-4.8 7-9V6z"/>'
+    'shield': '<path d="M12 3.4 5 6v5.6c0 4.2 2.9 7.2 7 9 4.1-1.8 7-4.8 7-9V6z"/>',
+    // aggiunte v7
+    'repeat': '<path d="M17 3.8l2.6 2.6L17 9"/><path d="M4.4 11.4v-1a4 4 0 0 1 4-4h11.2M7 20.2l-2.6-2.6L7 15"/><path d="M19.6 12.6v1a4 4 0 0 1-4 4H4.4"/>',
+    'flag': '<path d="M5.4 20.6V4.4"/><path d="M5.4 4.6c4-2 6.4 1.6 12.8-.2v8.4c-6.4 1.8-8.8-1.8-12.8.2"/>',
+    'calendar-check': '<rect x="4" y="5" width="16" height="15.5" rx="3.6"/><path d="M4 10h16M8.5 3.4v3.2M15.5 3.4v3.2"/><path d="M9.2 15.1l1.9 1.9 3.8-4"/>',
+    'minimize': '<path d="M6 13.2 12 19l6-5.8M6 5.6l6 5.8 6-5.8"/>',
+    'more': '<circle cx="12" cy="12" r="8.6"/><path ' + DOT + ' d="M8.4 12h.01M12 12h.01M15.6 12h.01"/>'
   };
   const names = Object.keys(P);
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);

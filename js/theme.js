@@ -1,6 +1,6 @@
 /* GymFlow — gestione tema: applica le impostazioni di aspetto su <html>. */
 (function () {
-  // v3.0: "Blu notte" (il blu del sito) è il primo preset e il default. In scuro diventa più luminoso (#3B6FF0, come il sito).
+  // v3.0/v4.0: "Blu notte" (il blu del sito) è il primo preset e il default. In scuro diventa più luminoso (#3B6FF0, come il sito).
   // Grafite = monocromatico: accento nero in chiaro, quasi bianco in scuro.
   const BLU_NOTTE = '#1D4ED8', BLU_NOTTE_DARK = '#3B6FF0';
   const GRAPHITE = '#1C1C1E', GRAPHITE_DARK = '#F4F5F8';
@@ -63,17 +63,16 @@
     else if (theme === 'light' && luminance(rgb) > 0.8) rgb = parseHex(GRAPHITE);
     return rgb;
   }
-  // colori derivati: secondo colore dei gradienti (verso l'indaco) e tinta chiara per riflessi/inizio grafici
-  function derived(rgb, theme) {
-    const hex = toHex(rgb);
-    if (hex === BLU_NOTTE) return { a2: '#4F46E5', light: [120, 160, 255] };
-    if (hex === BLU_NOTTE_DARK) return { a2: '#6366F1', light: [120, 160, 255] };
-    const [h, s, l] = toHsl(rgb);
-    if (s < 8) return { a2: hex, light: theme === 'dark' ? [200, 200, 206] : [150, 150, 158] };   // grafite: niente colore
-    return {
-      a2: toHex(fromHsl(h + 18, Math.min(100, s), Math.max(35, Math.min(62, l)))),
-      light: fromHsl(h, Math.min(100, Math.max(70, s)), 74)
-    };
+  const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  // v4.0: accento usato come TESTO/icone su fondo neutro. In chiaro = accento (scurito solo se poco leggibile sul bianco);
+  // in scuro = accento schiarito finché è leggibile sulle card #141416 (AA 4.5:1).
+  function accentText(rgb, theme) {
+    const bg = theme === 'dark' ? [20, 20, 22] : [255, 255, 255], to = theme === 'dark' ? [255, 255, 255] : [0, 0, 0];
+    const min = theme === 'dark' ? 5 : 4.5;
+    let t = 0, c = rgb;
+    while (contrast(c, bg) < min && t < 1) { t = Math.min(1, t + 0.04); c = mix(rgb, to, t); }
+    return c.map(Math.round);
   }
 
   function apply() {
@@ -88,17 +87,22 @@
 
     const rgb = effectiveAccent(s.accent, theme);
     const hex = toHex(rgb);
-    const d = derived(rgb, theme);
+    const txt = accentText(rgb, theme);
+    const fg = luminance(rgb) > 0.5 ? '#000000' : '#FFFFFF';
     root.style.setProperty('--accent', hex);
     root.style.setProperty('--accent-rgb', rgb.join(', '));
     root.style.setProperty('--accent-soft', 'rgba(' + rgb.join(',') + ',' + (theme === 'dark' ? '.18' : '.12') + ')');
-    root.style.setProperty('--accent-fg', luminance(rgb) > 0.5 ? '#000000' : '#FFFFFF');
-    root.style.setProperty('--accent-2', d.a2);
-    root.style.setProperty('--accent-light', 'rgb(' + d.light.map(Math.round).join(', ') + ')');
-    // colore del logo per l'animazione di apertura (che parte prima dell'app e ha sempre lo sfondo nero)
+    root.style.setProperty('--accent-fg', fg);
+    root.style.setProperty('--accent-text', toHex(txt));
+    // alias di compatibilità (v4.0: pochi colori → niente secondo colore né tinta chiara separata)
+    root.style.setProperty('--accent-2', hex);
+    root.style.setProperty('--accent-light', toHex(txt));
+    // colori dell'animazione di apertura (parte prima dell'app): accento, fondo e testo del tema attivo
     try {
-      const sp = effectiveAccent(s.accent, 'dark');
-      localStorage.setItem('gf-brand', JSON.stringify({ a: toHex(sp).toLowerCase(), fg: luminance(sp) > 0.5 ? '#000000' : '#FFFFFF' }));
+      localStorage.setItem('gf-brand', JSON.stringify({
+        a: hex.toLowerCase(), fg, bg: BG[theme],
+        ink: theme === 'dark' ? '#f5f5f7' : '#0b0b0f', ink2: theme === 'dark' ? '#8e8e93' : '#6e6e73'
+      }));
     } catch (e) { }
 
     let meta = document.querySelector('meta[name="theme-color"]');

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#F5F5F7">
   <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -12,45 +12,43 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/core.css">
   <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/plan.css">
   <link rel="stylesheet" href="css/workout.css">
   <link rel="stylesheet" href="css/progress.css">
   <link rel="stylesheet" href="css/settings.css">
   <link rel="stylesheet" href="css/onboarding.css">
-  <link rel="stylesheet" href="css/shell.css">
-  <link rel="stylesheet" href="css/glass.css">
-  <link rel="stylesheet" href="css/modern.css">
-  <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/bodymap.css">
   <link rel="stylesheet" href="css/update.css">
-  <link rel="stylesheet" href="css/v2.css">
   <link rel="stylesheet" href="css/plan-next.css">
   <link rel="stylesheet" href="css/plan-balance.css">
 </head>
 <body>
-  <!-- animazione di apertura (come il sito): fondo nero, logo nel colore scelto che compare con i pesi del manubrio uno dopo l'altro, poi dissolvenza (la chiude App.start) -->
+  <!-- animazione di apertura (stile v7): fondo del tema salvato, alone d'accento in alto, logo nel colore scelto che compare
+       con i pesi del manubrio uno dopo l'altro, poi dissolvenza morbida (la chiude App.start). Colori da localStorage 'gf-brand' (theme.js). -->
   <style>
-    #launch{--l-a:#3b6ff0;--l-fg:#fff;position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#000;overflow:hidden;transition:opacity .55s cubic-bezier(.16,1,.3,1),transform .55s cubic-bezier(.16,1,.3,1);}
-    #launch::before{content:"";position:absolute;left:50%;top:44%;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--l-a) 42%,transparent),color-mix(in srgb,var(--l-a) 12%,transparent) 55%,transparent);animation:l-glow 1.4s cubic-bezier(.16,1,.3,1) both}
-    #launch.done{opacity:0;transform:scale(1.04);pointer-events:none}
-    .l-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px}
-    .l-logo{width:92px;height:92px;filter:drop-shadow(0 16px 36px color-mix(in srgb,var(--l-a) 55%,transparent));animation:l-pop .9s cubic-bezier(.34,1.3,.64,1) both}
+    #launch{--l-a:#1d4ed8;--l-fg:#fff;--l-bg:#f5f5f7;--l-ink:#0b0b0f;--l-ink2:#6e6e73;position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:var(--l-bg);overflow:hidden;transition:opacity .45s cubic-bezier(.16,1,.3,1)}
+    #launch::before{content:"";position:absolute;left:50%;top:-30%;width:150vmax;height:80vmax;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--l-a) 22%,transparent),transparent 72%);animation:l-glow 1s cubic-bezier(.16,1,.3,1) both}
+    #launch.done{opacity:0;pointer-events:none}
+    #launch.done .l-wrap{transform:translateY(-8px) scale(.97);filter:blur(2px)}
+    .l-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;transition:transform .45s cubic-bezier(.16,1,.3,1),filter .45s}
+    .l-logo{width:84px;height:84px;border-radius:22px;filter:drop-shadow(0 14px 30px color-mix(in srgb,var(--l-a) 40%,transparent));animation:l-pop .7s cubic-bezier(.34,1.56,.64,1) both}
     .l-logo svg{display:block;width:100%;height:100%}
     .l-logo .l-bg{fill:var(--l-a)}
     .l-logo g{fill:var(--l-fg)}
-    .l-logo g rect{transform-box:fill-box;transform-origin:center;animation:l-bar .6s cubic-bezier(.34,1.4,.64,1) both}
-    .l-logo g rect:nth-child(1),.l-logo g rect:nth-child(4){animation-delay:.42s}
-    .l-logo g rect:nth-child(2),.l-logo g rect:nth-child(3){animation-delay:.3s}
-    .l-logo g rect:nth-child(5){animation-delay:.22s;animation-name:l-bar-x}
-    .l-name{color:#f5f5f7;font:700 32px/1 "Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.045em;animation:l-up .9s .32s cubic-bezier(.16,1,.3,1) both}
-    .l-tag{margin-top:-10px;color:#8e8e93;font:500 14.5px/1.2 "Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em;animation:l-up .9s .44s cubic-bezier(.16,1,.3,1) both}
-    @keyframes l-pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+    .l-logo g rect{transform-box:fill-box;transform-origin:center;animation:l-bar .5s cubic-bezier(.34,1.56,.64,1) both}
+    .l-logo g rect:nth-child(1),.l-logo g rect:nth-child(4){animation-delay:.3s}
+    .l-logo g rect:nth-child(2),.l-logo g rect:nth-child(3){animation-delay:.2s}
+    .l-logo g rect:nth-child(5){animation-delay:.14s;animation-name:l-bar-x}
+    .l-name{color:var(--l-ink);font:700 30px/1 "Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.045em;animation:l-up .7s .22s cubic-bezier(.16,1,.3,1) both}
+    .l-tag{margin-top:-8px;color:var(--l-ink2);font:500 14.5px/1.2 "Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em;animation:l-up .7s .32s cubic-bezier(.16,1,.3,1) both}
+    @keyframes l-pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
     @keyframes l-bar{from{transform:scaleY(0)}to{transform:none}}
     @keyframes l-bar-x{from{transform:scaleX(0)}to{transform:none}}
-    @keyframes l-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-    @keyframes l-glow{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+    @keyframes l-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes l-glow{from{opacity:0}to{opacity:1}}
+    @media (prefers-color-scheme:dark){#launch:not(.l-set){--l-bg:#000;--l-ink:#f5f5f7;--l-ink2:#8e8e93;--l-a:#3b6ff0}}
     @media (prefers-reduced-motion:reduce){#launch,#launch *,#launch::before{animation:none!important;transition:opacity .2s!important}}
   </style>
   <div id="launch" aria-hidden="true">
@@ -60,7 +58,7 @@
       <div class="l-tag">Il tuo diario di allenamento</div>
     </div>
   </div>
-  <script>/* colore scelto dall'utente anche nell'animazione di apertura (lo salva theme.js) */try{var gb=JSON.parse(localStorage.getItem('gf-brand')||'null');if(gb&&gb.a){var L=document.getElementById('launch');L.style.setProperty('--l-a',gb.a);L.style.setProperty('--l-fg',gb.fg||'#fff');}}catch(e){}</script>
+  <script>/* colori dell'ultimo tema usato anche nell'animazione di apertura (li salva theme.js) */try{var gb=JSON.parse(localStorage.getItem('gf-brand')||'null'),L=document.getElementById('launch');if(gb&&gb.a){L.classList.add('l-set');L.style.setProperty('--l-a',gb.a);L.style.setProperty('--l-fg',gb.fg||'#fff');if(gb.bg){L.style.setProperty('--l-bg',gb.bg);L.style.setProperty('--l-ink',gb.ink||'#0b0b0f');L.style.setProperty('--l-ink2',gb.ink2||'#6e6e73');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',gb.bg);}else{L.style.setProperty('--l-bg','#000');L.style.setProperty('--l-ink','#f5f5f7');L.style.setProperty('--l-ink2','#8e8e93');}}}catch(e){}</script>
   <div id="ambient" aria-hidden="true"></div>
   <div id="app">
     <main id="view"></main>

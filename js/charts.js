@@ -1,4 +1,6 @@
-/* GymFlow — grafici SVG leggeri v3 (stile del sito): area liscia con linea sfumata e punto finale luminoso che si disegna, scrub, sparkline, barre arrotondate, barre orizzontali (+ bar, line, donut, heat). Nessuna libreria, colori da variabili CSS.
+/* GymFlow — grafici SVG leggeri v4 "Glass minimal" (stile del sito): linea liscia in accento con area sfumata accento→trasparente che si disegna,
+   punto finale, scrub con suggerimento di vetro, sparkline, barre arrotondate, barre orizzontali (+ bar, line, donut, heat).
+   Solo accento + neutri, griglia quasi invisibile (--sep), assi in --fg-3. Nessuna libreria, colori da variabili CSS.
    Uso: Charts.bar(el, data, opts) ecc. Ogni funzione svuota `el` e ridisegna; si adatta alla larghezza (ResizeObserver). */
 (function () {
   const NS = 'http://www.w3.org/2000/svg';
@@ -11,36 +13,37 @@
     st.id = 'gf-charts-css';
     st.textContent = `
 .ch-wrap{position:relative;width:100%;font-family:var(--font,system-ui,sans-serif)}
-.ch-wrap,.ch-hb{--ch-ease:cubic-bezier(.16,1,.3,1);--ch-spring:cubic-bezier(.34,1.56,.64,1);--ch-acc-l:var(--accent-light,color-mix(in srgb,var(--accent) 55%,#fff));--ch-grid:color-mix(in srgb,var(--fg) 10%,transparent);--ch-card:var(--bg-elev)}
+.ch-wrap,.ch-hb{--ch-ease:cubic-bezier(.16,1,.3,1);--ch-spring:cubic-bezier(.34,1.56,.64,1);--ch-acc-l:var(--accent);--ch-grid:var(--sep);--ch-card:var(--bg-elev);--ch-area-top:.22}
+html[data-theme="dark"] .ch-wrap{--ch-area-top:.34}
 .ch-svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .ch-svg text{font-family:inherit;font-variant-numeric:tabular-nums}
-.ch-tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--fg,#000);color:var(--bg,#fff);padding:6px 10px;border-radius:12px;font-size:12.5px;line-height:1.3;font-weight:500;white-space:nowrap;opacity:0;transform:translate(-50%,-100%) translateY(-8px);transition:opacity .18s ease-out;z-index:5;font-variant-numeric:tabular-nums}
-.ch-tip.show{opacity:1}
-.ch-tip small{display:block;font-size:11px;font-weight:400;opacity:.7}
+.ch-tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--glass-bg-strong,var(--bg-elev));-webkit-backdrop-filter:var(--glass-blur,none);backdrop-filter:var(--glass-blur,none);box-shadow:var(--glass-box,0 8px 24px -8px rgba(0,0,0,.3));color:var(--fg);padding:6px 10px;border-radius:12px;font-size:12.5px;line-height:1.3;font-weight:500;white-space:nowrap;opacity:0;transform:translate(-50%,-100%) translateY(-8px) scale(.96);transition:opacity .18s ease-out,transform .3s var(--ch-ease);z-index:5;font-variant-numeric:tabular-nums}
+.ch-tip.show{opacity:1;transform:translate(-50%,-100%) translateY(-8px)}
+.ch-tip small{display:block;font-size:11px;font-weight:500;color:var(--fg-2)}
 .ch-empty{display:grid;place-items:center;min-height:90px;color:var(--fg-3,#888);font-size:14px;text-align:center}
 .ch-bar{transform-box:fill-box;transform-origin:50% 100%;animation:ch-grow .7s var(--ch-ease) both;animation-delay:calc(var(--i,0) * 30ms);transition:opacity .15s}
 .ch-line{stroke-dasharray:1;animation:ch-draw 1.2s var(--ch-ease) both}
 .ch-fade{animation:ch-fade .5s var(--ch-ease) both;animation-delay:var(--d,0ms)}
 .ch-seg{animation:ch-seg .9s var(--ch-ease) both;transition:opacity .15s}
 .ch-noanim .ch-bar,.ch-noanim .ch-line,.ch-noanim .ch-fade,.ch-noanim .ch-seg{animation:none}
-.ch-tip.dark{background:#fff;color:#0B0C10}
-.ch-tip.row{display:flex;align-items:baseline;gap:8px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:-.01em;box-shadow:0 8px 24px -8px rgba(0,0,0,.35)}
+.ch-tip.row{display:flex;align-items:baseline;gap:8px;padding:7px 13px;border-radius:999px;font-size:13px;font-weight:600;letter-spacing:-.01em}
 .ch-tip.row b{font-weight:700;font-size:14px}
-.ch-tip.row small{display:inline;font-size:12px;font-weight:500;opacity:.62}
+.ch-tip.row small{display:inline;font-size:12px;font-weight:500;color:var(--fg-2)}
 .ch-draw{stroke-dasharray:1;animation:ch-draw 1.6s var(--ch-ease) both}
-.ch-glow{filter:drop-shadow(0 6px 10px color-mix(in srgb,var(--accent) 32%,transparent))}
+.ch-glow{filter:drop-shadow(0 4px 8px rgba(var(--accent-rgb,29,78,216),.22))}
 .ch-area{animation:ch-fade 1s var(--ch-ease) .45s both}
+.ch-areafill{stop-opacity:var(--ch-area-top)}
 .ch-pop{transform-box:fill-box;transform-origin:center;animation:ch-pop .6s var(--ch-spring) both;animation-delay:var(--d,0ms)}
-.ch-halo{transform-box:fill-box;transform-origin:center;animation:ch-pulse 2.4s var(--ch-ease) 1.6s infinite;opacity:0}
+.ch-halo{transform-box:fill-box;transform-origin:center;animation:ch-pulse 1.4s var(--ch-ease) 1.5s 1 both;opacity:0}
 .ch-noanim .ch-draw,.ch-noanim .ch-area,.ch-noanim .ch-pop{animation:none}
-.ch-noanim .ch-halo{animation-delay:0s}
+.ch-noanim .ch-halo{display:none}
 @keyframes ch-pulse{0%{transform:scale(1);opacity:.5}70%,100%{transform:scale(2.6);opacity:0}}
 @keyframes ch-pop{0%{transform:scale(.3);opacity:0}55%{opacity:1}100%{transform:scale(1);opacity:1}}
 .ch-hb{display:flex;flex-direction:column;gap:12px}
-.ch-hb-row{display:grid;grid-template-columns:minmax(0,5.6rem) minmax(0,1fr) 2.6rem;gap:12px;align-items:center}
-.ch-hb-l{font-size:13.5px;font-weight:600;letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ch-hb-v{font-size:13px;font-weight:650;color:var(--fg);text-align:right;font-variant-numeric:tabular-nums}
-.ch-hb-track{position:relative;height:12px;border-radius:999px;background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.ch-hb-row{display:grid;grid-template-columns:minmax(0,6.2rem) minmax(0,1fr) 2.4rem;gap:12px;align-items:center}
+.ch-hb-l{font-size:14px;font-weight:550;color:var(--fg);letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-hb-v{font-size:13.5px;font-weight:600;color:var(--fg-2);text-align:right;font-variant-numeric:tabular-nums}
+.ch-hb-track{position:relative;height:10px;border-radius:999px;background:var(--fill)}
 .ch-hb-fill{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:999px;clip-path:inset(0 100% 0 0 round 999px);transition:clip-path 1.3s var(--ch-ease);transition-delay:calc(150ms + var(--i,0) * 90ms)}
 .ch-hb-fill.on{clip-path:inset(0 0 0 0 round 999px)}
 .ch-noanim .ch-hb-fill{transition:none}
@@ -62,7 +65,7 @@
   })();
 
   // ---------- util ----------
-  // monocromatica: accent a intensita' decrescente (poi grigio)
+  // monocromatica: accento a intensità decrescente (poi grigio)
   const PALETTE = [100, 76, 58, 44, 32, 22].map(p => p === 100 ? 'var(--accent)' : `color-mix(in srgb, var(--accent) ${p}%, var(--bg-elev))`).concat(['var(--fg-3)']);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const numFmt = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d });
@@ -187,7 +190,7 @@
           t.textContent = fmtV(d.value); svg.append(t);
         }
         if ((n - 1 - i) % step === 0) {
-          const t = s('text', { x: cx, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 500 }, 'fill:var(--fg-2)');
+          const t = s('text', { x: cx, y: H - 6, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 500 }, 'fill:var(--fg-3)');
           t.textContent = d.label; svg.append(t);
         }
       });
@@ -272,7 +275,7 @@
         ticks.forEach(t => {
           const y = Y(t);
           svg.append(s('line', { x1: padL, x2: W - padR, y1: y, y2: y }, 'stroke:var(--sep);stroke-width:1'));
-          const tx = s('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', 'font-size': 11 }, 'fill:var(--fg-2)');
+          const tx = s('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', 'font-size': 11 }, 'fill:var(--fg-3)');
           tx.textContent = numFmt(t, decimals); svg.append(tx);
         });
         // etichette asse x
@@ -281,14 +284,14 @@
           const t0 = +data[0].x, t1 = +data[n - 1].x;
           for (let k = 0; k < cnt; k++) {
             const f = cnt === 1 ? .5 : k / (cnt - 1);
-            const tx = s('text', { x: padL + pw * f, y: H - 6, 'text-anchor': cnt === 1 ? 'middle' : (k === 0 ? 'start' : k === cnt - 1 ? 'end' : 'middle'), 'font-size': 11 }, 'fill:var(--fg-2)');
+            const tx = s('text', { x: padL + pw * f, y: H - 6, 'text-anchor': cnt === 1 ? 'middle' : (k === 0 ? 'start' : k === cnt - 1 ? 'end' : 'middle'), 'font-size': 11 }, 'fill:var(--fg-3)');
             tx.textContent = dFmt(t0 + (t1 - t0) * f); svg.append(tx);
           }
         } else {
           const slot = n > 1 ? pw / (n - 1) : pw, st = labelStep(n, slot, 52);
           data.forEach((d, i) => {
             if ((n - 1 - i) % st) return;
-            const tx = s('text', { x: pts[i].x, y: H - 6, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle', 'font-size': 11 }, 'fill:var(--fg-2)');
+            const tx = s('text', { x: pts[i].x, y: H - 6, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle', 'font-size': 11 }, 'fill:var(--fg-3)');
             tx.textContent = String(d.x); svg.append(tx);
           });
         }
@@ -355,8 +358,8 @@
       from: 'color-mix(in srgb, var(--accent) 45%, #fff)', to: 'color-mix(in srgb, var(--accent) 70%, #fff)', fill: 'color-mix(in srgb, var(--accent) 60%, #fff)', top: .38,
       axis: 'rgba(255,255,255,.55)', axisNow: '#fff', grid: 'rgba(255,255,255,.12)', guide: 'rgba(255,255,255,.45)', card: '#0B0C10'
     } : {
-      from: 'var(--ch-acc-l)', to: 'var(--accent)', fill: 'var(--accent)', top: .28,
-      axis: 'var(--fg-2)', axisNow: 'var(--fg)', grid: 'var(--ch-grid)', guide: 'color-mix(in srgb, var(--accent) 55%, transparent)', card: 'var(--ch-card)'
+      from: 'var(--accent)', to: 'var(--accent)', fill: 'var(--accent)', top: null,
+      axis: 'var(--fg-3)', axisNow: 'var(--fg-2)', grid: 'var(--ch-grid)', guide: 'var(--fg-3)', card: 'var(--ch-card)'
     };
     mount(el, opts, (wrap, W) => {
       const padL = 6, padR = 12, padT = scrub ? 34 : 14, padB = axis ? 26 : 10;
@@ -376,12 +379,12 @@
       const gid = 'cha' + (++uid), lid = 'chl' + uid;
       const defs = s('defs');
       const g = s('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
-      g.append(s('stop', { offset: '0%' }, `stop-color:${C.fill};stop-opacity:${C.top}`), s('stop', { offset: '100%' }, `stop-color:${C.fill};stop-opacity:0`));
+      g.append(s('stop', { offset: '0%', class: C.top == null ? 'ch-areafill' : null }, `stop-color:${C.fill}` + (C.top == null ? '' : `;stop-opacity:${C.top}`)), s('stop', { offset: '100%' }, `stop-color:${C.fill};stop-opacity:0`));
       const lg = s('linearGradient', { id: lid, gradientUnits: 'userSpaceOnUse', x1: padL, x2: W - padR, y1: 0, y2: 0 });
       lg.append(s('stop', { offset: '0' }, `stop-color:${C.from}`), s('stop', { offset: '1' }, `stop-color:${C.to}`));
       defs.append(g, lg); svg.append(defs);
-      // griglia tratteggiata (25/50/75%) + linea di base
-      [.25, .5, .75].forEach(f => svg.append(s('line', { x1: padL, x2: W - padR, y1: padT + ph * f, y2: padT + ph * f }, `stroke:${C.grid};stroke-width:1;stroke-dasharray:3 5`)));
+      // griglia quasi invisibile (33/66%) + linea di base
+      [1 / 3, 2 / 3].forEach(f => svg.append(s('line', { x1: padL, x2: W - padR, y1: padT + ph * f, y2: padT + ph * f }, `stroke:${C.grid};stroke-width:1;stroke-dasharray:2 4`)));
       svg.append(s('line', { x1: padL, x2: W - padR, y1: baseY, y2: baseY }, `stroke:${C.grid};stroke-width:1`));
       if (axis) {
         const cnt = n === 1 ? 1 : (n < 4 ? 2 : 3);
@@ -398,17 +401,17 @@
       const dPath = n === 1 ? '' : (smooth ? smoothD(pts) : pts.map((q, i) => (i ? 'L' : 'M') + q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(''));
       if (n > 1) {
         svg.append(s('path', { d: dPath + `L${pts[n - 1].x.toFixed(1)},${baseY}L${pts[0].x.toFixed(1)},${baseY}Z`, class: 'ch-area' }, `fill:url(#${gid})`));
-        svg.append(s('path', { d: dPath, pathLength: 1, class: 'ch-draw ch-glow', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, `stroke:url(#${lid});stroke-width:3`));
+        svg.append(s('path', { d: dPath, pathLength: 1, class: 'ch-draw ch-glow', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, `stroke:url(#${lid});stroke-width:2.6`));
       }
       // punti intermedi (solo se pochi e ben distanziati)
       const dots = opts.dots !== false && n > 2 && n <= 24 && pw / (n - 1) >= 14;
       if (dots) pts.slice(0, -1).forEach((q, i) => svg.append(s('circle', { cx: q.x, cy: q.y, r: 2.5, class: 'ch-pop' }, `fill:${C.card};stroke:${C.to};stroke-width:1.5;--d:${Math.round(250 + 1100 * i / (n - 1))}ms`)));
       const L = pts[n - 1];
       svg.append(s('circle', { cx: L.x, cy: L.y, r: 6, class: 'ch-halo' }, `fill:${C.to}`));
-      svg.append(s('circle', { cx: L.x, cy: L.y, r: 6, class: 'ch-pop' }, `fill:${C.to};stroke:${C.card};stroke-width:3;--d:${n > 1 ? 1300 : 200}ms`));
+      svg.append(s('circle', { cx: L.x, cy: L.y, r: 5.5, class: 'ch-pop' }, `fill:${C.to};stroke:${C.card};stroke-width:2.5;--d:${n > 1 ? 1300 : 200}ms`));
 
       if (scrub) {
-        const guide = s('line', { y1: padT - 6, y2: baseY, visibility: 'hidden' }, `stroke:${C.guide};stroke-width:1;stroke-dasharray:3 3`);
+        const guide = s('line', { y1: padT - 6, y2: baseY, visibility: 'hidden' }, `stroke:${C.guide};stroke-width:1`);
         const dot = s('circle', { r: 6, visibility: 'hidden' }, `fill:${C.card};stroke:${C.to};stroke-width:3`);
         svg.append(guide, dot);
         const tip = makeTip(wrap, svg, W);
@@ -465,7 +468,7 @@
       svg.style.touchAction = 'auto';
       const gid = 'chs' + (++uid), lid = 'chsl' + uid;
       const g = s('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
-      g.append(s('stop', { offset: '0%' }, `stop-color:${color};stop-opacity:.24`), s('stop', { offset: '100%' }, `stop-color:${color};stop-opacity:0`));
+      g.append(s('stop', { offset: '0%', class: 'ch-areafill' }, `stop-color:${color}`), s('stop', { offset: '100%' }, `stop-color:${color};stop-opacity:0`));
       const lg = s('linearGradient', { id: lid, gradientUnits: 'userSpaceOnUse', x1: p, x2: W - p, y1: 0, y2: 0 });
       lg.append(s('stop', { offset: '0' }, `stop-color:${from}`), s('stop', { offset: '1' }, `stop-color:${color}`));
       const defs = s('defs'); defs.append(g, lg); svg.append(defs);
@@ -597,7 +600,7 @@
       const ox = Math.max(0, (W - gridW) / 2);
       ['L', '', 'M', '', 'V', '', 'D'].forEach((t, r) => {
         if (!t) return;
-        const tx = s('text', { x: ox, y: top + r * (cs + gap) + cs / 2 + 4, 'font-size': 10.5, 'font-weight': 500 }, 'fill:var(--fg-2)');
+        const tx = s('text', { x: ox, y: top + r * (cs + gap) + cs / 2 + 4, 'font-size': 10.5, 'font-weight': 500 }, 'fill:var(--fg-3)');
         tx.textContent = t; svg.append(tx);
       });
       let lastMonth = -1;
@@ -605,7 +608,7 @@
         const d = new Date(first); d.setDate(d.getDate() + w * 7);
         if (d.getMonth() !== lastMonth && (d.getDate() <= 7)) {
           lastMonth = d.getMonth();
-          const tx = s('text', { x: ox + left + w * (cs + gap), y: 10, 'font-size': 10.5, 'font-weight': 500 }, 'fill:var(--fg-2)');
+          const tx = s('text', { x: ox + left + w * (cs + gap), y: 10, 'font-size': 10.5, 'font-weight': 500 }, 'fill:var(--fg-3)');
           tx.textContent = d.toLocaleDateString('it-IT', { month: 'short' }).replace('.', ''); svg.append(tx);
         }
       }
@@ -616,7 +619,7 @@
         const lvl = !c.v ? 0 : (c.v / max > .75 ? 4 : c.v / max > .5 ? 3 : c.v / max > .25 ? 2 : 1);
         const isToday = +c.d === +today;
         const rect = s('rect', { x, y, width: cs, height: cs, rx: Math.max(3, cs * .34), class: 'ch-fade' },
-          (lvl ? `fill:var(--accent);fill-opacity:${OP[lvl]}` : 'fill:color-mix(in srgb, var(--fg) 7%, transparent)') + (isToday ? ';stroke:var(--accent);stroke-width:1.5' : '') + `;--d:${c.w * 8}ms`);
+          (lvl ? `fill:var(--accent);fill-opacity:${OP[lvl]}` : 'fill:var(--fill)') + (isToday ? ';stroke:var(--accent);stroke-width:1.5' : '') + `;--d:${c.w * 8}ms`);
         const show = () => tip.show(x + cs / 2, y, `${c.v ? fmtV(c.v) : 'Riposo'}<small>${c.d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })}</small>`);
         rect.addEventListener('pointerenter', show);
         rect.addEventListener('pointerdown', show);

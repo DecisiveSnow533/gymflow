@@ -1,4 +1,4 @@
-/* GymFlow — Piano: card "Prossimo allenamento" e "Obiettivo settimanale". Prefisso pn-.
+/* GymFlow — Piano: hero "Prossimo allenamento" e card "Obiettivo settimanale" (con le settimane di fila). Prefisso pn-.
    window.PlanNext = { card(), goal() }: ognuna restituisce un elemento (o null se non c'è niente di sensato da mostrare). */
 (function () {
   const DAYS = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
@@ -51,7 +51,7 @@
     return null;
   }
 
-  // =============== Prossimo allenamento ===============
+  // =============== Prossimo allenamento (l'unica .hero del Piano) ===============
   function card() {
     if (!window.Store || !Store.hasAnyPlan()) return null;
     const now = new Date(), todayKey = Store.dayKey(now);
@@ -68,10 +68,10 @@
     }
     if (!next && !doneRow) return null;
 
-    const el = h('div', { class: 'pn-next plan-card' + (next ? '' : ' only-done') }, h('span', { class: 'pn-glow', 'aria-hidden': 'true' }));
+    const el = h('section', { class: 'hero pn-next' + (next ? '' : ' only-done'), 'aria-label': 'Prossimo allenamento' });
     if (doneRow) {
       el.append(h('div', { class: 'pn-done' },
-        h('span', { class: 'pn-done-ic', html: App.icon('check', 14) }),
+        h('span', { class: 'pn-done-ic', html: App.icon('check', 12) }),
         h('span', { class: 'pn-done-t' }, 'Fatto oggi'),
         h('span', { class: 'pn-done-n' }, doneRow.name || tRoutine.name)));
     }
@@ -82,22 +82,19 @@
 
     const r = next.routine, ex = r.exercises || [], n = ex.length;
     const active = S().active, resuming = !!(active && active.routineId === r.id);
-    el.style.setProperty('--rc', r.color || 'var(--accent)');
     const names = ex.slice(0, 3).map(e => Store.exercise(e.exId).name);
     const more = n - names.length;
     const go = () => { App.haptic && App.haptic(8); App.navigate('workout', { routineId: r.id }); };
 
     el.append(
-      h('div', { class: 'pn-kicker' }, ic(resuming ? 'timer' : 'clock', 15), h('span', {}, resuming ? 'In corso' : (doneRow ? 'Prossimo · ' : '') + whenText(next.date))),
-      h('div', { class: 'pn-row' },
-        h('div', { class: 'pn-main' },
-          h('h2', { class: 'pn-title' }, r.name || 'Allenamento'),
-          h('div', { class: 'pn-sub' }, plural(n, 'esercizio', 'esercizi') + (n ? ` · ~${estMinutes(r)} min` : ''))),
-        h('button', { class: 'pn-go', type: 'button', disabled: !n && !resuming, 'aria-label': (resuming ? 'Riprendi ' : 'Inizia ') + (r.name || 'allenamento'), onClick: go },
-          ic('play', 16), h('span', {}, resuming ? 'Riprendi' : 'Inizia'))),
-      names.length ? h('div', { class: 'pn-ex' },
-        names.map(t => h('span', { class: 'pn-ex-chip' }, t)),
-        more > 0 ? h('span', { class: 'pn-ex-chip more' }, '+' + more) : null) : null);
+      h('div', { class: 'eyebrow pn-kicker' }, resuming ? 'In corso' : (doneRow ? 'Prossimo · ' : 'Prossimo allenamento · ') + whenText(next.date)),
+      h('h2', { class: 'pn-title' }, h('span', { class: 'pn-dot', style: '--rc:' + (r.color || 'var(--accent)'), 'aria-hidden': 'true' }), h('span', {}, r.name || 'Allenamento')),
+      h('div', { class: 'pn-meta' },
+        h('span', { class: 'pn-stat' }, h('strong', { class: 'num' }, String(n)), n === 1 ? 'esercizio' : 'esercizi'),
+        n ? h('span', { class: 'pn-stat' }, h('strong', { class: 'num' }, '~' + estMinutes(r)), 'min') : null),
+      names.length ? h('p', { class: 'pn-ex' }, names.join(' · ') + (more > 0 ? ` +${more}` : '')) : null,
+      h('button', { class: 'btn primary block pn-go', type: 'button', disabled: !n && !resuming, 'aria-label': (resuming ? 'Riprendi ' : 'Inizia ') + (r.name || 'allenamento'), onClick: go },
+        ic('play', 16), h('span', {}, resuming ? 'Riprendi allenamento' : 'Inizia allenamento')));
     return el;
   }
 
@@ -137,7 +134,7 @@
   let lastFrac = null;   // il Piano si ridisegna a ogni salvataggio: l'anello si anima solo se il valore cambia
 
   function ring(frac, reached, center) {
-    const R = 30, C = 2 * Math.PI * R;
+    const R = 31, C = 2 * Math.PI * R;
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 72 72'); svg.setAttribute('class', 'pn-ring-svg'); svg.setAttribute('aria-hidden', 'true');
@@ -169,31 +166,27 @@
     const done = counts[Store.dayKey(Store.startOfWeek(new Date()))] || 0;
     const reached = done >= g, left = Math.max(0, g - done);
     const streak = streakOf(counts, g, done);
+    const weeks = lastWeeks(counts, g, 8);
 
     const center = reached
-      ? h('span', { class: 'pn-ring-ok', html: App.icon('check', 26) })
+      ? h('span', { class: 'pn-ring-ok', html: App.icon('check', 22) })
       : h('span', { class: 'pn-ring-v' }, h('span', { class: 'pn-ring-n num' }, String(done)), h('span', { class: 'pn-ring-d num' }, '/' + g));
-    const tile = h('div', {
-      class: 'pn-goal plan-card' + (reached ? ' reached' : ''), role: 'button', tabindex: '0',
-      'aria-label': `Obiettivo settimanale: ${done} di ${g}. Tocca per cambiarlo`,
+    return h('div', {
+      class: 'card pn-goal' + (reached ? ' reached' : ''), role: 'button', tabindex: '0',
+      'aria-label': `Obiettivo settimanale: ${done} di ${g}. Settimane di fila: ${streak}. Tocca per cambiarlo`,
       onClick: openGoalSheet, onKeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openGoalSheet(); } }
     },
       h('div', { class: 'pn-goal-head' },
-        h('div', { class: 'pn-goal-k' }, 'Obiettivo settimanale'),
+        h('span', { class: 'eyebrow' }, 'Obiettivo settimanale'),
         h('span', { class: 'pn-goal-chev', 'aria-hidden': 'true', html: App.icon('chevron-right', 16) })),
       h('div', { class: 'pn-goal-row' },
         ring(g ? done / g : 0, reached, center),
         h('div', { class: 'pn-goal-main' },
-          h('div', { class: 'pn-goal-t' }, h('span', { class: 'num' }, `${done} di ${g}`)),
-          h('div', { class: 'pn-goal-s' + (reached ? ' ok' : '') }, reached ? 'Raggiunto!' : `Ancora ${left}`))),
-      h('div', { class: 'pn-pips', 'aria-hidden': 'true' }, Array.from({ length: g }, (_, i) => h('i', { class: i < done ? 'on' : '', style: '--i:' + i }))));
-    const weeks = lastWeeks(counts, g, 6);
-    const st = h('div', { class: 'pn-streak plan-card' + (streak ? ' on' : ''), role: 'img', 'aria-label': `Settimane di fila con l’obiettivo: ${streak}` },
-      h('div', { class: 'pn-streak-k' }, h('span', { class: 'pn-flame' }, ic('flame', 18)), h('span', {}, 'Di fila')),
-      h('div', { class: 'pn-streak-v' }, h('strong', { class: 'num' }, String(streak)), h('span', {}, streak === 1 ? 'settimana' : 'settimane')),
-      h('div', { class: 'pn-streak-s' }, 'con l’obiettivo raggiunto'),
-      h('div', { class: 'pn-weeks', 'aria-hidden': 'true' }, weeks.map((on, i) => h('i', { class: on ? 'on' : '', style: '--i:' + i }))));
-    return h('div', { class: 'pn-goal-grid' }, tile, st);
+          h('div', { class: 'pn-goal-t' }, reached ? 'Raggiunto' : `Ancora ${left}`),
+          h('div', { class: 'pn-goal-s num' }, `${done} di ${plural(g, 'allenamento', 'allenamenti')}`))),
+      h('div', { class: 'pn-streak' },
+        h('div', { class: 'pn-weeks', 'aria-hidden': 'true' }, weeks.map((on, i) => h('i', { class: on ? 'on' : '', style: '--i:' + i }))),
+        h('span', { class: 'pn-streak-t num' }, streak ? `${plural(streak, 'settimana', 'settimane')} di fila` : 'Nessuna serie attiva')));
   }
 
   function openGoalSheet() {
@@ -213,10 +206,10 @@
       big.replaceChildren(h('span', { class: 'num' }, String(val)), ' ' + (val === 1 ? 'allenamento' : 'allenamenti') + ' a settimana');
     }
     paint();
-    const body = h('div', { class: 'stack pn-sheet' },
-      h('p', { class: 'muted plan-note' }, 'Quante volte vuoi allenarti ogni settimana, da lunedì a domenica?'),
+    const body = h('div', { class: 'plan-sheet pn-sheet' },
+      h('p', { class: 'plan-note' }, 'Quante volte vuoi allenarti ogni settimana, da lunedì a domenica?'),
       big, seg,
-      planned ? h('p', { class: 'muted plan-note' }, `Il tuo piano prevede ${plural(planned, 'giorno', 'giorni')} a settimana.`) : null);
+      planned ? h('p', { class: 'plan-note' }, `Il tuo piano prevede ${plural(planned, 'giorno', 'giorni')} a settimana.`) : null);
     App.sheet({
       title: 'Obiettivo settimanale', body,
       actions: [

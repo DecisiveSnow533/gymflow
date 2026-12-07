@@ -252,9 +252,24 @@
       const id = a.dataset.tab;
       a.classList.toggle('active', id === currentName);
     });
-    // l'indicatore (pillola di vetro) scivola sotto la tab attiva
+    // l'indicatore (lente di vetro) scivola sotto la tab attiva; mentre si sposta si allunga come una goccia (.moving)
     const idx = TABS.findIndex(t => t.id === currentName), nav = $('#tabbar');
-    if (nav) { nav.style.setProperty('--i', Math.max(idx, 0)); nav.style.setProperty('--n', TABS.length); nav.classList.toggle('no-active', idx < 0); }
+    if (nav) {
+      if (idx >= 0 && lensIdx >= 0 && idx !== lensIdx) {
+        nav.classList.remove('moving'); void nav.offsetWidth; nav.classList.add('moving');
+        clearTimeout(lensTimer); lensTimer = setTimeout(() => nav.classList.remove('moving'), 220);
+      }
+      if (idx >= 0) lensIdx = idx;
+      nav.style.setProperty('--i', Math.max(idx, 0)); nav.style.setProperty('--n', TABS.length); nav.classList.toggle('no-active', idx < 0);
+    }
+  }
+  let lensIdx = -1, lensTimer = 0;
+  // html.scrolled quando la pagina è scorsa: le viste possono compattare le intestazioni di vetro
+  function setupScrolled() {
+    const root = document.documentElement; let raf = 0;
+    const upd = () => { raf = 0; root.classList.toggle('scrolled', window.scrollY > 8); };
+    window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(upd); }, { passive: true });
+    upd();
   }
 
   // ---------- barra "Allenamento in corso" (visibile fuori dalla schermata allenamento) ----------
@@ -345,16 +360,16 @@
     }
     document.body.dataset.view = currentName; markTabs(); updateLive(); window.scrollTo(0, 0);
   }
-  // animazione di apertura (#launch in index.html): resta almeno 1,2 s dall'avvio, poi si dissolve e viene rimossa
+  // animazione di apertura (#launch in index.html): resta almeno 0,95 s dall'avvio, poi si dissolve e viene rimossa
   function hideLaunch() {
     const el = document.getElementById('launch'); if (!el) return;
-    const wait = Math.max(0, 1200 - performance.now());
-    setTimeout(() => { el.classList.add('done'); setTimeout(() => el.remove(), 700); }, wait);
+    const wait = Math.max(0, 950 - performance.now());
+    setTimeout(() => { el.classList.add('done'); setTimeout(() => el.remove(), 500); }, wait);
   }
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField,
-    VERSION: '3.0.0',
+    VERSION: '4.0.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,
@@ -362,7 +377,7 @@
     start() {
       if (window.Theme) Theme.init();
       if (!Store.state.settings.prsV3) Store.recomputePRs();   // migrazione: record ricalcolati (niente record la prima volta che si fa un esercizio)
-      buildTabbar(); buildLive(); setupKeyboard();
+      buildTabbar(); buildLive(); setupKeyboard(); setupScrolled();
       Store.on((s, reason) => { if (reason === 'session' || reason === 'active' || reason === 'import' || reason === 'reset') updateLive(); });
       window.addEventListener('hashchange', onHashChange);
       if (window.Alarms) Alarms.init();

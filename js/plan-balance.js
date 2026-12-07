@@ -8,7 +8,6 @@
   const DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 
   const h = (...a) => App.h(...a);
-  const ic = (n, s) => h('span', { class: 'icon', html: App.icon(n, s || 16), 'aria-hidden': 'true' });
   const S = () => Store.state || {};
   const routineById = id => (Array.isArray(S().routines) ? S().routines : []).find(r => r.id === id) || null;
   const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -40,15 +39,13 @@
     if (!vol) return null;
     const rows = Object.entries(vol.by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
     const missing = MAIN.filter(m => !vol.by[m]);
+    const low = rows.filter(([, v]) => v < LO).map(([m]) => m);
     const animate = opts.animate !== false && !reduced();
 
-    const head = h('div', { class: 'pb-head' },
-      h('div', { class: 'pb-ttl' },
-        h('h2', { class: 'pb-title' }, 'Serie a settimana'),
-        h('div', { class: 'pb-sub' }, `Dal piano · ${vol.days} ${vol.days === 1 ? 'allenamento' : 'allenamenti'} a settimana`)),
-      h('div', { class: 'pb-leg', 'aria-hidden': 'true' }, h('i', { class: 'pb-leg-band' }), `consigliate ${LO}–${HI}`));
-
-    const card = h('section', { class: 'plan-card pb-card pb-muscles', 'aria-label': 'Serie a settimana per muscolo' }, head);
+    const card = h('section', { class: 'card pb-card pb-muscles', 'aria-label': 'Serie a settimana per muscolo' },
+      h('div', { class: 'pb-head' },
+        h('div', { class: 'pb-sub' }, `Dal piano · ${vol.days} ${vol.days === 1 ? 'allenamento' : 'allenamenti'} a settimana`),
+        h('div', { class: 'pb-leg', 'aria-hidden': 'true' }, h('i', { class: 'pb-leg-band' }), `${LO}–${HI} consigliate`)));
 
     if (!rows.length) {
       card.append(h('p', { class: 'pb-empty' }, 'Le schede del piano non hanno esercizi con un gruppo muscolare.'));
@@ -57,29 +54,27 @@
       const plot = h('div', { class: 'pb-plot' + (animate ? '' : ' pb-still') });
       plot.style.setProperty('--lo', String(LO / max));
       plot.style.setProperty('--hi', String(HI / max));
-      plot.append(h('div', { class: 'pb-band', 'aria-hidden': 'true' }));
       const fills = [];
       rows.forEach(([m, v], i) => {
         const tone = v < LO ? 'low' : v > HI ? 'high' : 'ok';
         const what = tone === 'low' ? 'sotto la fascia consigliata' : tone === 'high' ? 'sopra la fascia consigliata' : 'nella fascia consigliata';
         const fill = h('span', { class: 'pb-fill', style: '--i:' + i });
-        fills.push([fill, Math.max(3, v / max * 100)]);
+        fills.push([fill, Math.max(2, v / max * 100)]);
         plot.append(h('div', { class: 'pb-row ' + tone, role: 'img', 'aria-label': `${m}: ${v} serie a settimana, ${what}` },
           h('span', { class: 'pb-l' }, m),
-          h('span', { class: 'pb-track' }, fill),
-          h('span', { class: 'pb-v num' }, String(v))));
+          h('span', { class: 'pb-v num' }, String(v)),
+          h('span', { class: 'pb-track' }, h('i', { class: 'pb-band' }), fill)));
       });
-      plot.append(h('div', { class: 'pb-axis', 'aria-hidden': 'true' }, h('span', { class: 'pb-tick lo' }, String(LO)), h('span', { class: 'pb-tick hi' }, String(HI))));
       card.append(plot);
       // larghezza finale subito; la barra "cresce" scoprendosi con clip-path (angoli arrotondati intatti, come sul sito)
       fills.forEach(([f, w]) => { f.style.width = w + '%'; });
       if (animate) { plot.classList.add('pb-pre'); requestAnimationFrame(() => requestAnimationFrame(() => plot.classList.remove('pb-pre'))); }
     }
 
-    if (missing.length) {
-      card.append(h('p', { class: 'pb-foot' }, ic('info', 16),
-        h('span', {}, h('span', { class: 'pb-foot-k' }, 'Non allenati: '), list(missing))));
-    }
+    const foot = [];
+    if (low.length) foot.push(h('div', { class: 'pb-foot-r' }, h('span', { class: 'pb-foot-k' }, `Sotto ${LO} serie`), h('span', {}, list(low))));
+    if (missing.length) foot.push(h('div', { class: 'pb-foot-r' }, h('span', { class: 'pb-foot-k' }, 'Non allenati'), h('span', {}, list(missing))));
+    if (foot.length) card.append(h('div', { class: 'pb-foot' }, foot));
     return card;
   }
 
@@ -103,6 +98,16 @@
       days.push({ date: new Date(d), key: k, done: doneDays.has(k), name: r ? r.name : '' });
     }
     return { days, start };
+  }
+
+  let lastPct = null;   // il Piano si ridisegna a ogni salvataggio: il numero conta solo quando cambia
+  /** conta da `from` a `to` (testo con suffisso) */
+  function countUp(el, from, to, suffix) {
+    el.textContent = to + suffix;
+    if (reduced() || from === to) return;
+    const t0 = performance.now(), ms = 900;
+    const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e) + suffix; if (k < 1 && el.isConnected) requestAnimationFrame(step); };
+    el.textContent = from + suffix; requestAnimationFrame(step);
   }
 
   function adherence() {
@@ -129,16 +134,13 @@
         'aria-label': `${DAYS[d.date.getDay()]} ${dm(d.date)}: ${d.done ? 'fatto' : 'saltato'}`
       })))));
 
-    return h('section', { class: 'plan-card pb-card pb-adh', 'aria-label': 'Piano rispettato' },
-      h('div', { class: 'pb-head' },
-        h('div', { class: 'pb-ttl' },
-          h('h2', { class: 'pb-title' }, 'Piano rispettato'),
-          h('div', { class: 'pb-sub' }, `Dal ${dm(firstD)} a ieri`)),
-        h('div', { class: 'pb-pct num', 'aria-hidden': 'true' }, pct + '%')),
-      h('div', { class: 'pb-big' },
-        h('span', { class: 'pb-big-n num' }, String(done)),
-        h('span', { class: 'pb-big-t' }, ` su ${tot} allenamenti`),
-        h('span', { class: 'pb-sr' }, ` (${pct}%)`)),
+    const num = h('span', { class: 'num' });
+    countUp(num, lastPct == null ? 0 : lastPct, pct, '');
+    lastPct = pct;
+    return h('section', { class: 'card pb-card pb-adh', 'aria-label': `Piano rispettato: ${done} su ${tot} allenamenti (${pct}%)` },
+      h('span', { class: 'eyebrow' }, 'Piano rispettato'),
+      h('div', { class: 'pb-big' }, h('span', { class: 'big-num' }, num, h('small', {}, '%'))),
+      h('div', { class: 'pb-sub num' }, `${done} su ${tot} allenamenti · dal ${dm(firstD)} a ieri`),
       dots,
       h('div', { class: 'pb-dots-leg', 'aria-hidden': 'true' },
         h('span', {}, h('i', { class: 'pb-dot on' }), 'fatto'),

@@ -1,11 +1,13 @@
-/* GymFlow — vista Home ("Oggi") v3 "live bento" (stile del sito): data + avatar, UNA hero con alone dell'accento,
-   striscia della settimana con i giorni fatti, 2 mini-tile (anello obiettivo che si disegna, fiamma della costanza), ultimi allenamenti. */
+/* GymFlow — vista "Oggi" · STILE v7 "GLASS MINIMAL" (4.0).
+   Data come titolo + pulsante profilo di vetro · UNA hero col compito di oggi (in corso / fatto / previsto / riposo / senza piano)
+   · striscia della settimana (pop in sequenza) · 2 tessere monocromatiche (anello obiettivo, costanza con barre)
+   · ultimi allenamenti (o prossimi, se non ce ne sono ancora). Colori: neutri + accento (css/home.css). */
 (function () {
   const h = App.h, fmt = App.fmt;
   const DAY = 864e5;
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
   const GP = () => window.GFProgress || null;
-  const ic = (n, s) => h('span', { class: 'icon', html: App.icon(n, s || 18) });
+  const ic = (n, s) => h('span', { class: 'home-ic', 'aria-hidden': 'true', html: App.icon(n, s || 18) });
   const NS = 'http://www.w3.org/2000/svg';
 
   // ---------- helpers ----------
@@ -21,9 +23,7 @@
     const diff = Math.round((d0 - t0) / DAY);
     return diff === 0 ? 'Oggi' : diff === 1 ? 'Domani' : cap(fmt.date(d, { weekday: 'long' }));
   }
-  function hasPlan() {
-    return Store.hasAnyPlan();
-  }
+  const hasPlan = () => Store.hasAnyPlan();
   /** prossimo allenamento in programma (dal giorno dopo se skipToday) */
   function nextWorkout(skipToday) {
     try {
@@ -69,7 +69,6 @@
     bag.tm.push(setTimeout(() => { el.textContent = String(to); }, dur + 250));   // rete di sicurezza (tab in background)
   }
   const sessVol = s => s.volume != null ? s.volume : Store.sessionVolume(s);
-  const volTxt = kg => fmt.num(Store.toDisplay(kg), 0) + ' ' + Store.unit();
   /** "12.340" + " kg" con l'unità piccola */
   const volEl = (kg, cls) => h('span', { class: cls || 'num' }, fmt.num(Store.toDisplay(kg), 0), h('small', {}, ' ' + Store.unit()));
   /** allenamento precedente della stessa scheda (sessions è ordinato dal più recente) */
@@ -89,9 +88,9 @@
       pct ? ic(pct > 0 ? 'arrow-up' : 'arrow-down', 12) : null, (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '%');
   }
   /** spunta che si disegna (come sul sito) */
-  function checkSvg(cls, delay) {
+  function checkSvg(delay) {
     const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'home-check ' + (cls || ''));
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'home-check');
     const p = document.createElementNS(NS, 'path');
     p.setAttribute('d', 'M6.5 12.5l3.8 3.8 7.2-8.1'); p.setAttribute('pathLength', '1');
     if (delay) p.style.animationDelay = delay + 's';
@@ -99,56 +98,49 @@
     return svg;
   }
 
-  // ---------- header con avatar ----------
-  function initials() {
-    const n = (Store.state.settings.name || '').trim();
-    if (!n) return null;
-    const w = n.split(/\s+/);
-    return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : n.slice(0, 2)).toUpperCase();
-  }
+  // ---------- intestazione: data + pulsante profilo ----------
   function buildHead(now) {
-    const ini = initials();
-    return h('div', { class: 'home-head' },
-      h('div', { class: 'home-head-t' },
-        h('h1', { class: 'home-greet' }, cap(fmt.date(now, { weekday: 'long', day: 'numeric', month: 'long' })))),
-      h('button', { class: 'home-avatar', type: 'button', 'aria-label': 'Profilo e impostazioni', onClick: () => App.navigate('settings') },
-        ini ? h('span', {}, ini) : ic('user', 22)));
+    const n = (Store.state.settings.name || '').trim();
+    return h('header', { class: 'home-head' },
+      h('h1', { class: 'home-date' }, cap(fmt.date(now, { weekday: 'long', day: 'numeric', month: 'long' }))),
+      h('button', { class: 'icon-btn glass home-avatar', type: 'button', 'aria-label': 'Profilo e impostazioni', onClick: () => App.navigate('settings') },
+        n ? h('span', { class: 'home-avatar-t' }, n.charAt(0).toUpperCase()) : ic('user', 20)));
   }
 
-  // ---------- card hero: UNA sola azione ----------
-  function cta(label, onClick, o) {
-    o = o || {};
-    return h('button', { class: 'home-cta' + (o.kind ? ' ' + o.kind : '') + (o.icon === 'play' ? ' play' : ''), type: 'button', onClick }, o.icon ? ic(o.icon, o.kind ? 18 : 20) : null, h('span', {}, label));
+  // ---------- hero: il compito di oggi ----------
+  function btn(label, onClick, kind, icon) {
+    return h('button', { class: 'btn ' + kind + ' home-btn', type: 'button', onClick }, icon ? ic(icon, 18) : null, h('span', {}, label));
   }
-  const chip = (icon, text) => h('span', { class: 'home-chip' }, ic(icon, 15), h('span', {}, text));
-
-  /** lead = icona (nome) oppure elemento custom davanti all'etichetta */
-  function heroShell(kind, lead, eyeText, title, chips, bgIcon) {
-    return h('div', { class: 'home-hero ' + kind },
-      h('span', { class: 'home-hero-glow', 'aria-hidden': 'true' }),
-      h('span', { class: 'home-hero-bg', 'aria-hidden': 'true', html: App.icon(bgIcon || 'dumbbell', 150) }),
-      h('div', { class: 'home-eyebrow' }, typeof lead === 'string' ? ic(lead, 15) : lead, h('span', {}, eyeText)),
-      h('h2', { class: 'home-hero-title' }, title),
-      chips && chips.length ? h('div', { class: 'home-meta' }, chips) : null);
+  function heroShell(kind, eyebrow, title, meta) {
+    return h('section', { class: 'hero home-hero home-hero-' + kind },
+      h('div', { class: 'home-eyebrow' }, eyebrow),
+      h('h2', { class: 'home-title' }, title),
+      meta ? h('p', { class: 'home-meta num' }, meta) : null);
   }
-  /** nomi dei primi esercizi di una scheda, in pillole */
-  function exChips(r) {
-    const ex = r.exercises || [], names = ex.slice(0, 3).map(e => Store.exercise(e.exId).name), more = ex.length - names.length;
-    if (!names.length) return null;
-    return h('div', { class: 'home-ex' }, names.map(t => h('span', { class: 'home-ex-chip' }, t)), more > 0 ? h('span', { class: 'home-ex-chip more' }, '+' + more) : null);
+  const actions = (...b) => h('div', { class: 'home-actions' }, b.filter(Boolean));
+  /** anteprima sobria dei primi esercizi: nome a sinistra, serie × ripetizioni a destra */
+  function preview(r) {
+    const ex = r.exercises || []; if (!ex.length) return null;
+    const shown = ex.slice(0, 3), more = ex.length - shown.length;
+    const dose = e => {
+      const n = e.sets || 3;
+      const t = e.timed != null ? e.timed : (Store.isTimed ? Store.isTimed(e.exId) : false);
+      if (t) { const s = e.secs || 30; return `${n} × ${s >= 60 ? Math.round(s / 60) + ' min' : s + ' s'}`; }
+      return e.reps ? `${n} × ${e.reps}` : plural(n, 'serie', 'serie');
+    };
+    return h('ul', { class: 'home-preview' },
+      shown.map(e => h('li', {}, h('span', { class: 'home-pv-n' }, (Store.exercise(e.exId) || {}).name || 'Esercizio'), h('span', { class: 'home-pv-d num' }, dose(e)))),
+      more > 0 ? h('li', { class: 'home-pv-more' }, `e altri ${more}`) : null);
   }
-  /** riga "prossimo allenamento" dentro la hero (barra colore della scheda + play) */
+  /** riga "prossimo allenamento", tappabile (pallino 8px col colore della scheda) */
   function nextRow(nx) {
     const r = nx.routine, n = (r.exercises || []).length;
-    const el = h('button', { class: 'home-next', type: 'button', 'aria-label': `Inizia ${r.name}`, onClick: () => App.navigate('workout', { routineId: r.id }) },
-      h('span', { class: 'home-next-bar', 'aria-hidden': 'true' }),
+    return h('button', { class: 'home-next', type: 'button', 'aria-label': `Prossimo: ${r.name}, ${dayLabel(nx.date)} alle ${timeOf(nx)}. Inizia`, onClick: () => App.navigate('workout', { routineId: r.id }) },
       h('span', { class: 'home-next-main' },
-        h('span', { class: 'home-next-k' }, `${dayLabel(nx.date)} · ${timeOf(nx)}`),
+        h('span', { class: 'home-next-k' }, h('span', { class: 'home-dot', style: r.color ? { background: r.color } : null }), `Prossimo · ${dayLabel(nx.date)} ${timeOf(nx)}`),
         h('span', { class: 'home-next-t' }, r.name),
-        h('span', { class: 'home-next-s' }, plural(n, 'esercizio', 'esercizi') + (n ? ` · ~${estMinutes(r)} min` : ''))),
-      h('span', { class: 'home-next-go', 'aria-hidden': 'true' }, ic('play', 15)));
-    if (r.color) el.style.setProperty('--rc', r.color);
-    return el;
+        h('span', { class: 'home-next-s num' }, plural(n, 'esercizio', 'esercizi') + (n ? ` · ~${estMinutes(r)} min` : ''))),
+      ic('chevron-right', 18));
   }
 
   function buildHero(now, bag) {
@@ -158,41 +150,41 @@
       const a = st.active;
       const done = (a.entries || []).reduce((n, e) => n + e.sets.filter(x => x.done).length, 0);
       const tot = (a.entries || []).reduce((n, e) => n + e.sets.length, 0);
-      const el = heroShell('live', h('span', { class: 'home-live-dot' }), 'In corso', a.name || 'Allenamento libero', [chip('dumbbell', `${done}/${tot} serie`)], 'timer');
+      const el = heroShell('live', [h('span', { class: 'home-live-dot', 'aria-hidden': 'true' }), h('span', {}, 'In corso')], a.name || 'Allenamento libero');
       const tick = () => fmt.time((Date.now() - (a.startedAt || Date.now())) / 1000);
-      const t = h('div', { class: 'home-hero-timer num' }, tick());
+      const t = h('div', { class: 'big-num home-timer', 'aria-label': 'Tempo trascorso' }, tick());
       bag.iv.push(setInterval(() => { t.textContent = tick(); }, 1000));
-      el.insertBefore(t, el.querySelector('.home-meta'));
+      el.append(t, h('p', { class: 'home-meta num' }, tot ? `${done} di ${tot} serie` : 'Nessuna serie ancora'));
       if (tot) {
-        const bar = h('i', { style: { transform: 'scaleX(0)' } });
-        el.append(h('div', { class: 'home-live-prog', role: 'presentation' }, bar));
-        bag.tm.push(setTimeout(() => { bar.style.transform = `scaleX(${Math.min(1, done / tot)})`; }, 80));
+        const bar = h('div', { class: 'bar' });
+        el.append(h('div', { class: 'progress home-prog', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(tot), 'aria-valuenow': String(done) }, bar));
+        bag.tm.push(setTimeout(() => { bar.style.width = Math.min(100, done / tot * 100) + '%'; }, 80));
       }
-      el.append(h('div', { class: 'home-hero-actions' }, cta('Riprendi', () => App.navigate('workout'), { icon: 'play' })));
+      el.append(actions(btn('Riprendi', () => App.navigate('workout'), 'primary block', 'play')));
       return el;
     }
     // 2) già allenato oggi
     const today = sessions().filter(s => sameDay(s.date, now));
     if (today.length) {
       const s = today[0], nx = nextWorkout(true), n = (s.entries || []).length;
-      const el = heroShell('done', h('span', { class: 'home-tick' }, checkSvg('', .25)), 'Oggi · completato', s.name || 'Allenamento',
-        [chip('clock', fmt.dur(s.durationSec || 0)), chip('dumbbell', plural(n, 'esercizio', 'esercizi'))], 'check');
+      const el = heroShell('done', [h('span', { class: 'home-done-ic' }, checkSvg(.25)), h('span', {}, 'Oggi · completato')], s.name || 'Allenamento',
+        `${fmt.dur(s.durationSec || 0)} · ${plural(n, 'esercizio', 'esercizi')}`);
       el.append(h('div', { class: 'home-load' },
-        h('div', {}, h('div', { class: 'home-load-l' }, 'Carico totale'), volEl(sessVol(s), 'home-load-v num')),
+        h('div', {}, h('div', { class: 'eyebrow' }, 'Carico totale'), volEl(sessVol(s), 'big-num home-load-v')),
         deltaChip(s)));
       if (nx) el.append(nextRow(nx));
-      el.append(h('div', { class: 'home-hero-actions' },
-        GP() ? cta('Vedi com\'è andata', () => GP().sessionSheet(s), { icon: 'chart' }) : null,
-        cta('Allenamento libero', () => App.navigate('workout'), { kind: 'ghost' })));
+      el.append(actions(
+        GP() ? btn('Vedi com\'è andata', () => GP().sessionSheet(s), 'tinted block', 'chart') : null,
+        btn('Allenamento libero', () => App.navigate('workout'), 'ghost block')));
       return el;
     }
     // 3) nessun piano (ma ci sono allenamenti passati)
     if (!hasPlan()) {
-      const el = heroShell('blank', 'calendar', 'Oggi', 'Crea il tuo piano', null, 'calendar');
-      el.append(h('p', { class: 'home-note first' }, 'Scegli gli esercizi e i giorni: al resto pensiamo noi.'));
-      el.append(h('div', { class: 'home-hero-actions' },
-        cta('Crea allenamento', () => App.navigate('plan'), { icon: 'plus' }),
-        cta('Allenamento libero', () => App.navigate('workout'), { kind: 'ghost' })));
+      const el = heroShell('blank', 'Il tuo piano', 'Crea il tuo piano');
+      el.append(h('p', { class: 'home-text' }, 'Scegli gli esercizi e i giorni: al resto pensiamo noi.'));
+      el.append(actions(
+        btn('Crea il piano', () => App.navigate('plan'), 'primary block', 'plus'),
+        btn('Allenamento libero', () => App.navigate('workout'), 'ghost block')));
       return el;
     }
     // 4) allenamento previsto oggi
@@ -200,41 +192,37 @@
     const r = entry && routineById(entry.routineId);
     if (r) {
       const n = (r.exercises || []).length;
-      const el = heroShell('plan', 'clock', entry.time ? `Oggi · ${entry.time}` : 'Oggi', r.name,
-        [chip('dumbbell', plural(n, 'esercizio', 'esercizi')), chip('timer', `~${estMinutes(r)} min`)]);
-      if (r.color) el.style.setProperty('--rc', r.color);
-      const ex = exChips(r); if (ex) el.append(ex);
-      el.append(h('div', { class: 'home-hero-actions' }, cta('Inizia', () => App.navigate('workout', { routineId: r.id }), { icon: 'play' })));
+      const el = heroShell('plan', entry.time ? `Oggi · ${entry.time}` : 'Oggi', r.name,
+        plural(n, 'esercizio', 'esercizi') + (n ? ` · ~${estMinutes(r)} min` : ''));
+      const pv = preview(r); if (pv) el.append(pv);
+      el.append(actions(btn('Inizia', () => App.navigate('workout', { routineId: r.id }), 'primary block', 'play')));
       return el;
     }
     // 5) riposo
     const nx = nextWorkout(true);
-    const el = heroShell('rest', 'moon', 'Oggi · riposo', 'Giorno di riposo', null, 'moon');
+    const el = heroShell('rest', 'Oggi', 'Riposo');
+    el.append(h('p', { class: 'home-text' }, 'Il recupero fa parte dell\'allenamento.'));
     if (nx) el.append(nextRow(nx));
-    else el.append(h('p', { class: 'home-note first' }, 'Il recupero fa parte dell\'allenamento.'));
-    el.append(h('div', { class: 'home-hero-actions' }, cta('Allenamento libero', () => App.navigate('workout'), { kind: 'glass', icon: 'plus' })));
+    el.append(actions(btn('Allenamento libero', () => App.navigate('workout'), 'secondary block', 'plus')));
     return el;
   }
 
-  // ---------- senza dati: hero ancorata in alto ----------
-  const sq = (n, cls) => h('span', { class: 'home-sq' + (cls ? ' ' + cls : '') }, ic(n, 20));
+  // ---------- senza dati: hero + 2 suggerimenti, ancorati in alto ----------
   function buildWelcome() {
-    const row = (icon, t, s) => h('div', { class: 'home-lrow' },
-      sq(icon),
-      h('div', { class: 'home-row-main' }, h('div', { class: 'home-row-t' }, t), h('div', { class: 'home-row-s' }, s)));
-    const hero = heroShell('blank', 'dumbbell', 'Benvenuto', 'Crea il tuo primo allenamento', null);
-    hero.append(h('p', { class: 'home-note first' }, 'Scegli gli esercizi e i giorni: al resto pensiamo noi.'));
-    hero.append(h('div', { class: 'home-hero-actions' },
-      cta('Crea allenamento', () => App.navigate('plan'), { icon: 'plus' }),
-      cta('Allenamento libero', () => App.navigate('workout'), { kind: 'ghost' })));
+    const hero = heroShell('blank', 'Benvenuto', 'Crea il tuo primo allenamento');
+    hero.append(h('p', { class: 'home-text' }, 'Scegli gli esercizi e i giorni della settimana: GymFlow ti ricorda quando allenarti e tiene il conto dei progressi.'));
+    hero.append(actions(btn('Crea il piano', () => App.navigate('plan'), 'primary block', 'plus')));
+    const row = (icon, t, s, go) => h('button', { class: 'list-item home-row', type: 'button', onClick: go },
+      h('span', { class: 'li-icon' }, ic(icon, 22)),
+      h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, t), h('span', { class: 'li-sub' }, s)),
+      h('span', { class: 'li-trailing' }, ic('chevron-right', 18)));
     return [
       hero,
       h('div', { class: 'home-sect' },
-        sectHead('Cosa troverai qui'),
-        h('div', { class: 'home-card home-rows' },
-          row('calendar', 'La tua settimana', 'Giorni e orari dei tuoi allenamenti'),
-          row('chart', 'I tuoi progressi', 'Carichi e andamento, sempre sotto controllo'),
-          row('trophy', 'Record personali', 'Ogni miglioramento viene registrato')))
+        h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Per iniziare')),
+        h('div', { class: 'list' },
+          row('calendar', 'Prepara la settimana', 'Giorni, orari e promemoria', () => App.navigate('plan')),
+          row('play', 'Allenamento libero', 'Registra subito serie e carichi', () => App.navigate('workout'))))
     ];
   }
 
@@ -244,7 +232,7 @@
     const L = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
     const strip = h('div', { class: 'home-week' });
     const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    let order = 0;
+    let doneN = 0, planN = 0;
     for (let i = 0; i < 7; i++) {
       const d = new Date(mon); d.setDate(d.getDate() + i);
       const key = Store.dayKey(d);
@@ -252,125 +240,120 @@
       const e = Store.entryOn(d);
       const planned = !!(e && routineById(e.routineId));
       const isToday = key === Store.dayKey(now);
-      const cls = sess.length ? 'done' : planned ? (d < today0 ? 'missed' : 'plan') : '';
-      const delay = sess.length ? .15 + (order++) * .12 : 0;
-      const dd = h('span', { class: 'home-dd ' + cls, style: sess.length ? '--d:' + delay + 's' : null },
-        sess.length ? checkSvg('', delay) : String(d.getDate()));
+      const past = d < today0;
+      const state = sess.length ? 'done' : planned ? (past ? 'missed' : 'plan') : (past ? 'rest past' : 'rest');
+      if (sess.length) doneN++; if (planned) planN++;
+      const label = cap(fmt.date(d, { weekday: 'long', day: 'numeric', month: 'long' })) + (isToday ? ', oggi' : '') +
+        (sess.length ? ', allenato' : planned ? (past ? ', saltato' : ', previsto') : ', riposo');
       strip.append(h('button', {
-        class: 'home-day' + (isToday ? ' today' : '') + (sess.length ? ' has' : ''), type: 'button',
-        'aria-label': cap(fmt.date(d, { weekday: 'long', day: 'numeric', month: 'long' })) + (isToday ? ' (oggi)' : '') + (sess.length ? ', allenato' : planned ? ', previsto' : ''),
+        class: 'home-day' + (isToday ? ' today' : '') + (sess.length ? ' has' : ''), type: 'button', style: '--i:' + i,
+        'aria-label': label, tabindex: sess.length ? null : '-1',
         onClick: () => { if (sess.length && GP()) GP().sessionSheet(sess[0]); }
-      }, h('span', { class: 'home-day-l' }, L[i]), h('span', { class: 'home-dd-wrap' }, isToday && !sess.length ? h('span', { class: 'home-pulse', 'aria-hidden': 'true' }) : null, dd)));
+      },
+        h('span', { class: 'home-day-l', 'aria-hidden': 'true' }, L[i]),
+        h('span', { class: 'home-dd ' + state, 'aria-hidden': 'true' }, sess.length ? checkSvg(.25 + i * .05) : h('span', { class: 'num' }, String(d.getDate())))));
     }
-    return h('div', { class: 'home-card home-weekcard' },
-      h('div', { class: 'home-wlabel' }, h('span', {}, 'Questa settimana'), h('span', { class: 'home-wlabel-r num' }, `${dm(mon)} – ${dm(sun)}`)),
+    return h('section', { class: 'card home-weekcard', 'aria-label': 'Questa settimana' },
+      h('div', { class: 'home-card-head' },
+        h('span', { class: 'eyebrow' }, 'Questa settimana'),
+        h('span', { class: 'home-range num' }, `${dm(mon)} – ${dm(sun)}`)),
       strip);
   }
 
-  // ---------- 2 mini-tile ----------
-  function weekHas(start) { return sessions().some(s => Store.startOfWeek(s.date).getTime() === start.getTime()); }
+  // ---------- 2 tessere ----------
+  const weekKey = d => Store.startOfWeek(d).getTime();
   function computeStats(now) {
-    const mon = Store.startOfWeek(now);
-    const count = sessions().filter(s => new Date(s.date) >= mon).length;
-    let streak = 0, w = new Date(mon), runN = 0;
-    if (!weekHas(w)) w.setDate(w.getDate() - 7);
-    while (weekHas(w) && streak < 520) { streak++; const k = w.getTime(); runN += sessions().filter(x => Store.startOfWeek(x.date).getTime() === k).length; w.setDate(w.getDate() - 7); }
+    const mon = Store.startOfWeek(now), all = sessions();
+    const per = new Map(); all.forEach(s => { const k = weekKey(s.date); per.set(k, (per.get(k) || 0) + 1); });
+    const count = all.filter(s => new Date(s.date) >= mon).length;
+    let streak = 0, runN = 0; const w = new Date(mon);
+    if (!per.get(w.getTime())) w.setDate(w.getDate() - 7);
+    while (per.get(w.getTime()) && streak < 520) { streak++; runN += per.get(w.getTime()); w.setDate(w.getDate() - 7); }
     let goal = 0; for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); const e = Store.entryOn(d); if (e && routineById(e.routineId)) goal++; }
-    // ultime 6 settimane (dalla più vecchia a questa): accese se c'è almeno un allenamento
+    // ultime 8 settimane (dalla più vecchia a questa): quanti allenamenti
     const weeks = [];
-    for (let i = 5; i >= 0; i--) { const m = new Date(mon); m.setDate(m.getDate() - 7 * i); weeks.push(weekHas(m)); }
+    for (let i = 7; i >= 0; i--) { const m = new Date(mon); m.setDate(m.getDate() - 7 * i); weeks.push(per.get(m.getTime()) || 0); }
     return { count, goal, streak, runN, weeks };
   }
-  /** anello stile Apple (traccia tenue, capo arrotondato) che si disegna da `from` a `to` (0..1) */
+  /** anello (traccia --fill, capo arrotondato) che si disegna da `from` a `to` (0..1) */
   function ring(from, to, bag) {
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('class', 'home-ring-svg'); svg.setAttribute('aria-hidden', 'true');
-    const mk = cls => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '50'); c.setAttribute('cy', '50'); c.setAttribute('r', '43'); c.setAttribute('class', cls); c.setAttribute('pathLength', '100'); return c; };
+    const mk = cls => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '50'); c.setAttribute('cy', '50'); c.setAttribute('r', '42'); c.setAttribute('class', cls); c.setAttribute('pathLength', '100'); return c; };
     const track = mk('home-ring-track'), bar = mk('home-ring-bar');
     bar.style.strokeDashoffset = String(100 - from * 100);
     if (to <= 0) bar.style.opacity = '0';
     svg.append(track, bar);
-    if (from !== to && !REDUCED()) bag.tm.push(setTimeout(() => { bar.style.strokeDashoffset = String(100 - to * 100); }, 120));
+    if (from !== to && !REDUCED()) bag.tm.push(setTimeout(() => { bar.style.strokeDashoffset = String(100 - to * 100); }, 160));
     else bar.style.strokeDashoffset = String(100 - to * 100);
     return svg;
   }
   function buildStats(now, shown, bag) {
     const s = computeStats(now);
-    // Questa settimana: anello dell'obiettivo (giorni previsti)
-    const frac = s.goal ? Math.min(1, s.count / s.goal) : 0;
-    const n1 = h('span', { class: 'home-tile-n num' }, '0');
-    countUp(n1, shown.week || 0, s.count, 700, bag); shown.week = s.count;
+    // obiettivo settimanale: giorni previsti nel piano
+    const frac = s.goal ? Math.min(1, s.count / s.goal) : (s.count ? 1 : 0);
     const reached = s.goal && s.count >= s.goal;
-    const left = Math.max(0, s.goal - s.count);
-    const t1 = h('div', { class: 'home-card home-tile home-tile-goal' + (reached ? ' reached' : '') },
-      h('div', { class: 'home-tile-k' }, 'Questa settimana'),
-      h('div', { class: 'home-tile-body' },
+    const n1 = h('span', { class: 'num' }, '0');
+    countUp(n1, shown.week || 0, s.count, 700, bag); shown.week = s.count;
+    const t1 = h('section', { class: 'card home-tile home-tile-goal' + (reached ? ' reached' : ''), 'aria-label': s.goal ? `Obiettivo settimanale: ${s.count} di ${s.goal}` : `${s.count} allenamenti questa settimana` },
+      h('div', { class: 'eyebrow' }, s.goal ? 'Obiettivo' : 'Settimana'),
+      h('div', { class: 'home-goal' },
         h('div', { class: 'home-ring' }, ring(shown.weekP == null ? 0 : shown.weekP, frac, bag),
-          h('span', { class: 'home-ring-c' }, n1, s.goal ? h('small', { class: 'num' }, 'di ' + s.goal) : null)),
-        h('div', { class: 'home-tile-side' },
-          h('div', { class: 'home-tile-big' }, !s.goal ? (s.count === 1 ? 'allenamento' : 'allenamenti') : reached ? 'Fatto!' : 'Ancora ' + left),
-          h('div', { class: 'home-tile-s' }, !s.goal ? 'questa settimana' : reached ? 'Obiettivo raggiunto' : 'per l’obiettivo'))),
-      s.goal ? h('div', { class: 'home-goal-pips', 'aria-hidden': 'true' }, Array.from({ length: s.goal }, (_, i) => h('i', { class: i < s.count ? 'on' : '', style: '--i:' + i }))) : null);
+          h('span', { class: 'home-ring-c' }, reached ? h('span', { class: 'home-ring-ok' }, checkSvg(.9)) : null)),
+        h('div', { class: 'home-goal-t' },
+          h('div', { class: 'home-goal-v num' }, n1, s.goal ? h('span', { class: 'home-goal-of' }, ' di ' + s.goal) : null),
+          h('div', { class: 'home-tile-s' }, !s.goal ? (s.count === 1 ? 'allenamento' : 'allenamenti') : reached ? 'Raggiunto' : 'ancora ' + (s.goal - s.count)))));
     shown.weekP = frac;
-    // Costanza: conta gli ALLENAMENTI fatti nelle settimane di fila; più allenamenti = più rossa (giallo-arancio → rosso pieno a 30)
-    const n2 = h('span', { class: 'home-tile-n num' }, '0');
+    // costanza: allenamenti fatti nelle settimane di fila + barre delle ultime 8 settimane
+    const n2 = h('span', { class: 'num' }, '0');
     countUp(n2, shown.streak || 0, s.runN, 700, bag); shown.streak = s.runN;
-    const t2 = h('div', { class: 'home-card home-tile home-tile-streak' + (s.runN > 0 ? ' heat' : '') },
-      h('div', { class: 'home-tile-k' }, h('span', { class: 'home-flame' + (s.runN > 0 ? ' on' : '') }, ic('flame', 18)), h('span', {}, 'Costanza')),
-      h('div', { class: 'home-tile-v num' }, n2, h('small', {}, s.runN === 1 ? 'allenamento' : 'allenamenti')),
-      h('div', { class: 'home-tile-s' }, s.streak ? plural(s.streak, 'settimana', 'settimane') + ' di fila' : 'Nessuna settimana di fila'),
-      h('div', { class: 'home-weeks', 'aria-hidden': 'true' }, s.weeks.map((on, i) => h('i', { class: on ? 'on' : '', style: '--i:' + i }))));
-    if (s.runN > 0) {
-      const t = Math.min(s.runN / 30, 1), hue = Math.round(40 - 40 * Math.pow(t, .8));
-      t2.style.setProperty('--heat', `hsla(${hue}, 92%, 52%, ${(0.06 + 0.16 * t).toFixed(3)})`);
-      t2.style.setProperty('--heat-edge', `hsla(${hue}, 92%, 52%, ${(0.10 + 0.22 * t).toFixed(3)})`);
-    }
-    return h('div', { class: 'home-stats' }, t1, t2);
+    const max = Math.max(1, ...s.weeks);
+    const t2 = h('section', { class: 'card home-tile home-tile-streak', 'aria-label': `Costanza: ${s.runN} allenamenti, ${plural(s.streak, 'settimana', 'settimane')} di fila` },
+      h('div', { class: 'eyebrow' }, 'Costanza'),
+      h('div', { class: 'home-streak-v num' }, n2, h('small', {}, s.runN === 1 ? 'allenamento' : 'allenamenti')),
+      h('div', { class: 'home-tile-s' }, s.streak ? plural(s.streak, 'settimana', 'settimane') + ' di fila' : 'Inizia una serie di settimane'),
+      h('div', { class: 'home-bars', 'aria-hidden': 'true' }, s.weeks.map((v, i) =>
+        h('i', { class: (v ? 'on' : '') + (i === s.weeks.length - 1 ? ' now' : ''), style: `--h:${v ? Math.max(.22, v / max) : .12};--i:${i}` }))));
+    return h('div', { class: 'grid-2 home-stats' }, t1, t2);
   }
 
-  // ---------- sezioni a elenco ----------
+  // ---------- liste ----------
   function sectHead(title, linkText, onLink) {
-    return h('div', { class: 'home-sect-head' },
-      h('h3', { class: 'home-sect-title' }, title),
-      linkText ? h('button', { class: 'home-link', type: 'button', onClick: onLink }, linkText) : null);
+    return h('div', { class: 'section-head' },
+      h('h2', { class: 'section-title' }, title),
+      linkText ? h('button', { class: 'link', type: 'button', onClick: onLink }, linkText) : null);
   }
-  const tone = r => r && r.color ? '--tone:' + r.color : null;
-
   function buildUpcoming(now) {
     const rows = [];
     for (let i = 1; i <= 14 && rows.length < 3; i++) {
       const d = new Date(now); d.setDate(d.getDate() + i);
       const e = Store.entryOn(d), r = e && routineById(e.routineId);
       if (!r) continue;
-      rows.push(h('button', { class: 'home-lrow', type: 'button', onClick: () => App.navigate('workout', { routineId: r.id }) },
-        h('span', { class: 'home-sq', style: tone(r) }, ic('dumbbell', 20)),
-        h('span', { class: 'home-row-main' },
-          h('span', { class: 'home-row-t' }, r.name),
-          h('span', { class: 'home-row-s' }, cap(fmt.date(d, { weekday: 'long', day: 'numeric', month: 'short' })) + (e.time ? ' · ' + e.time : '') + ' · ' + plural((r.exercises || []).length, 'esercizio', 'esercizi'))),
-        h('span', { class: 'home-chev' }, ic('chevron-right', 18))));
+      rows.push(h('button', { class: 'list-item home-row', type: 'button', onClick: () => App.navigate('workout', { routineId: r.id }) },
+        h('span', { class: 'li-icon' }, ic('calendar', 22)),
+        h('span', { class: 'li-main' },
+          h('span', { class: 'li-title' }, r.name),
+          h('span', { class: 'li-sub num' }, cap(fmt.date(d, { weekday: 'long', day: 'numeric', month: 'short' })) + (e.time ? ' · ' + e.time : '') + ' · ' + plural((r.exercises || []).length, 'esercizio', 'esercizi'))),
+        h('span', { class: 'li-trailing' }, ic('chevron-right', 18))));
     }
-    if (!rows.length) return h('div', { class: 'home-none' });
+    if (!rows.length) return null;
     return h('div', { class: 'home-sect' },
       sectHead('Prossimi allenamenti', 'Piano', () => App.navigate('plan')),
-      h('div', { class: 'home-card home-rows' }, rows));
+      h('div', { class: 'list' }, rows));
   }
-
   function buildLast() {
     const last = sessions().slice(0, 3);
     return h('div', { class: 'home-sect' },
       sectHead('Ultimi allenamenti', 'Vedi tutti', () => App.navigate('progress', { tab: 'history' })),
-      h('div', { class: 'home-card home-rows' }, last.map(s => {
+      h('div', { class: 'list' }, last.map(s => {
         const n = (s.entries || []).length, rel = GP() ? GP().relDate(s.date) : fmt.date(s.date);
-        const row = h('div', { class: 'home-lrow', role: 'button', tabindex: '0' },
-          h('span', { class: 'home-sq', style: tone(s.routineId && routineById(s.routineId)) }, ic('dumbbell', 20)),
-          h('span', { class: 'home-row-main' },
-            h('span', { class: 'home-row-t' }, s.name || 'Allenamento'),
-            h('span', { class: 'home-row-s' }, `${rel} · ${fmt.dur(s.durationSec || 0)} · ${n} ${n === 1 ? 'esercizio' : 'esercizi'}`)),
-          h('span', { class: 'home-tr' }, volEl(sessVol(s), 'home-tr-v num'), deltaChip(s)));
         const go = () => GP() && GP().sessionSheet(s);
-        row.addEventListener('click', go);
-        row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
-        return row;
+        return h('button', { class: 'list-item home-row', type: 'button', onClick: go },
+          h('span', { class: 'li-icon' }, ic('dumbbell', 22)),
+          h('span', { class: 'li-main' },
+            h('span', { class: 'li-title home-row-t' }, s.name || 'Allenamento'),
+            h('span', { class: 'li-sub num' }, `${rel} · ${fmt.dur(s.durationSec || 0)} · ${plural(n, 'esercizio', 'esercizi')}`)),
+          h('span', { class: 'home-tr' }, volEl(sessVol(s), 'home-tr-v num'), deltaChip(s)));
       })));
   }
 
@@ -378,24 +361,25 @@
   App.registerView('home', {
     render(container) {
       let bag = { iv: [], tm: [], raf: 0 }, raf = 0;
-      const shown = {};          // valori già mostrati: i redraw non rifanno il count-up (né l'anello) da zero
+      const shown = {};          // valori già mostrati: i ridisegni non rifanno count-up e anello da zero
       const stop = () => { bag.iv.forEach(clearInterval); bag.tm.forEach(clearTimeout); cancelAnimationFrame(bag.raf); bag = { iv: [], tm: [], raf: 0 }; };
       let drawn = false;
       function draw() {
         stop();
         const now = new Date();
-        container.classList.toggle('home-still', drawn);   // i ridisegni successivi non rifanno l'ingresso a cascata
+        container.classList.toggle('home-still', drawn);   // i ridisegni successivi non rifanno gli ingressi
         drawn = true;
         container.innerHTML = '';
         container.append(buildHead(now));
         if (!sessions().length && !hasPlan() && !Store.state.active) {
+          container.classList.add('home-empty');
           container.append(...buildWelcome());
           return;
         }
-        container.append(buildHero(now, bag));
-        container.append(buildWeek(now));
-        container.append(buildStats(now, shown, bag));
-        container.append(sessions().length ? buildLast() : buildUpcoming(now));
+        container.classList.remove('home-empty');
+        container.append(buildHero(now, bag), buildWeek(now), buildStats(now, shown, bag));
+        const list = sessions().length ? buildLast() : buildUpcoming(now);
+        if (list) container.append(list);
       }
       draw();
       const off = Store.on(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (container.isConnected) draw(); }); });
