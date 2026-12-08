@@ -1,12 +1,14 @@
 {
-  "version": "4.0.0",
+  "version": "5.0.0",
   "notes": [
-    "Nuovo stile Glass minimal: pulito, pochi colori e un tocco di vetro liquido",
-    "Barra in basso a capsula di vetro con la pillola che scivola tra le schede",
-    "Oggi: una sola card principale con Inizia, settimana, obiettivo e costanza",
-    "Piano: calendario, prossimo allenamento e schede più ordinati",
-    "Allenamento: campi più grandi, spunta animata e timer di recupero di vetro",
-    "Progressi: un grafico principale chiaro, record e serie per muscolo",
-    "Profilo e benvenuto riordinati, più semplici da usare"
+    "Stile tutto nuovo, ispirato ad Apple e al vetro liquido di iOS 26, con i colori del sito",
+    "Una card in evidenza col gradiente blu per ogni schermata",
+    "Animazioni fluide tra le schede, l'allenamento si apre come un pannello che sale",
+    "Numeri che salgono, anelli che si disegnano e contenuti che entrano scorrendo",
+    "Barra in alto che compare scorrendo e tab bar che si rimpicciolisce",
+    "Cambio tema e colore con una dissolvenza morbida",
+    "Piano: tocca un giorno per vederlo, toccalo ancora per modificarlo",
+    "Riepilogo: puoi scartare l'allenamento appena finito",
+    "Numeri con il punto delle migliaia"
   ]
 }

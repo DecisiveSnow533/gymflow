@@ -1,6 +1,7 @@
-/* GymFlow — Piano: "Serie a settimana" (volume del piano per muscolo) e "Piano rispettato" (allenamenti fatti rispetto a quelli previsti).
-   Espone window.PlanBalance = { muscles(opts), adherence(opts) }: ognuna ritorna un HTMLElement (card) oppure null se non c'è nulla da mostrare.
-   opts.animate (default true): le barre crescono all'ingresso (mai con "riduci movimento"). Stili: css/plan-balance.css (prefisso pb-). */
+/* GymFlow — Piano: "Serie per muscolo" (volume del piano per muscolo) e "Piano rispettato" (allenamenti fatti rispetto a quelli previsti).
+   Espone window.PlanBalance = { muscles(opts), adherence(opts) }: ognuna ritorna un HTMLElement oppure null se non c'è nulla da mostrare.
+   opts.animate (default true): barre e numeri si animano quando entrano nello schermo (mai con "riduci movimento").
+   Stili: css/plan-balance.css (prefisso pb-). Barre arrotondate in scala di opacità dell'accento. */
 (function () {
   const LO = 10, HI = 20;                                   // serie settimanali consigliate per muscolo
   const SKIP = ['Cardio', 'Altro', 'Corpo intero'];         // non sono gruppi muscolari con una fascia consigliata
@@ -8,12 +9,19 @@
   const DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 
   const h = (...a) => App.h(...a);
+  const ic = (n, s) => App.h('span', { class: 'icon', html: App.icon(n, s || 16) });
   const S = () => Store.state || {};
   const routineById = id => (Array.isArray(S().routines) ? S().routines : []).find(r => r.id === id) || null;
   const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1];
+  const dm = d => d.getDate() + ' ' + App.fmt.date(d, { month: 'short' }).replace('.', '');
+  function whenVisible(el, fn) {
+    if (!('IntersectionObserver' in window)) { requestAnimationFrame(fn); return; }
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); fn(); } }, { threshold: 0.25 });
+    io.observe(el);
+  }
 
-  // ============================================================ SERIE A SETTIMANA
+  // ============================================================ SERIE PER MUSCOLO
   /** serie vere (senza riscaldamento) per muscolo nel piano settimanale; null se il piano settimanale è vuoto */
   function weeklyVolume() {
     const sch = S().schedule || {};
@@ -51,24 +59,23 @@
       card.append(h('p', { class: 'pb-empty' }, 'Le schede del piano non hanno esercizi con un gruppo muscolare.'));
     } else {
       const max = Math.max(HI + 4, rows[0][1]);
-      const plot = h('div', { class: 'pb-plot' + (animate ? '' : ' pb-still') });
+      const plot = h('div', { class: 'pb-plot' + (animate ? ' pb-pre' : '') });
       plot.style.setProperty('--lo', String(LO / max));
       plot.style.setProperty('--hi', String(HI / max));
-      const fills = [];
       rows.forEach(([m, v], i) => {
         const tone = v < LO ? 'low' : v > HI ? 'high' : 'ok';
         const what = tone === 'low' ? 'sotto la fascia consigliata' : tone === 'high' ? 'sopra la fascia consigliata' : 'nella fascia consigliata';
-        const fill = h('span', { class: 'pb-fill', style: '--i:' + i });
-        fills.push([fill, Math.max(2, v / max * 100)]);
+        // scala di opacità dell'accento: più serie = barra più intensa
+        const a = (0.32 + 0.68 * Math.min(1, v / Math.max(HI, rows[0][1]))).toFixed(2);
+        const fill = h('span', { class: 'pb-fill', style: `--i:${i};--a:${a};width:${Math.max(3, v / max * 100)}%` });
         plot.append(h('div', { class: 'pb-row ' + tone, role: 'img', 'aria-label': `${m}: ${v} serie a settimana, ${what}` },
           h('span', { class: 'pb-l' }, m),
-          h('span', { class: 'pb-v num' }, String(v)),
-          h('span', { class: 'pb-track' }, h('i', { class: 'pb-band' }), fill)));
+          h('span', { class: 'pb-track' }, h('i', { class: 'pb-band' }), fill),
+          h('span', { class: 'pb-v num' }, String(v))));
       });
       card.append(plot);
-      // larghezza finale subito; la barra "cresce" scoprendosi con clip-path (angoli arrotondati intatti, come sul sito)
-      fills.forEach(([f, w]) => { f.style.width = w + '%'; });
-      if (animate) { plot.classList.add('pb-pre'); requestAnimationFrame(() => requestAnimationFrame(() => plot.classList.remove('pb-pre'))); }
+      // la barra "cresce" scoprendosi con clip-path (angoli arrotondati intatti) quando la card entra nello schermo
+      if (animate) whenVisible(plot, () => requestAnimationFrame(() => plot.classList.remove('pb-pre')));
     }
 
     const foot = [];
@@ -100,51 +107,45 @@
     return { days, start };
   }
 
-  let lastPct = null;   // il Piano si ridisegna a ogni salvataggio: il numero conta solo quando cambia
-  /** conta da `from` a `to` (testo con suffisso) */
-  function countUp(el, from, to, suffix) {
-    el.textContent = to + suffix;
-    if (reduced() || from === to) return;
-    const t0 = performance.now(), ms = 900;
-    const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(from + (to - from) * e) + suffix; if (k < 1 && el.isConnected) requestAnimationFrame(step); };
-    el.textContent = from + suffix; requestAnimationFrame(step);
-  }
+  let lastPct = null;   // il Piano si ridisegna a ogni salvataggio: senza opts.animate il numero conta solo quando cambia
 
-  function adherence() {
+  function adherence(opts) {
+    opts = opts || {};
     const data = adherenceData();
     if (!data || data.days.length < 2) return null;
     const { days } = data;
     const done = days.filter(d => d.done).length, tot = days.length;
     const pct = Math.round(done / tot * 100);
-    const dm = d => d.getDate() + ' ' + App.fmt.date(d, { month: 'short' }).replace('.', '');
-    const firstD = days[0].date;
+    const animate = opts.animate !== false && !reduced();
 
-    // puntini raggruppati per settimana (dal più vecchio al più recente)
+    // una colonna per settimana (dalla più vecchia): altezza = fatti / previsti
     const weeks = [];
     days.forEach(d => {
       const wk = Store.dayKey(Store.startOfWeek(d.date));
-      if (!weeks.length || weeks[weeks.length - 1].k !== wk) weeks.push({ k: wk, items: [] });
+      if (!weeks.length || weeks[weeks.length - 1].k !== wk) weeks.push({ k: wk, mon: Store.startOfWeek(d.date), items: [] });
       weeks[weeks.length - 1].items.push(d);
     });
-    let n = 0;
-    const dots = h('div', { class: 'pb-dots', role: 'list', 'aria-label': 'Giorni previsti, dal più vecchio al più recente' },
-      weeks.map(w => h('div', { class: 'pb-wk', role: 'presentation' }, w.items.map(d => h('span', {
-        class: 'pb-dot' + (d.done ? ' on' : ''), role: 'listitem', style: '--i:' + (n++),
-        title: `${DAYS[d.date.getDay()]} ${dm(d.date)}${d.name ? ' · ' + d.name : ''}: ${d.done ? 'fatto' : 'saltato'}`,
-        'aria-label': `${DAYS[d.date.getDay()]} ${dm(d.date)}: ${d.done ? 'fatto' : 'saltato'}`
-      })))));
+    const bars = h('div', { class: 'pb-bars' + (animate ? ' pb-pre' : ''), role: 'list', 'aria-label': 'Settimane, dalla più vecchia alla più recente' },
+      weeks.map((w, i) => {
+        const f = w.items.filter(x => x.done).length, n = w.items.length;
+        const miss = w.items.filter(x => !x.done).map(x => DAYS[x.date.getDay()]);
+        return h('div', {
+          class: 'pb-bar', role: 'listitem', style: `--i:${i};--f:${(f / n).toFixed(3)}`,
+          title: `Settimana del ${dm(w.mon)}: ${f} su ${n}` + (miss.length ? ` (saltati: ${list(miss)})` : ''),
+          'aria-label': `Settimana del ${dm(w.mon)}: ${f} su ${n} fatti`
+        }, h('i'));
+      }));
 
-    const num = h('span', { class: 'num' });
-    countUp(num, lastPct == null ? 0 : lastPct, pct, '');
+    const num = h('span', { class: 'num' }, String(pct));
+    if (animate) { num.textContent = '0'; whenVisible(bars, () => { bars.classList.remove('pb-pre'); App.countUp ? App.countUp(num, pct, { dur: 1000 }) : (num.textContent = String(pct)); }); }
+    else if (lastPct != null && lastPct !== pct && App.countUp && !reduced()) App.countUp(num, pct, { from: lastPct, dur: 700 });
     lastPct = pct;
-    return h('section', { class: 'card pb-card pb-adh', 'aria-label': `Piano rispettato: ${done} su ${tot} allenamenti (${pct}%)` },
-      h('span', { class: 'eyebrow' }, 'Piano rispettato'),
-      h('div', { class: 'pb-big' }, h('span', { class: 'big-num' }, num, h('small', {}, '%'))),
-      h('div', { class: 'pb-sub num' }, `${done} su ${tot} allenamenti · dal ${dm(firstD)} a ieri`),
-      dots,
-      h('div', { class: 'pb-dots-leg', 'aria-hidden': 'true' },
-        h('span', {}, h('i', { class: 'pb-dot on' }), 'fatto'),
-        h('span', {}, h('i', { class: 'pb-dot' }), 'saltato')));
+
+    return h('section', { class: 'tile pb-adh', 'aria-label': `Piano rispettato: ${done} su ${tot} allenamenti (${pct}%)` },
+      h('div', { class: 'tile-label' }, ic('calendar-check', 16), h('span', {}, 'Rispettato')),
+      h('div', { class: 'pb-adh-vis' }, bars),
+      h('div', { class: 'tile-value pb-adh-v' }, num, h('small', {}, '%')),
+      h('div', { class: 'tile-sub num', title: `dal ${dm(days[0].date)} a ieri` }, `${done} su ${tot} previsti`));
   }
 
   window.PlanBalance = { muscles, adherence };

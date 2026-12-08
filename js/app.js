@@ -24,7 +24,7 @@
     for (const [k, v] of Object.entries(attrs || {})) {
       if (v == null || v === false) continue;
       if (k === 'class') el.className = v;
-      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+      else if (k === 'style' && typeof v === 'object') { for (const [p, x] of Object.entries(v)) { if (p.startsWith('--')) el.style.setProperty(p, x); else el.style[p] = x; } }
       else if (k === 'html') el.innerHTML = v;
       else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
       else if (['value', 'checked', 'disabled', 'selected', 'type', 'placeholder', 'min', 'max', 'step', 'inputMode', 'id', 'title', 'href'].includes(k)) { try { el[k] = v; } catch (e) { el.setAttribute(k, v); } }
@@ -48,7 +48,8 @@
 
   // ---------- formattazione ----------
   const fmt = {
-    num(n, d = 1) { return (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d }); },
+    // separatore delle migliaia sempre ("4.821", non "4821"); i browser che non conoscono 'always' tornano al comportamento normale
+    num(n, d = 1) { return (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('it-IT', { maximumFractionDigits: d, useGrouping: 'always' }); },
     /** secondi -> "m:ss" oppure "h:mm:ss" */
     time(sec) { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60; return hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; },
     /** secondi -> "1 h 05 min" / "42 min" */
@@ -264,12 +265,76 @@
     }
   }
   let lensIdx = -1, lensTimer = 0;
-  // html.scrolled quando la pagina è scorsa: le viste possono compattare le intestazioni di vetro
+  // html.scrolled quando la pagina è scorsa: le viste possono compattare le intestazioni di vetro.
+  // html.scroll-down mentre si scorre verso il basso (oltre 140px): la tab bar si fa più piccola, come in iOS 26.
+  // #topbar: barra di vetro in alto con il titolo della pagina, compare quando il titolo grande esce dallo schermo.
+  let topbarEl = null, topTitle = null;
+  function buildTopbar() {
+    topbarEl = h('div', { id: 'topbar', 'aria-hidden': 'true', onClick: () => window.scrollTo({ top: 0, behavior: 'smooth' }) }, h('span', { class: 'topbar-title' }));
+    $('#app').append(topbarEl);
+  }
+  function bindTopbar(screen) {
+    topTitle = (currentName === 'workout' || currentName === 'welcome') ? null : screen.querySelector('.large-title');
+    if (topbarEl) { $('.topbar-title', topbarEl).textContent = topTitle ? topTitle.textContent : ''; topbarEl.classList.remove('show'); }
+  }
+  function updateTopbar() {
+    if (!topbarEl) return;
+    let show = false;
+    if (topTitle && topTitle.isConnected) {
+      const lim = topbarEl.getBoundingClientRect().height || 52;
+      show = topTitle.getBoundingClientRect().bottom < lim - 4;
+    }
+    topbarEl.classList.toggle('show', show);
+  }
   function setupScrolled() {
-    const root = document.documentElement; let raf = 0;
-    const upd = () => { raf = 0; root.classList.toggle('scrolled', window.scrollY > 8); };
+    const root = document.documentElement; let raf = 0, lastY = window.scrollY;
+    const upd = () => {
+      raf = 0;
+      const y = window.scrollY, dy = y - lastY;
+      root.classList.toggle('scrolled', y > 8);
+      if (y < 140 || dy < -6) root.classList.remove('scroll-down');
+      else if (dy > 6) root.classList.add('scroll-down');
+      if (Math.abs(dy) > 6 || y < 140) lastY = y;
+      updateTopbar();
+    };
     window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(upd); }, { passive: true });
     upd();
+  }
+
+  // ---------- movimento: rivelazione allo scorrimento (.rv) e numeri che salgono ----------
+  const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  let rvObs = null;
+  function setupReveal() {
+    const root = document.documentElement;
+    if (reduceMotion() || !('IntersectionObserver' in window)) return;
+    root.classList.add('motion');
+    rvObs = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('in'); rvObs.unobserve(e.target); }
+    }), { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
+    const scan = node => {
+      if (!node || node.nodeType !== 1) return;
+      if (node.classList.contains('rv') && !node.classList.contains('in')) rvObs.observe(node);
+      node.querySelectorAll && node.querySelectorAll('.rv:not(.in)').forEach(n => rvObs.observe(n));
+    };
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+    scan(document.body);
+  }
+  /** App.countUp(el, to, {dur, decimals, format(v)}) — il numero sale fino a "to" (subito il valore finale con movimento ridotto) */
+  function countUp(el, to, o = {}) {
+    if (!el) return;
+    const d = o.decimals || 0, f = o.format || (v => fmt.num(v, d));
+    to = Number(to) || 0;
+    if (reduceMotion() || !to) { el.textContent = f(to); return; }
+    const from = Number(o.from) || 0, dur = o.dur || 900, t0 = performance.now();
+    el._cu = (el._cu || 0) + 1; const tok = el._cu;
+    const step = now => {
+      if (el._cu !== tok) return;
+      const t = Math.min(1, (now - t0) / dur), k = 1 - Math.pow(1 - t, 4);
+      el.textContent = f(t >= 1 ? to : from + (to - from) * k);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    el.textContent = f(from);
+    requestAnimationFrame(step);
   }
 
   // ---------- barra "Allenamento in corso" (visibile fuori dalla schermata allenamento) ----------
@@ -344,21 +409,25 @@
     const old = root.querySelector('.screen');
     const manual = !!old && !!kind && !reduce;
     if (manual) {
-      old.classList.add('leaving', 'dir-' + kind);
+      old.classList.remove('entering', 'dir-fwd', 'dir-back', 'dir-fade', 'dir-up', 'dir-down', 'dir-pop');
+      old.classList.add('no-rise', 'leaving', 'dir-' + kind);
       old.style.top = (-window.scrollY) + 'px';          // resta visivamente dov'era anche se la pagina era scrollata
-      setTimeout(() => old.remove(), kind === 'pop' ? 380 : 420);
+      // le pagine che arretrano (pannello che sale/scende) si rimpiccioliscono verso il centro dello SCHERMO, non della pagina
+      old.style.transformOrigin = '50% ' + Math.round(window.scrollY + window.innerHeight / 2) + 'px';
+      setTimeout(() => old.remove(), kind === 'pop' ? 480 : kind === 'up' || kind === 'down' ? 640 : 420);
     } else root.innerHTML = '';
-    // 'no-rise' = niente ingresso a cascata dei figli (altrimenti ripartirebbe a fine transizione: la pagina "si ricaricherebbe")
-    const screen = h('section', { class: 'screen' + (manual ? ' no-rise entering dir-' + kind : ''), 'data-view': currentName });
+    // la nuova pagina entra (.entering) con i figli a cascata; a fine ingresso diventa 'no-rise' (animazioni spente:
+    // togliendo 'entering' non ripartono, la pagina non "si ricarica")
+    const screen = h('section', { class: 'screen' + (manual ? ' entering dir-' + kind : ''), 'data-view': currentName });
     root.append(screen);
-    if (manual) setTimeout(() => screen.classList.remove('entering', 'dir-' + kind), 560);
-    setTimeout(() => screen.classList.add('no-rise'), 700);
+    setTimeout(() => { screen.classList.add('no-rise'); screen.classList.remove('entering', 'dir-' + kind); }, 1000);
     if (!v) screen.append(h('div', { class: 'empty' }, 'Sezione in arrivo…'));
     else {
       try { const r = v.render(screen, params); cleanup = typeof r === 'function' ? r : null; }
       catch (e) { console.error(e); screen.append(h('div', { class: 'empty' }, 'Errore: ' + e.message)); }
     }
     document.body.dataset.view = currentName; markTabs(); updateLive(); window.scrollTo(0, 0);
+    document.documentElement.classList.remove('scroll-down'); bindTopbar(screen);
   }
   // animazione di apertura (#launch in index.html): resta almeno 0,95 s dall'avvio, poi si dissolve e viene rimossa
   function hideLaunch() {
@@ -368,8 +437,8 @@
   }
 
   const App = {
-    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField,
-    VERSION: '4.0.0',
+    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp,
+    VERSION: '5.0.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,
@@ -377,7 +446,7 @@
     start() {
       if (window.Theme) Theme.init();
       if (!Store.state.settings.prsV3) Store.recomputePRs();   // migrazione: record ricalcolati (niente record la prima volta che si fa un esercizio)
-      buildTabbar(); buildLive(); setupKeyboard(); setupScrolled();
+      buildTabbar(); buildLive(); buildTopbar(); setupKeyboard(); setupScrolled(); setupReveal();
       Store.on((s, reason) => { if (reason === 'session' || reason === 'active' || reason === 'import' || reason === 'reset') updateLive(); });
       window.addEventListener('hashchange', onHashChange);
       if (window.Alarms) Alarms.init();

@@ -9,13 +9,14 @@
   const R_B = 92, C_B = 2 * Math.PI * R_B;      // anello grande (viewBox 200)
   let st = null;                                 // {end,total,label}
   let root, pill, full, els = {};
-  let tickId = null, doneTimer = null, finished = false, expanded = false, audioCtx = null, lastSec = -1;
+  let tickId = null, rafId = 0, doneTimer = null, finished = false, expanded = false, audioCtx = null, lastSec = -1;
   let seq = 0, webShown = false;                 // seq: cambi locali (scarta risposte restGet vecchie)
 
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const mmss = sec => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
   const settings = () => (window.Store && Store.state && Store.state.settings) || {};
-  const ring = (r, c, cls, pad) => { const m = r + pad, n = m * 2; return `<svg class="${cls}" viewBox="0 0 ${n} ${n}" aria-hidden="true"><circle class="rt-ring-bg" cx="${m}" cy="${m}" r="${r}"/><circle class="rt-ring-fg" cx="${m}" cy="${m}" r="${r}" transform="rotate(-90 ${m} ${m})" stroke-dasharray="${c}" stroke-dashoffset="0"/></svg>`; };
+  // anello con il gradiente del marchio (accento → indaco): ogni anello ha il suo <linearGradient> (id univoco)
+  const ring = (r, c, cls, pad, gid) => { const m = r + pad, n = m * 2; return `<svg class="${cls}" viewBox="0 0 ${n} ${n}" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="rt-st-a"/><stop offset="1" class="rt-st-b"/></linearGradient></defs><circle class="rt-ring-bg" cx="${m}" cy="${m}" r="${r}"/><circle class="rt-ring-fg" cx="${m}" cy="${m}" r="${r}" transform="rotate(-90 ${m} ${m})" stroke="url(#${gid})" stroke-dasharray="${c}" stroke-dashoffset="0"/></svg>`; };
 
   // ---------- app nativa (Capacitor + plugin GymNative) ----------
   const gn = () => { const c = window.Capacitor; return (c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.GymNative) || null; };
@@ -61,7 +62,7 @@
     if ((a === 'add' || a === 'sub') && ev.end) {
       if (!st) { reconcile(); return; }
       st.end = Number(ev.end); if (ev.total) st.total = Number(ev.total);
-      persist(); lastSec = -1; tick();
+      persist(); lastSec = -1; glide(); tick();
     }
   }
   function onNativeDone() {
@@ -127,26 +128,26 @@
     pill.setAttribute('role', 'timer');
     const main = el('button', 'rt-main');
     main.type = 'button'; main.setAttribute('aria-label', 'Apri timer di recupero');
-    main.innerHTML = `<span class="rt-ring-wrap">${ring(R_S, C_S, 'rt-ring', 4)}<span class="rt-ring-ic">${window.App && App.icon ? App.icon('timer', 16) : ''}</span></span><span class="rt-txt"><span class="rt-time num"></span><span class="rt-label"></span></span>`;
+    main.innerHTML = `<span class="rt-ring-wrap">${ring(R_S, C_S, 'rt-ring', 4, 'rt-g-s')}<span class="rt-ring-ic">${window.App && App.icon ? App.icon('timer', 16) : ''}</span></span><span class="rt-txt"><span class="rt-time num"></span><span class="rt-label"></span></span>`;
     main.addEventListener('click', () => setExpanded(true));
     const mk = (cls, text, label, fn) => { const b = el('button', 'rt-btn ' + cls, text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
     const actions = el('div', 'rt-actions');
-    actions.append(mk('', '−15', 'Togli 15 secondi', () => adjust(-15)), mk('', '+15', 'Aggiungi 15 secondi', () => adjust(15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()));
+    actions.append(mk('rt-round', '−15', 'Togli 15 secondi', () => adjust(-15)), mk('rt-round', '+15', 'Aggiungi 15 secondi', () => adjust(15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()));
     pill.append(main, actions);
     // --- vista grande
     full = el('div', 'rt-full');
     full.setAttribute('role', 'dialog'); full.setAttribute('aria-label', 'Timer di recupero');
     const card = el('div', 'rt-card glass-strong');
-    const close = el('button', 'icon-btn rt-close', window.App && App.icon ? '<span class="icon">' + App.icon('x', 18) + '</span>' : '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Riduci');
+    const close = el('button', 'icon-btn rt-close', window.App && App.icon ? '<span class="icon">' + App.icon('chevron-down', 20) + '</span>' : '✕'); close.type = 'button'; close.setAttribute('aria-label', 'Riduci');
     close.addEventListener('click', () => setExpanded(false));
     const big = el('div', 'rt-big');
-    big.innerHTML = `${ring(R_B, C_B, 'rt-ring', 8)}<div class="rt-big-txt"><div class="rt-big-time num"></div><div class="rt-big-sub">Recupero</div></div>`;
+    big.innerHTML = `${ring(R_B, C_B, 'rt-ring', 8, 'rt-g-b')}<div class="rt-big-txt"><div class="rt-big-time num"></div><div class="rt-big-sub num">Recupero</div></div>`;
     // intestazione come il widget del sito: "Recupero" in accento + esercizio; sotto l'anello i pulsanti e la riga "Dopo"
-    const head = el('div', 'rt-head', '<span class="rt-eyebrow">Recupero</span>');
+    const head = el('div', 'rt-head', '<span class="rt-eyebrow"><span class="rt-dot"></span>Recupero</span>');
     const lab = el('div', 'rt-big-label');
     head.append(lab);
     const row = el('div', 'rt-big-actions');
-    row.append(mk('', '−15 s', 'Togli 15 secondi', () => adjust(-15)), mk('', '+15 s', 'Aggiungi 15 secondi', () => adjust(15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()));
+    row.append(mk('', '−15 s', 'Togli 15 secondi', () => adjust(-15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()), mk('', '+15 s', 'Aggiungi 15 secondi', () => adjust(15)));
     const next = el('div', 'rt-next', '<span class="rt-next-k">Dopo</span><span class="rt-next-v"></span>');
     card.append(close, head, big, row, next);
     full.append(card);
@@ -160,7 +161,7 @@
     };
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && expanded) setExpanded(false); });
     document.addEventListener('visibilitychange', () => {
-      if (st) tick();
+      if (st) { tick(); startFrames(); }
       if (gn()) { if (!document.hidden) reconcile(); return; }
       if (document.hidden) webNotify(); else webClose();
     });
@@ -197,15 +198,36 @@
   function hide() {
     clearTimeout(doneTimer); doneTimer = null; finished = false; expanded = false;
     if (!root) return;
-    root.classList.remove('on', 'finished', 'expanded');
+    root.classList.remove('on', 'expanded');
+    // "Via!" resta finché la pillola e il pannello non hanno finito di sparire (niente pulsanti che ricompaiono a metà)
+    clearTimeout(hide.t); hide.t = setTimeout(() => { if (root && !root.classList.contains('on')) root.classList.remove('finished'); }, 400);
     document.body.classList.remove('rt-on');
+  }
+
+  function paintRing(ms) {
+    const frac = st ? Math.max(0, Math.min(1, ms / (st.total * 1000))) : 0;
+    if (els.fg) els.fg.style.strokeDashoffset = (C_S * (1 - frac)).toFixed(2);
+    if (els.bFg) els.bFg.style.strokeDashoffset = (C_B * (1 - frac)).toFixed(2);
+  }
+  // l'anello si svuota a ogni fotogramma (fluido), solo mentre la pagina è visibile; il testo lo aggiorna tick()
+  function frame() {
+    rafId = 0;
+    if (!st || document.hidden) return;
+    paintRing(st.end - Date.now());
+    rafId = requestAnimationFrame(frame);
+  }
+  function startFrames() { if (!rafId && st && !document.hidden && window.requestAnimationFrame) rafId = requestAnimationFrame(frame); }
+  function stopFrames() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
+  /** ±15 s: l'anello scivola al nuovo valore invece di saltare */
+  function glide() {
+    if (!root) return;
+    root.classList.remove('glide'); void root.offsetWidth; root.classList.add('glide');
+    clearTimeout(glide.t); glide.t = setTimeout(() => root && root.classList.remove('glide'), 500);
   }
 
   function paint(ms) {
     const sec = Math.ceil(ms / 1000);
-    const frac = st ? Math.max(0, Math.min(1, ms / (st.total * 1000))) : 0;
-    if (els.fg) els.fg.style.strokeDashoffset = String(C_S * (1 - frac));
-    if (els.bFg) els.bFg.style.strokeDashoffset = String(C_B * (1 - frac));
+    paintRing(ms);
     if (sec !== lastSec) {
       lastSec = sec;
       const t = mmss(sec);
@@ -226,8 +248,8 @@
     paint(ms);
   }
 
-  function startTick() { stopTick(); tickId = setInterval(tick, 200); }
-  function stopTick() { if (tickId) { clearInterval(tickId); tickId = null; } }
+  function startTick() { stopTick(); tickId = setInterval(tick, 250); startFrames(); }
+  function stopTick() { if (tickId) { clearInterval(tickId); tickId = null; } stopFrames(); }
 
   function adjust(sec) {
     if (!st) return;
@@ -235,7 +257,7 @@
     const ms = st.end - Date.now();
     if (ms <= 0) { finish('adjust'); return; }
     st.total = Math.max(st.total, Math.ceil(ms / 1000));
-    persist(); lastSec = -1; tick();
+    persist(); lastSec = -1; glide(); tick();
     nativeStart();
     if (document.hidden) webNotify();
     if (window.App && App.haptic) App.haptic(8);

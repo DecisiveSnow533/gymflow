@@ -75,7 +75,36 @@
     return c.map(Math.round);
   }
 
+  // secondo colore del marchio (solo gradienti): quello del preset, altrimenti l'accento ruotato verso l'indaco (+20°), come nel sito
+  function accentTwo(accentHex, rgb, theme) {
+    const A = String(accentHex || '').toUpperCase();
+    if (A === BLU_NOTTE || A === BLU_NOTTE_DARK) return parseHex(theme === 'dark' ? '#6366F1' : '#4F46E5');
+    const p = PRESETS.find(x => x.accent.toUpperCase() === A);
+    if (p && p.accent2 && p.accent2.toUpperCase() !== A) return parseHex(p.accent2);
+    const [hh, ss, ll] = toHsl(rgb);
+    if (ss < 12) return rgb;   // grigi: gradiente monocromatico
+    return fromHsl(hh + 20, Math.min(100, ss + 4), ll).map(Math.round);
+  }
+
+  // cambio tema/accento con dissolvenza morbida (View Transitions) invece dello scatto
+  let lastLook = null;
   function apply() {
+    const s0 = (window.Store && Store.state && Store.state.settings) || {};
+    const look = [resolveTheme(s0.theme), s0.accent, s0.radius, s0.font, s0.glass].join('|');
+    const changed = lastLook !== null && look !== lastLook;
+    lastLook = look;
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (changed && !reduce && document.startViewTransition && document.visibilityState === 'visible') {
+      try {
+        // cambi rapidi o pagina nascosta: la transizione viene saltata (AbortError/TimeoutError) → niente errori in console
+        const t = document.startViewTransition(applyNow), quiet = p => { if (p && p.catch) p.catch(() => { }); };
+        quiet(t.ready); quiet(t.finished); quiet(t.updateCallbackDone);
+        return;
+      } catch (e) { }
+    }
+    applyNow();
+  }
+  function applyNow() {
     migrate();
     const s = (window.Store && Store.state && Store.state.settings) || {};
     const root = document.documentElement;
@@ -94,13 +123,17 @@
     root.style.setProperty('--accent-soft', 'rgba(' + rgb.join(',') + ',' + (theme === 'dark' ? '.18' : '.12') + ')');
     root.style.setProperty('--accent-fg', fg);
     root.style.setProperty('--accent-text', toHex(txt));
-    // alias di compatibilità (v4.0: pochi colori → niente secondo colore né tinta chiara separata)
-    root.style.setProperty('--accent-2', hex);
-    root.style.setProperty('--accent-light', toHex(txt));
+    // v5.0: secondo colore del marchio (indaco del sito) e tinta chiara, SOLO per gradienti e riflessi
+    const two = accentTwo(s.accent, rgb, theme);
+    const light = mix(rgb, [255, 255, 255], 0.45).map(Math.round);
+    root.style.setProperty('--accent-2', toHex(two));
+    root.style.setProperty('--accent-2-rgb', two.join(', '));
+    root.style.setProperty('--accent-light-rgb', (hex === BLU_NOTTE || hex === BLU_NOTTE_DARK ? [120, 160, 255] : light).join(', '));
+    root.style.setProperty('--accent-light', 'rgb(' + (hex === BLU_NOTTE || hex === BLU_NOTTE_DARK ? '120,160,255' : light.join(',')) + ')');
     // colori dell'animazione di apertura (parte prima dell'app): accento, fondo e testo del tema attivo
     try {
       localStorage.setItem('gf-brand', JSON.stringify({
-        a: hex.toLowerCase(), fg, bg: BG[theme],
+        a: hex.toLowerCase(), a2: toHex(two).toLowerCase(), fg, bg: BG[theme],
         ink: theme === 'dark' ? '#f5f5f7' : '#0b0b0f', ink2: theme === 'dark' ? '#8e8e93' : '#6e6e73'
       }));
     } catch (e) { }

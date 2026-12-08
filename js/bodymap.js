@@ -1,5 +1,5 @@
-/* GymFlow - sagoma fronte/retro con i muscoli evidenziati
-   window.BodyMap = { compute(entries, onlyExId), card(entries, opts), svg(levels), GROUPS }
+/* GymFlow - sagoma fronte/retro con i muscoli evidenziati (stile v8 "Liquid": scala di opacità dell'accento)
+   window.BodyMap = { compute(entries, onlyExId), card(entries, opts), svg(levels), tone(level) -> intensità 0..1, GROUPS }
    Le regioni sono <polygon data-muscle="..."> con il livello 0..1 in --t (css/bodymap.css). */
 (function () {
   'use strict';
@@ -161,6 +161,9 @@
     const legend = h('div', 'bm-scale');
     legend.append(h('span', '', 'Poco'), h('i', 'bm-grad'), h('span', '', 'Molto'));
     root.append(head, figs, legend);
+    const caps = figs.querySelectorAll('.bm-fig');
+    if (caps[0]) caps[0].append(h('figcaption', 'bm-cap', 'Fronte'));
+    if (caps[1]) caps[1].append(h('figcaption', 'bm-cap', 'Retro'));
 
     function exName(id) {
       try { return Store.exercise(id).name || id; } catch (e) { return id; }
@@ -187,5 +190,5 @@
     return root;
   }
 
-  window.BodyMap = { compute, card, svg, GROUPS };
+  window.BodyMap = { compute, card, svg, tone: tOf, GROUPS };
 })();

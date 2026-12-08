@@ -1,5 +1,7 @@
-/* GymFlow — onboarding "welcome" v4.0 "Glass minimal": 4 passi (benvenuto con titolo che compare parola per parola e tre punti di valore
-   con piccoli widget monocromatici, giorni, programma, quando) + conferma. Pulsante primario sempre in basso. Prefisso ob- */
+/* GymFlow — guida iniziale "welcome" v5.0 "Liquid" (prefisso ob-), ispirata alla schermata "Novità" delle app Apple.
+   4 passi: benvenuto (marchio, titolo parola per parola con "GymFlow" nel gradiente del sito, tre punti di forza a cascata,
+   nome facoltativo) · giorni · programma · quando; poi la conferma. Pulsante primario sempre in basso, "Salta" in alto.
+   Il benvenuto sta in 360×640 senza scorrere. Tasto Indietro di Android: App.welcomeBack (passo precedente). */
 (function () {
   const { h, icon } = App;
   const DOW = [1, 2, 3, 4, 5, 6, 0];                       // Lun → Dom (chiave schedule = getDay())
@@ -85,72 +87,32 @@
 
     function panelFor(step) { return [pWelcome, pDays, pProgram, pWhen][step](); }
 
-    // logo del sito (manubrio su quadrato nel colore accento)
-    const LOGO = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="currentColor"/><g fill="var(--accent-fg, #fff)"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>';
-    const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // marchio: manubrio bianco su quadrato col gradiente del sito (.ob-logo)
+    const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>';
 
-    // ---- piccoli widget monocromatici (accento + neutri), animati UNA volta all'ingresso ----
-    // serie: tre righe che si spuntano una dopo l'altra
-    function wgSets() {
-      const r = i => h('span', { class: 'ob-wg-set', style: { '--d': i } }, h('i', { class: 'ob-wg-bar' }), h('i', { class: 'ob-wg-chk', html: icon('check', 10) }));
-      return h('span', { class: 'ob-wg ob-wg-sets', 'aria-hidden': 'true' }, r(0), r(1), r(2));
-    }
-    // recupero: anello che si svuota e numeri che scendono (1:30 → 1:12), poi si ferma
-    function wgRest() {
-      const R = 19, C = 2 * Math.PI * R;
-      const ring = h('span', { class: 'ob-wg ob-wg-rest', 'aria-hidden': 'true', html:
-        '<svg viewBox="0 0 48 48"><circle class="ob-wg-track" cx="24" cy="24" r="' + R + '"/><circle class="ob-wg-arc" cx="24" cy="24" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="0"/></svg>' });
-      const t = h('span', { class: 'ob-wg-time num' }, '1:30');
-      ring.append(t);
-      const FROM = 90, TO = 72;
-      const paint = left => {
-        const a = ring.querySelector('.ob-wg-arc'); if (a) a.setAttribute('stroke-dashoffset', (C * (1 - left / FROM)).toFixed(2));
-        t.textContent = Math.floor(left / 60) + ':' + String(Math.round(left) % 60).padStart(2, '0');
-      };
-      if (reduced()) { paint(TO); return ring; }
-      later(() => {
-        const t0 = performance.now(), D = 1800;
-        const step = now => {
-          if (!ring.isConnected) return;
-          const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
-          paint(FROM - (FROM - TO) * e);
-          if (k < 1) requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }, 900);
-      return ring;
-    }
-    // progressi: linea che si disegna, area sfumata, punto finale
-    function wgChart() {
-      const d = 'M4 34 C10 34 10 30 16 30 C22 30 22 31 28 26 C34 21 34 23 40 17 C44 13 44 12 44 12';
-      return h('span', { class: 'ob-wg ob-wg-chart', 'aria-hidden': 'true', html:
-        '<svg viewBox="0 0 48 48"><defs><linearGradient id="ob-wg-f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
-        '<path class="ob-wg-area" d="' + d + ' L44 40 L4 40 Z" fill="url(#ob-wg-f)"/>' +
-        '<path class="ob-wg-line" d="' + d + '" pathLength="1"/><circle class="ob-wg-dot" cx="44" cy="12" r="3.2"/></svg>' });
-    }
-    const valueRow = (wg, t, s, i) => h('div', { class: 'ob-value', style: { '--d': i } }, wg, h('span', { class: 'ob-value-main' }, h('span', { class: 'ob-value-t' }, t), h('span', { class: 'ob-value-s' }, s)));
+    // tre punti di forza, stile "Novità" di Apple: icona in cerchio tenue, titolo, una riga
+    const feat = (ico, t, s, i) => h('div', { class: 'ob-feat', style: { '--d': i } },
+      h('span', { class: 'ob-feat-ic' }, ic(ico, 22)),
+      h('span', { class: 'ob-feat-main' }, h('span', { class: 'ob-feat-t' }, t), h('span', { class: 'ob-feat-s' }, s)));
 
-    // titolo parola per parola, come l'apertura del sito
+    // titolo parola per parola (sfocatura → nitido), come l'apertura del sito
     const words = (line, start, cls) => h('span', { class: 'ob-line' + (cls ? ' ' + cls : '') },
       line.split(' ').map((w, i) => [h('span', { class: 'ob-word', style: { '--w': start + i } }, w), ' ']));
 
     function pWelcome() {
       const name = h('input', {
-        class: 'ob-name', type: 'text', placeholder: 'Il tuo nome', value: st.name, maxlength: 30, autocomplete: 'given-name', 'aria-label': 'Come ti chiami? (facoltativo)',
+        class: 'ob-name', type: 'text', placeholder: 'Il tuo nome (facoltativo)', value: st.name, maxlength: 30, autocomplete: 'given-name', enterkeyhint: 'next', 'aria-label': 'Come ti chiami? (facoltativo)',
         onInput: e => { st.name = e.target.value; }, onKeydown: e => { if (e.key === 'Enter') { e.preventDefault(); next(); } }
       });
       return h('div', { class: 'ob-welcome' },
         h('div', { class: 'ob-hero' },
-          h('span', { class: 'ob-brand' }, h('span', { class: 'ob-brand-mark', html: LOGO }), h('span', { class: 'ob-brand-t' }, 'GymFlow')),
-          h('h1', { class: 'ob-title ob-hero-t', 'aria-label': 'Ogni serie. Ogni record.' }, words('Ogni serie.', 0), words('Ogni record.', 2, 'ob-accent')),
-          h('p', { class: 'ob-sub ob-hero-sub' }, 'Il diario di allenamento che registra serie, carichi e recuperi in un tocco.')),
-        h('div', { class: 'ob-side' },
-          h('div', { class: 'ob-values' },
-            valueRow(wgSets(), 'Segna serie e pesi', 'Un tocco per serie, pesi già pronti', 0),
-            valueRow(wgRest(), 'Recupero automatico', 'Il timer parte da solo tra le serie', 1),
-            valueRow(wgChart(), 'Vedi i progressi', 'Grafici e record di ogni settimana', 2)),
-          h('label', { class: 'ob-namecard' },
-            h('span', { class: 'ob-field-l' }, 'Come ti chiami?', h('em', {}, 'Facoltativo')), name)));
+          h('span', { class: 'ob-logo', html: MARK }),
+          h('h1', { class: 'ob-title ob-hero-t', 'aria-label': 'Benvenuto in GymFlow' }, words('Benvenuto in', 0), words('GymFlow', 2, 'ob-grad'))),
+        h('div', { class: 'ob-feats' },
+          feat('check-circle', 'Segna serie e pesi', 'Un tocco per serie, carichi già pronti.', 0),
+          feat('timer', 'Recupero automatico', 'Il timer parte da solo tra le serie.', 1),
+          feat('trending-up', 'Vedi i progressi', 'Grafici e record di ogni settimana.', 2)),
+        h('label', { class: 'ob-namefield' }, h('span', { class: 'ob-namefield-ic' }, ic('user', 18)), name));
     }
 
     function pDays() {
@@ -303,7 +265,7 @@
       }
       const first = plan.days.length ? plan.days[0] : null;
       root.append(h('div', { class: 'ob-done' },
-        h('div', { class: 'ob-check', html: icon('check', 42), 'aria-hidden': 'true' }),
+        h('div', { class: 'ob-check', html: icon('check', 40), 'aria-hidden': 'true' }),
         h('h1', { class: 'ob-title ob-title-xl' }, 'Tutto pronto'),
         h('p', { class: 'ob-sub' }, (name ? `Ciao ${name}, il tuo` : 'Il tuo') + (plan.routines.length ? ' piano è pronto' + (first != null ? `: si parte ${FULL[first].toLowerCase()} alle ${st.time}.` : '.') : ' diario è pronto: crea la tua prima scheda dal Piano.')),
         lines.length ? h('div', { class: 'ob-card ob-sums' }, lines) : null),

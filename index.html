@@ -28,14 +28,14 @@
   <!-- animazione di apertura (stile v7): fondo del tema salvato, alone d'accento in alto, logo nel colore scelto che compare
        con i pesi del manubrio uno dopo l'altro, poi dissolvenza morbida (la chiude App.start). Colori da localStorage 'gf-brand' (theme.js). -->
   <style>
-    #launch{--l-a:#1d4ed8;--l-fg:#fff;--l-bg:#f5f5f7;--l-ink:#0b0b0f;--l-ink2:#6e6e73;position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:var(--l-bg);overflow:hidden;transition:opacity .45s cubic-bezier(.16,1,.3,1)}
+    #launch{--l-a:#1d4ed8;--l-a2:#4f46e5;--l-fg:#fff;--l-bg:#f5f5f7;--l-ink:#0b0b0f;--l-ink2:#6e6e73;position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:var(--l-bg);overflow:hidden;transition:opacity .45s cubic-bezier(.16,1,.3,1)}
     #launch::before{content:"";position:absolute;left:50%;top:-30%;width:150vmax;height:80vmax;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--l-a) 22%,transparent),transparent 72%);animation:l-glow 1s cubic-bezier(.16,1,.3,1) both}
     #launch.done{opacity:0;pointer-events:none}
     #launch.done .l-wrap{transform:translateY(-8px) scale(.97);filter:blur(2px)}
     .l-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;transition:transform .45s cubic-bezier(.16,1,.3,1),filter .45s}
     .l-logo{width:84px;height:84px;border-radius:22px;filter:drop-shadow(0 14px 30px color-mix(in srgb,var(--l-a) 40%,transparent));animation:l-pop .7s cubic-bezier(.34,1.56,.64,1) both}
     .l-logo svg{display:block;width:100%;height:100%}
-    .l-logo .l-bg{fill:var(--l-a)}
+    .l-logo .l-bg{fill:url(#l-grad)}.l-logo .l-s1{stop-color:var(--l-a)}.l-logo .l-s2{stop-color:var(--l-a2)}
     .l-logo g{fill:var(--l-fg)}
     .l-logo g rect{transform-box:fill-box;transform-origin:center;animation:l-bar .5s cubic-bezier(.34,1.56,.64,1) both}
     .l-logo g rect:nth-child(1),.l-logo g rect:nth-child(4){animation-delay:.3s}
@@ -48,17 +48,17 @@
     @keyframes l-bar-x{from{transform:scaleX(0)}to{transform:none}}
     @keyframes l-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     @keyframes l-glow{from{opacity:0}to{opacity:1}}
-    @media (prefers-color-scheme:dark){#launch:not(.l-set){--l-bg:#000;--l-ink:#f5f5f7;--l-ink2:#8e8e93;--l-a:#3b6ff0}}
+    @media (prefers-color-scheme:dark){#launch:not(.l-set){--l-bg:#000;--l-ink:#f5f5f7;--l-ink2:#8e8e93;--l-a:#3b6ff0;--l-a2:#6366f1}}
     @media (prefers-reduced-motion:reduce){#launch,#launch *,#launch::before{animation:none!important;transition:opacity .2s!important}}
   </style>
   <div id="launch" aria-hidden="true">
     <div class="l-wrap">
-      <div class="l-logo"><svg viewBox="0 0 64 64"><rect class="l-bg" width="64" height="64" rx="15"/><g><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg></div>
+      <div class="l-logo"><svg viewBox="0 0 64 64"><defs><linearGradient id="l-grad" x1="0" y1="0" x2="1" y2="1"><stop class="l-s1" offset="0"/><stop class="l-s2" offset="1"/></linearGradient></defs><rect class="l-bg" width="64" height="64" rx="15"/><g><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg></div>
       <div class="l-name">GymFlow</div>
       <div class="l-tag">Il tuo diario di allenamento</div>
     </div>
   </div>
-  <script>/* colori dell'ultimo tema usato anche nell'animazione di apertura (li salva theme.js) */try{var gb=JSON.parse(localStorage.getItem('gf-brand')||'null'),L=document.getElementById('launch');if(gb&&gb.a){L.classList.add('l-set');L.style.setProperty('--l-a',gb.a);L.style.setProperty('--l-fg',gb.fg||'#fff');if(gb.bg){L.style.setProperty('--l-bg',gb.bg);L.style.setProperty('--l-ink',gb.ink||'#0b0b0f');L.style.setProperty('--l-ink2',gb.ink2||'#6e6e73');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',gb.bg);}else{L.style.setProperty('--l-bg','#000');L.style.setProperty('--l-ink','#f5f5f7');L.style.setProperty('--l-ink2','#8e8e93');}}}catch(e){}</script>
+  <script>/* colori dell'ultimo tema usato anche nell'animazione di apertura (li salva theme.js) */try{var gb=JSON.parse(localStorage.getItem('gf-brand')||'null'),L=document.getElementById('launch');if(gb&&gb.a){L.classList.add('l-set');L.style.setProperty('--l-a',gb.a);L.style.setProperty('--l-a2',gb.a2||gb.a);L.style.setProperty('--l-fg',gb.fg||'#fff');if(gb.bg){L.style.setProperty('--l-bg',gb.bg);L.style.setProperty('--l-ink',gb.ink||'#0b0b0f');L.style.setProperty('--l-ink2',gb.ink2||'#6e6e73');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',gb.bg);}else{L.style.setProperty('--l-bg','#000');L.style.setProperty('--l-ink','#f5f5f7');L.style.setProperty('--l-ink2','#8e8e93');}}}catch(e){}</script>
   <div id="ambient" aria-hidden="true"></div>
   <div id="app">
     <main id="view"></main>

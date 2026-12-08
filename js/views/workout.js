@@ -13,6 +13,8 @@
   const restExercise = () => restSetting('restExercise', 120);  // tra un esercizio e il successivo
   const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mmss = s => fmt.time(s);
+  // anellino di avanzamento nella testata di ogni esercizio (viewBox 28)
+  const RING_R = 11, RING_C = +(2 * Math.PI * RING_R).toFixed(2);
   // serie a tempo: nel campo si scrivono solo cifre, come su un timer ("130" = 1:30)
   const secStr = s => s > 0 ? fmt.time(s) : '';
   const digitsToSec = d => { d = String(d || '').replace(/\D/g, '').slice(-4); if (!d) return 0; const n = d.padStart(3, '0'); return (parseInt(n.slice(0, -2), 10) || 0) * 60 + (parseInt(n.slice(-2), 10) || 0); };
@@ -238,50 +240,66 @@
   function renderStart(container, api) {
     const S = Store.state;
     const root = h('div', { class: 'wk-root wk-start' });
-    root.append(h('div', { class: 'wk-start-top' },
-      h('button', { class: 'icon-btn wk-min', type: 'button', 'aria-label': 'Indietro', onClick: () => App.goBack('home') }, ic('chevron-left', 22))));
     const sched = Store.entryOn(new Date());   // eccezione di oggi oppure piano settimanale
     const tr = sched && S.routines.find(r => r.id === sched.routineId);
-    const setsOf = r => (r.exercises || []).reduce((t, e) => t + (e.sets || 0), 0);
+    const setsOf = r => (r.exercises || []).reduce((t, e) => t + (parseInt(e.sets, 10) || 0), 0);
     const exName = id => { const e = Store.exercise(id); return e ? e.name : ''; };
+    // durata tipica: quella dell'ultima volta che hai fatto la scheda
+    const lastDur = r => { const s = S.sessions.find(x => x.routineId === r.id && x.durationSec); return s ? s.durationSec : 0; };
+    // nessuna scheda prevista oggi: si suggerisce quella che non fai da più tempo (mai fatta = prima)
+    const suggested = !tr && S.routines.length ? S.routines.slice().sort((a, b) => (lastDone(a.id) || '').localeCompare(lastDone(b.id) || ''))[0] : null;
+    const hero = tr || suggested;
 
-    root.append(h('h1', { class: 'large-title wk-start-title' }, 'Cosa alleni oggi?'));
+    // testata: chiudi (il pannello scende) · data piccola · titolo grande
+    root.append(h('div', { class: 'wk-start-top' },
+      h('button', { class: 'icon-btn glass wk-close', type: 'button', 'aria-label': 'Chiudi', onClick: () => App.goBack('home') }, ic('chevron-down', 22))));
+    root.append(h('div', { class: 'page-head wk-start-head' }, h('div', { class: 'page-head-text' },
+      h('span', { class: 'eyebrow-date' }, fmt.date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' })),
+      h('h1', { class: 'large-title' }, 'Cosa alleni oggi?'))));
 
-    if (tr) {
-      const doneToday = S.sessions.some(s => s.routineId === tr.id && Store.dayKey(s.date) === Store.dayKey());
-      const names = (tr.exercises || []).slice(0, 4).map(e => exName(e.exId)).filter(Boolean).join(' · ');
-      root.append(h('div', { class: 'hero wk-today', style: '--wk-color:' + (tr.color || 'var(--accent)') },
-        h('div', { class: 'eyebrow wk-today-kicker' }, h('span', { class: 'wk-pip' }), doneToday ? 'Oggi · già fatto' : 'Previsto oggi'),
-        h('div', { class: 'wk-today-name' }, tr.name),
-        h('div', { class: 'wk-today-meta' }, `${(tr.exercises || []).length} esercizi · ${setsOf(tr)} serie` + (sched.time ? ' · ore ' + sched.time : '')),
-        names ? h('div', { class: 'wk-today-ex' }, names) : null,
-        h('button', { class: 'btn primary block wk-today-btn', type: 'button', onClick: () => api.start(tr) }, ic('play', 18), (doneToday ? 'Rifai ' : 'Inizia ') + tr.name)));
-    }
-
-    const others = S.routines.filter(r => !tr || r.id !== tr.id);
-    if (!S.routines.length) {
+    if (hero) {
+      // Spotlight: la scheda di oggi (o quella suggerita) con l'unica azione primaria della schermata
+      const doneToday = S.sessions.some(s => s.routineId === hero.id && Store.dayKey(s.date) === Store.dayKey());
+      const names = (hero.exercises || []).map(e => exName(e.exId)).filter(Boolean);
+      const la = lastDone(hero.id), dur = lastDur(hero);
+      const eyebrow = tr ? (doneToday ? 'Oggi · già fatto' : 'In programma oggi' + (sched.time ? ' · ' + sched.time : '')) : (la ? 'Suggerita · ' + ago(la) : 'Suggerita');
+      root.append(h('div', { class: 'spot wk-today', style: '--wk-color:' + (hero.color || 'var(--accent)') },
+        h('div', { class: 'spot-eyebrow' }, ic(tr ? 'calendar-check' : 'sparkles', 15), eyebrow),
+        h('div', { class: 'spot-title wk-today-name' }, hero.name),
+        names.length ? h('div', { class: 'spot-sub wk-today-ex' }, names.slice(0, 4).join(' · ') + (names.length > 4 ? ` e altri ${names.length - 4}` : '')) : null,
+        h('div', { class: 'spot-chips' },
+          h('span', { class: 'spot-chip' }, ic('dumbbell', 14), `${names.length} ${names.length === 1 ? 'esercizio' : 'esercizi'}`),
+          h('span', { class: 'spot-chip' }, ic('layers', 14), `${setsOf(hero)} serie`),
+          dur ? h('span', { class: 'spot-chip' }, ic('clock', 14), fmt.dur(dur)) : null),
+        h('button', { class: 'btn on-spot block lg wk-today-btn', type: 'button', onClick: () => api.start(hero) }, ic('play', 18), doneToday ? 'Rifai' : 'Inizia')));
+    } else {
       root.append(h('div', { class: 'empty wk-empty' },
         h('div', { class: 'empty-icon' }, ic('dumbbell', 26)),
         h('div', { class: 'empty-title' }, 'Nessuna scheda'),
-        h('p', {}, 'Crea una scheda nel Piano oppure parti subito con un allenamento libero.'),
-        h('button', { class: 'btn secondary', type: 'button', onClick: () => App.navigate('plan') }, ic('calendar', 18), 'Vai al Piano')));
+        h('p', {}, 'Parti subito con un allenamento libero, oppure crea una scheda nel Piano.'),
+        h('button', { class: 'btn primary', type: 'button', onClick: () => api.start(null) }, ic('play', 18), 'Inizia allenamento libero'),
+        h('button', { class: 'btn ghost wk-empty-2', type: 'button', onClick: () => App.navigate('plan') }, 'Vai al Piano')));
+      container.append(root);
+      return null;
     }
-    const rows = [];
-    others.forEach(r => {
-      const la = lastDone(r.id);
-      rows.push(h('button', { class: 'list-item wk-routine', type: 'button', style: '--wk-color:' + (r.color || 'var(--accent)'), 'aria-label': 'Inizia ' + r.name, onClick: () => api.start(r) },
-        h('span', { class: 'wk-pip' }),
-        h('span', { class: 'li-main' }, h('span', { class: 'li-title wk-routine-name' }, r.name),
-          h('span', { class: 'li-sub num' }, `${(r.exercises || []).length} esercizi` + (la ? ' · ' + ago(la) : ''))),
-        h('span', { class: 'wk-routine-go' }, ic('play', 16))));
-    });
-    rows.push(h('button', { class: 'list-item wk-routine wk-free', type: 'button', onClick: () => api.start(null) },
-      h('span', { class: 'wk-free-ic' }, ic('plus', 18)),
-      h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Allenamento libero'),
-        h('span', { class: 'li-sub' }, 'Scegli gli esercizi mentre ti alleni')),
-      h('span', { class: 'li-trailing' }, ic('chevron-right', 18))));
-    if (others.length) root.append(h('h2', { class: 'section-title wk-sec' }, tr ? 'Altre schede' : 'Le tue schede'));
-    root.append(h('div', { class: 'list wk-routines' }, rows));
+
+    const others = S.routines.filter(r => r !== hero);
+    if (others.length) {
+      root.append(h('h2', { class: 'section-title' }, 'Altre schede'));
+      root.append(h('div', { class: 'list wk-routines stagger' }, others.map((r, i) => {
+        const la = lastDone(r.id), n = (r.exercises || []).length;
+        return h('button', { class: 'list-item wk-routine', type: 'button', style: `--i:${i};--wk-color:${r.color || 'var(--accent)'}`, 'aria-label': 'Inizia ' + r.name, onClick: () => api.start(r) },
+          h('span', { class: 'wk-routine-ic' }, h('span', { class: 'wk-routine-initial' }, (r.name || '?').trim().charAt(0).toUpperCase()), h('span', { class: 'wk-pip' })),
+          h('span', { class: 'li-main' }, h('span', { class: 'li-title wk-routine-name' }, r.name),
+            h('span', { class: 'li-sub num' }, `${n} ${n === 1 ? 'esercizio' : 'esercizi'} · ${setsOf(r)} serie` + (la ? ' · ' + ago(la) : ''))),
+          h('span', { class: 'wk-routine-go', 'aria-hidden': 'true' }, ic('play', 15)));
+      })));
+    }
+    // avvio libero: secondario
+    root.append(h('button', { class: 'card tap wk-free', type: 'button', onClick: () => api.start(null) },
+      h('span', { class: 'li-icon' }, ic('plus', 18)),
+      h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, 'Allenamento libero'), h('span', { class: 'li-sub' }, 'Scegli gli esercizi mentre ti alleni')),
+      h('span', { class: 'li-chev' }, ic('chevron-right', 18))));
     container.append(root);
     return null;
   }
@@ -329,10 +347,11 @@
     }
 
     // ---------- header
-    const nameEl = h('span', {}, act().name || 'Allenamento');
-    const statEl = h('span', { class: 'wk-head-stat num' });
+    const nameEl = h('span', { class: 'wk-head-nm' }, act().name || 'Allenamento');
+    const setsStat = h('span', { class: 'num' });
+    const volStat = h('span', { class: 'num' });
     const clockTxt = h('span', { class: 'wk-clock-t' }, '0:00');
-    const clockEl = h('div', { class: 'wk-clock num' }, clockTxt);
+    const clockEl = h('div', { class: 'wk-clock num', role: 'timer', 'aria-label': 'Durata allenamento' }, clockTxt);
     const barEl = h('div', { class: 'wk-prog-bar' });
     // barra in basso "Tutte le serie fatte · Termina": compare quando hai finito tutto, al posto del vecchio avviso che copriva il pulsante
     const doneSub = h('span', { class: 'wk-donebar-sub' });
@@ -341,26 +360,32 @@
       h('div', { class: 'wk-donebar-txt' }, h('span', { class: 'wk-donebar-t' }, 'Tutte le serie fatte'), doneSub),
       h('button', { class: 'btn primary sm wk-donebar-btn', type: 'button', onClick: finish }, 'Termina'));
     document.body.append(finBottom);
-    const finTop = h('button', { class: 'wk-finish', type: 'button', onClick: finish }, 'Termina');
-    // intestazione flottante di vetro: minimizza · nome + tempo · Termina (si compatta con html.scrolled)
+    const finTop = h('button', { class: 'wk-hbtn wk-finish', type: 'button', 'aria-label': 'Termina allenamento', title: 'Termina', onClick: finish }, ic('stop', 18));
+    // intestazione di vetro (come una Live Activity): minimizza · nome, tempo grande, serie e carico · termina.
+    // Scorrendo (html.scrolled) si compatta su una riga sola.
     const head = h('header', { class: 'wk-head glass' },
-      h('button', { class: 'wk-min', type: 'button', 'aria-label': 'Minimizza: l\'allenamento resta attivo', onClick: () => App.goBack('home') }, ic('chevron-down', 22)),
-      h('div', { class: 'wk-head-title' }, h('div', { class: 'wk-head-name' }, h('span', { class: 'wk-pip' }), nameEl, statEl), clockEl),
+      h('button', { class: 'wk-hbtn wk-min', type: 'button', 'aria-label': 'Minimizza: l\'allenamento resta attivo', title: 'Minimizza', onClick: () => App.goBack('home') }, ic('chevron-down', 22)),
+      h('div', { class: 'wk-head-title' },
+        h('div', { class: 'wk-head-name' }, h('span', { class: 'wk-live', 'aria-hidden': 'true' }), nameEl),
+        clockEl,
+        h('div', { class: 'wk-head-stats' }, setsStat, h('span', { class: 'wk-head-sep', 'aria-hidden': 'true' }), volStat)),
       finTop,
-      h('div', { class: 'wk-prog', role: 'progressbar', 'aria-label': 'Avanzamento serie' }, barEl));
+      h('div', { class: 'wk-prog', role: 'progressbar', 'aria-label': 'Avanzamento serie', 'aria-valuemin': '0', 'aria-valuemax': '100' }, barEl));
 
     function refreshHeader() {
       const a = act(); if (!a) return;
-      let total = 0, done = 0;
-      a.entries.forEach(e => e.sets.forEach(s => { total++; if (s.done) done++; }));
-      statEl.textContent = total ? ` · ${done}/${total}` : '';
-      barEl.style.width = (total ? done / total * 100 : 0) + '%';
+      let total = 0, done = 0, vol = 0;
+      a.entries.forEach(e => e.sets.forEach(s => { total++; if (s.done) { done++; if (s.type !== 'warmup') vol += (s.weight || 0) * (s.reps || 0); } }));
+      setsStat.textContent = `${done}/${total} serie`;
+      volStat.textContent = volTxt(vol);
+      barEl.style.transform = `scaleX(${total ? done / total : 0})`;
       barEl.parentNode.setAttribute('aria-valuenow', String(total ? Math.round(done / total * 100) : 0));
       const all = total > 0 && done === total;
       const nEx = a.entries.filter(e => e.sets.length).length;
       doneSub.textContent = `${nEx} ${nEx === 1 ? 'esercizio' : 'esercizi'} · ${total} serie`;
       finBottom.classList.toggle('show', all);
       finTop.classList.toggle('ready', all);
+      a.entries.forEach(updateSummary);
       document.body.classList.toggle('wk-all-done', all);
       return { total, done };
     }
@@ -371,7 +396,7 @@
 
     // ---------- righe serie
     /** badge "Nuovo record": coppa lineare in accento (salta dentro solo quando la serie è appena spuntata) */
-    const prBadge = () => h('span', { class: 'wk-pr-badge' }, h('span', { class: 'wk-pr-cup', 'aria-hidden': 'true' }, ic('trophy', 14)), 'Nuovo record');
+    const prBadge = () => h('span', { class: 'wk-pr-badge' }, h('span', { class: 'wk-pr-cup', 'aria-hidden': 'true' }, ic('medal', 12)), 'Nuovo record');
     function refreshRow(entry, set, pop, prs) {
       const r = refs.get(set); if (!r) return;
       prs = prs || prInfo(entry);
@@ -418,8 +443,11 @@
     function updateSummary(entry) {
       const r = cardRefs.get(entry); if (!r) return;
       const done = entry.sets.filter(s => s.done).length, comp = isComplete(entry);
-      r.count.replaceChildren(...(comp ? [ic('check', 14)] : []), `${done}/${entry.sets.length}`);
+      r.countTxt.textContent = `${done}/${entry.sets.length}`;
+      r.count.setAttribute('aria-label', `${done} serie fatte su ${entry.sets.length}`);
+      r.ringFg.style.strokeDashoffset = String(RING_C * (1 - (entry.sets.length ? done / entry.sets.length : 0)));
       r.card.classList.toggle('complete', comp);
+      r.card.classList.toggle('current', !comp && entry === currentEntry());
     }
     function changed(entry) { Store.save('active'); refreshEntry(entry); refreshHeader(); }
 
@@ -602,7 +630,11 @@
       const ex = Store.exercise(entry.exId);
       const open = isOpen(entry);
       const setsEl = h('div', { class: 'wk-sets' }, entry.sets.map(s => buildRow(entry, s)));
-      const count = h('span', { class: 'wk-ex-count num' });
+      // avanzamento dell'esercizio: anellino a gradiente con "2/4" accanto (spunta quando è finito)
+      const ringSvg = h('span', { class: 'wk-ring', 'aria-hidden': 'true', html:
+        `<svg viewBox="0 0 28 28"><circle class="wk-ring-bg" cx="14" cy="14" r="${RING_R}"/><circle class="wk-ring-fg" cx="14" cy="14" r="${RING_R}" transform="rotate(-90 14 14)" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}"/></svg><span class="wk-ring-ok">${icon('check', 12)}</span>` });
+      const countTxt = h('span', { class: 'wk-ex-count-t num' });
+      const count = h('span', { class: 'wk-ex-count', role: 'img' }, ringSvg, countTxt);
       const deleting = delMode.has(entry);
       const delBtn = h('button', {
         class: 'wk-del-mode', type: 'button', 'aria-pressed': deleting ? 'true' : 'false', disabled: !entry.sets.length && !deleting,
@@ -613,7 +645,7 @@
         onClick: () => setOpen(entry, !openMap.get(entry)),
         onKeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); setOpen(entry, !openMap.get(entry)); } }
       },
-        h('span', { class: 'wk-ex-ic' }, ic(App.exIconName(ex), 20)),
+        h('span', { class: 'wk-ex-ic', html: App.exIcon(ex, 22) }),
         h('div', { class: 'wk-ex-title' },
           h('div', { class: 'wk-ex-name' }, ex.name),
           h('div', { class: 'wk-ex-sub' }, h('span', {}, [ex.equipment, ex.muscle].filter(Boolean).join(' · ')), entry.timed ? h('span', { class: 'wk-tag-time' }, ic('clock', 12), 'A tempo') : null)),
@@ -630,7 +662,7 @@
       body.inert = !open;
       const card = h('div', { class: 'wk-ex' + (open ? ' open' : '') + (deleting ? ' deleting' : '') }, head, body);
       cards.set(entry, card);
-      cardRefs.set(entry, { card, head, body, count });
+      cardRefs.set(entry, { card, head, body, count, countTxt, ringFg: ringSvg.querySelector('.wk-ring-fg') });
       const prs = prInfo(entry);
       entry.sets.forEach(s => refreshRow(entry, s, false, prs));
       updateSummary(entry);
@@ -783,14 +815,20 @@
       const es = act().entries;
       listEl.replaceChildren(...(es.length ? es.map(buildCard) : [h('div', { class: 'empty wk-empty' },
         h('div', { class: 'empty-icon' }, ic('dumbbell', 26)), h('div', { class: 'empty-title' }, 'Nessun esercizio'),
-        h('p', {}, 'Aggiungi il primo esercizio per iniziare.'))]));
+        h('p', {}, 'Aggiungi il primo esercizio per iniziare.'),
+        h('button', { class: 'btn primary', type: 'button', onClick: addExercises }, ic('plus', 18), 'Aggiungi esercizio'))]));
       window.scrollTo(0, y);
     }
 
-    const root = h('div', { class: 'wk-root wk-active', style: '--wk-color:' + (routineColor() || 'var(--accent)') },
-      head, listEl,
-      h('button', { class: 'btn secondary block wk-add-ex', type: 'button', onClick: addExercises }, ic('plus', 18), 'Aggiungi esercizio'),
-      h('button', { class: 'btn ghost wk-more', type: 'button', onClick: headerMenu }, ic('dots', 18), 'Altre opzioni'));
+    // gradiente del marchio per gli anellini (un solo <defs> per la vista)
+    const defs = h('span', { class: 'wk-defs', 'aria-hidden': 'true', html: '<svg width="0" height="0" focusable="false"><defs><linearGradient id="wk-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="wk-st-a"/><stop offset="1" class="wk-st-b"/></linearGradient></defs></svg>' });
+    const root = h('div', { class: 'wk-root wk-active wk-enter', style: '--wk-color:' + (routineColor() || 'var(--accent)') },
+      defs, head, listEl,
+      h('div', { class: 'wk-foot' },
+        h('button', { class: 'btn secondary block wk-add-ex', type: 'button', onClick: addExercises }, ic('plus', 18), 'Aggiungi esercizio'),
+        h('button', { class: 'btn ghost wk-more', type: 'button', onClick: headerMenu }, ic('dots', 18), 'Altre opzioni')));
+    // l'ingresso a cascata delle card vale solo all'apertura (non quando una card viene ricostruita)
+    setTimeout(() => root.classList.remove('wk-enter'), 1200);
     function routineColor() { const r = act().routineId && Store.state.routines.find(x => x.id === act().routineId); return r && r.color; }
     container.append(root);
     renderList(); refreshHeader(); tickClock();
@@ -805,6 +843,19 @@
         wl = s; s.addEventListener('release', () => { if (wl === s) wl = null; });
       } catch (e) { }
     }
+    // intestazione compatta: scatta quando il contenuto è già passato sotto il vetro (altezza + margine restano costanti,
+    // quindi la pagina non salta). Isteresi per non tremolare vicino alla soglia.
+    let compact = false, cRaf = 0;
+    const onScroll = () => {
+      if (cRaf) return;
+      cRaf = requestAnimationFrame(() => {
+        cRaf = 0;
+        const y = window.scrollY, nx = compact ? y > 36 : y > 72;
+        if (nx !== compact) { compact = nx; head.classList.toggle('compact', nx); }
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
     const onVis = () => { if (document.visibilityState === 'visible') { tickClock(); lock(); } };
     document.addEventListener('visibilitychange', onVis);
     lock();
@@ -813,24 +864,21 @@
       alive = false; clearInterval(clockId);
       finBottom.remove(); document.body.classList.remove('wk-all-done');
       document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('scroll', onScroll); if (cRaf) cancelAnimationFrame(cRaf);
       if (wl) { try { wl.release(); } catch (e) { } wl = null; }
       api.addExercises = null;
     };
   }
 
   // ================================================================ RIEPILOGO
-  /** count-up del numero (easeOut cubico); con reduced-motion mostra subito il valore finale */
-  function countUp(el, to, render, ms, delay) {
-    el.textContent = render(reduceMotion() ? to : 0);
-    if (reduceMotion() || !to) { el.textContent = render(to); return; }
-    const t0 = performance.now() + (delay || 0);
-    const step = now => {
+  /** count-up del numero (App.countUp di app.js, con un piccolo ritardo per la cascata); con reduced-motion subito il valore finale */
+  function countUp(el, to, format, dur, delay) {
+    el.textContent = format(reduceMotion() ? to : 0);
+    const run = () => {
       if (!el.isConnected) return;
-      const p = Math.max(0, Math.min(1, (now - t0) / (ms || 800)));
-      el.textContent = render(Math.round(to * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) requestAnimationFrame(step);
+      if (App.countUp) App.countUp(el, to, { dur, format: v => format(Math.round(v)) }); else el.textContent = format(to);
     };
-    requestAnimationFrame(step);
+    if (reduceMotion()) el.textContent = format(to); else setTimeout(run, delay || 0);
   }
 
   function renderSummary(container, data, api) {
@@ -846,103 +894,132 @@
     // allenamento a corpo libero (nessun peso): al posto del carico totale si mostrano le ripetizioni
     const bwOnly = !(s.volume > 0);
     const volTo = bwOnly ? s.entries.reduce((t, e) => t + e.sets.filter(x => x.type !== 'warmup').reduce((u, x) => u + (x.reps || 0), 0), 0) : Math.round(wDisp(s.volume));
-
-    const stat = (label, unitTxt, extra) => {
-      const n = h('span', { class: 'big-num wk-bn num' });
-      return { n, el: h('div', { class: 'wk-bigrow' },
-        h('div', { class: 'wk-bigrow-main' }, h('div', { class: 'wk-bigrow-lab' }, label), h('div', { class: 'wk-bigrow-val' }, n, unitTxt ? h('small', {}, unitTxt) : null)),
-        extra || null) };
-    };
-    let deltaEl = null;
-    if (data.prevVol && s.volume) {
-      const pct = Math.round((s.volume - data.prevVol) / data.prevVol * 100);
-      deltaEl = h('div', { class: 'wk-delta-wrap' },
-        h('span', { class: 'delta ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : '') }, ic(pct < 0 ? 'arrow-down' : 'arrow-up', 13), (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct) + '%'),
-        h('span', { class: 'wk-delta-cap' }, 'vs ultima volta'));
-    }
-    const sDur = stat('Durata', durUnit), sVol = stat(bwOnly ? 'Ripetizioni' : 'Carico totale', bwOnly ? '' : unit(), deltaEl), sSets = stat('Serie', '');
-
-    // hero: carico totale in grande (con variazione), sotto durata e serie affiancate
-    root.append(h('div', { class: 'hero wk-hero' },
-      h('div', { class: 'wk-hero-top' },
-        h('span', { class: 'wk-hero-badge' }, ic('check', 22)),
-        h('div', { class: 'wk-hero-txt' },
-          h('h1', { class: 'wk-hero-title' }, data.fromHistory ? 'Com\'è andata' : 'Allenamento completato'),
-          h('div', { class: 'wk-hero-sub' }, s.name + ' · ' + fmt.date(s.date, { weekday: 'long', day: 'numeric', month: 'long' })))),
-      h('div', { class: 'wk-hero-stats' }, sVol.el, h('div', { class: 'wk-hero-pair' }, sDur.el, sSets.el))));
-
     const cmp = data.compare || [];
     const pctTxt = p => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p) + '%';
+
+    // ---------- Spotlight: la celebrazione (sobria) con i tre numeri che salgono
+    const stat = (label, unitTxt) => {
+      const n = h('span', { class: 'wk-hs-n num' });
+      return { n, el: h('div', { class: 'wk-hs' }, h('div', { class: 'wk-hs-val' }, n, unitTxt ? h('small', {}, unitTxt) : null), h('div', { class: 'wk-hs-lab' }, label)) };
+    };
+    const sDur = stat('Durata', durUnit), sVol = stat(bwOnly ? 'Ripetizioni' : 'Carico', bwOnly ? '' : unit()), sSets = stat('Serie', '');
+    const chips = [];
+    if (data.prevVol && s.volume) {
+      const pct = Math.round((s.volume - data.prevVol) / data.prevVol * 100);
+      chips.push(h('span', { class: 'spot-chip' }, ic(pct < 0 ? 'trending-down' : 'trending-up', 14), (pct === 0 ? 'Carico uguale' : pctTxt(pct) + ' di carico') + ' vs ultima volta'));
+    }
+    if (data.prList.length) chips.push(h('span', { class: 'spot-chip' }, ic('medal', 14), data.prList.length === 1 ? '1 nuovo record' : data.prList.length + ' nuovi record'));
+    root.append(h('div', { class: 'spot wk-hero' },
+      h('span', { class: 'wk-shine', 'aria-hidden': 'true' }),
+      h('div', { class: 'wk-hero-top' },
+        h('span', { class: 'wk-hero-badge', 'aria-hidden': 'true' }, ic(data.prList.length ? 'medal' : 'check', 22)),
+        h('div', { class: 'spot-eyebrow' }, data.fromHistory ? 'Com\'è andata' : 'Allenamento completato')),
+      h('h1', { class: 'spot-title wk-hero-title' }, s.name),
+      h('div', { class: 'spot-sub wk-hero-sub' }, fmt.date(s.date, { weekday: 'long', day: 'numeric', month: 'long' })),
+      h('div', { class: 'wk-hero-stats' }, sDur.el, sVol.el, sSets.el),
+      chips.length ? h('div', { class: 'spot-chips' }, chips) : null));
+
+    // ---------- record con medaglia
+    if (data.prList.length) {
+      root.append(h('h2', { class: 'section-title' }, 'Record'));
+      root.append(h('div', { class: 'list wk-recs stagger' }, data.prList.map((p, i) => {
+        const ex = Store.exercise(p.exId), c = cmp.find(x => x.exId === p.exId);
+        let sub;
+        if (c && c.work.t) sub = 'Serie più lunga ' + fmt.time(c.sets.filter(x => x.type !== 'warmup').reduce((m, x) => Math.max(m, x.sec || 0), 0));
+        else if (p.weight) sub = setLabel({ weight: p.weight, reps: p.reps }, true) + (p.e1rm ? ' · forza stimata ' + fmt.num(wDisp(p.e1rm), 1) + ' ' + unit() : '');
+        else sub = (p.reps || 0) + ' ripetizioni';
+        const gain = c && c.prevRecE1 > 0 && p.e1rm ? Math.round((p.e1rm - c.prevRecE1) / c.prevRecE1 * 100) : null;
+        return h('div', { class: 'list-item wk-rec', style: '--i:' + i },
+          h('span', { class: 'li-icon solid wk-medal' }, ic('medal', 18)),
+          h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, ex.name), h('span', { class: 'li-sub num' }, sub)),
+          gain ? h('span', { class: 'delta up' }, pctTxt(gain)) : null);
+      })));
+    }
+
     const workTxt = w => w.t ? fmt.time(w.v) : w.bw ? w.v + ' rip.' : fmt.num(wDisp(w.v), 0) + ' ' + unit();
     const setTxt = s => setLabel(s, false);
     if (cmp.length) {
-      // riga riassuntiva: quanti esercizi sono migliorati / uguali / peggiorati e quanti record
+      // riga riassuntiva: quanti esercizi sono migliorati / uguali / peggiorati
       const up = cmp.filter(c => c.pct > 0).length, same = cmp.filter(c => c.pct === 0).length, down = cmp.filter(c => c.pct < 0).length, firsts = cmp.filter(c => c.pct === null).length;
-      const vcol = (cls, icn, n, lab) => h('div', { class: 'wk-vcol ' + cls }, h('span', { class: 'wk-vic' }, ic(icn, 18)), h('span', { class: 'wk-vnum num' }, String(n)), h('span', { class: 'wk-vlab' }, lab));
-      root.append(h('div', { class: 'card wk-verdict' },
-        vcol('up', 'arrow-up', up, 'Migliorati'), vcol('same', 'minus', same, 'Uguali'), vcol('down', 'arrow-down', down, 'Peggiorati'), vcol('rec', 'trophy', data.prList.length, 'Record')));
-      if (firsts === cmp.length) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Primo allenamento con questi esercizi: dalla prossima volta vedrai qui il confronto in percentuale e i record.'));
+      root.append(h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Rispetto all\'ultima volta')));
+      if (firsts === cmp.length) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Primo allenamento con questi esercizi: dalla prossima volta vedrai qui il confronto e i record.'));
+      else {
+        const vcol = (cls, icn, n, lab) => h('div', { class: 'wk-vcol ' + cls }, h('span', { class: 'wk-vic' }, ic(icn, 16)), h('span', { class: 'wk-vnum num' }, String(n)), h('span', { class: 'wk-vlab' }, lab));
+        root.append(h('div', { class: 'card wk-verdict' },
+          vcol('up', 'arrow-up', up, 'Migliorati'), vcol('same', 'minus', same, 'Uguali'), vcol('down', 'arrow-down', down, 'Peggiorati')));
+      }
 
       const hasMap = !!(window.BodyMap && BodyMap.card && s.entries.length);
       let bm = null, sel = null; const rowEls = [];
       // tocco su un esercizio: la sagoma qui sotto mostra solo i muscoli di quell'esercizio (di nuovo: tutto l'allenamento)
-      const pick = (id) => { sel = sel === id ? null : id; rowEls.forEach(([k, r]) => r.classList.toggle('picked', k === sel)); if (bm) { bm.setFilter(sel); bm.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
-      root.append(h('h2', { class: 'section-title wk-sec' }, 'Esercizio per esercizio'));
-      if (hasMap) root.append(h('p', { class: 'wk-note' }, ic('info', 15), 'Tocca un esercizio per vedere quali muscoli ha lavorato.'));
+      const pick = (id) => { sel = sel === id ? null : id; rowEls.forEach(([k, r]) => r.classList.toggle('picked', k === sel)); if (bm) { bm.setFilter(sel); bm.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' }); } };
+      root.append(h('h2', { class: 'section-title' }, 'Esercizio per esercizio'));
+      if (hasMap) root.append(h('p', { class: 'wk-note wk-note-top' }, ic('info', 15), 'Tocca un esercizio per vedere quali muscoli ha lavorato.'));
       root.append(h('div', { class: 'wk-exlist' }, cmp.map((c, i) => {
         const ex = Store.exercise(c.exId), normal = c.sets.filter(x => x.type !== 'warmup');
         const chip = c.pct === null
           ? h('span', { class: 'delta' }, c.first ? 'Nuovo' : '—')
-          : h('span', { class: 'delta ' + (c.pct > 0 ? 'up' : c.pct < 0 ? 'down' : '') }, c.pct !== 0 ? ic(c.pct > 0 ? 'arrow-up' : 'arrow-down', 13) : null, c.pct === 0 ? 'Uguale' : pctTxt(c.pct));
+          : h('span', { class: 'delta ' + (c.pct > 0 ? 'up' : c.pct < 0 ? 'down' : '') }, c.pct !== 0 ? ic(c.pct > 0 ? 'arrow-up' : 'arrow-down', 12) : null, c.pct === 0 ? 'Uguale' : pctTxt(c.pct));
         const foot = [];
         if (c.prevWork) foot.push(h('span', {}, 'Volta scorsa ' + workTxt(c.prevWork) + (c.lastDate ? ' · ' + fmt.date(c.lastDate, { day: 'numeric', month: 'short' }) : '')));
         if (!c.pr && c.pctStrength !== null && !c.work.bw) foot.push(h('span', { class: c.pctStrength > 0 ? 'up' : c.pctStrength < 0 ? 'down' : '' }, 'Forza stimata ' + fmt.num(wDisp(c.e1), 1) + ' ' + unit() + ' (' + (c.pctStrength === 0 ? 'invariata' : pctTxt(c.pctStrength)) + ')'));
-        const row = h('div', { class: 'card wk-exrow' + (hasMap ? ' pickable' : '') + (c.pr ? ' rec' : ''), style: `animation-delay:${.3 + i * .05}s`,
+        const row = h('div', { class: 'card wk-exrow rv' + (hasMap ? ' pickable' : '') + (c.pr ? ' rec' : ''),
           role: hasMap ? 'button' : null, tabindex: hasMap ? '0' : null,
           onClick: hasMap ? () => pick(c.exId) : null, onKeydown: hasMap ? ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(c.exId); } } : null },
           h('div', { class: 'wk-exrow-top' },
-            h('span', { class: 'wk-sq' + (c.pr ? ' wk-sq-acc' : '') }, ic(c.pr ? 'trophy' : App.exIconName(ex), 20)),
-            h('span', { class: 'wk-exrow-main' }, h('span', { class: 'wk-exrow-name' }, ex.name), h('span', { class: 'wk-exrow-sub' }, normal.length + (normal.length === 1 ? ' serie · ' : ' serie · ') + workTxt(c.work))),
+            h('span', { class: 'wk-sq', html: App.exIcon(ex, 20) }),
+            h('span', { class: 'wk-exrow-main' },
+              h('span', { class: 'wk-exrow-name' }, ex.name, c.pr ? h('span', { class: 'wk-exrow-medal', title: 'Nuovo record', 'aria-label': 'Nuovo record' }, ic('medal', 14)) : null),
+              h('span', { class: 'wk-exrow-sub' }, normal.length + ' serie · ' + workTxt(c.work))),
             chip),
           h('div', { class: 'wk-setchips' }, c.sets.map(s => h('span', { class: 'wk-setchip num' + (s.type === 'warmup' ? ' warm' : '') }, (s.type === 'warmup' ? 'R · ' : '') + setTxt(s)))),
-          c.pr ? h('div', { class: 'wk-rec-line' }, ic('trophy', 15), h('span', {}, 'Nuovo record' + (c.pr.e1rm && !c.work.bw ? ' · Forza stimata ' + fmt.num(wDisp(c.pr.e1rm), 1) + ' ' + unit() + (c.prevRecE1 > 0 ? ' (' + pctTxt(Math.round((c.pr.e1rm - c.prevRecE1) / c.prevRecE1 * 100)) + ' sul record precedente)' : '') : ''))) : null,
           foot.length ? h('div', { class: 'wk-exrow-foot' }, foot) : null);
         rowEls.push([c.exId, row]); return row;
       })));
       // sagoma del corpo, fronte e retro: muscoli che hanno lavorato di più, di meno o per niente
-      if (hasMap) { bm = BodyMap.card(s.entries); root.append(bm); }
+      if (hasMap) { bm = BodyMap.card(s.entries); bm.classList.add('rv'); root.append(bm); }
     }
+
+    // Dopo l'eliminazione si esce dal riepilogo. Attenzione: la sheet di conferma, chiudendosi, toglie la SUA voce dalla
+    // history con un history.back() differito (App.pushBack). Se App.goBack() partisse subito, il suo history.back()
+    // consumerebbe proprio quella voce (stesso indirizzo: nessun cambio di pagina) e il riepilogo resterebbe aperto.
+    // Quindi si aspetta che la voce della sheet sia sparita (e che la sheet abbia finito di chiudersi), poi si torna indietro.
+    const leaveAfterDelete = msg => {
+      const t0 = Date.now(), hash = location.hash;
+      const sheetEntry = () => !!(history.state && history.state.gfBack);
+      const go = () => {
+        if (location.hash !== hash) return;                                 // si è già usciti (es. tasto Indietro)
+        if (sheetEntry() && Date.now() - t0 < 1200) { setTimeout(go, 40); return; }
+        App.goBack('home');
+        App.toast(msg);
+        // rete di sicurezza: se per qualche motivo si è ancora sul riepilogo eliminato, si va alla Home
+        setTimeout(() => { if (location.hash === hash) App.navigate('home'); }, 700);
+      };
+      setTimeout(go, 320);
+    };
+    const actions = h('div', { class: 'wk-sum-actions' });
     if (data.fromHistory) {
       // riepilogo riaperto dallo storico: "Chiudi" torna dov'eri; l'eliminazione (prima nella vecchia scheda) sta qui
-      const back = () => App.goBack('home');
-      root.append(h('button', { class: 'btn primary block lg wk-done-btn', type: 'button', onClick: back }, 'Chiudi'));
-      // Dopo l'eliminazione si esce dal riepilogo. Attenzione: la sheet di conferma, chiudendosi, toglie la SUA voce dalla
-      // history con un history.back() differito (App.pushBack). Se App.goBack() partisse subito, il suo history.back()
-      // consumerebbe proprio quella voce (stesso indirizzo: nessun cambio di pagina) e il riepilogo resterebbe aperto.
-      // Quindi si aspetta che la voce della sheet sia sparita (e che la sheet abbia finito di chiudersi), poi si torna indietro.
-      const leaveAfterDelete = () => {
-        const t0 = Date.now(), hash = location.hash;
-        const sheetEntry = () => !!(history.state && history.state.gfBack);
-        const go = () => {
-          if (location.hash !== hash) return;                                 // si è già usciti (es. tasto Indietro)
-          if (sheetEntry() && Date.now() - t0 < 1200) { setTimeout(go, 40); return; }
-          App.goBack('home');
-          App.toast('Allenamento eliminato');
-          // rete di sicurezza: se per qualche motivo si è ancora sul riepilogo eliminato, si va alla Home
-          setTimeout(() => { if (location.hash === hash) App.navigate('home'); }, 700);
-        };
-        setTimeout(go, 320);
-      };
-      root.append(h('button', { class: 'btn ghost danger wk-more', type: 'button', onClick: () => {
+      actions.append(h('button', { class: 'btn primary block lg wk-done-btn', type: 'button', onClick: () => App.goBack('home') }, 'Chiudi'));
+      actions.append(h('button', { class: 'btn ghost danger wk-more', type: 'button', onClick: () => {
         App.confirm({ title: 'Eliminare l\'allenamento?', message: 'Verrà rimosso dallo storico e dai grafici. L\'operazione non si può annullare.', confirmLabel: 'Elimina', danger: true })
-          .then(ok => { if (!ok || !Store.state.sessions.some(x => x.id === s.id)) return; Store.deleteSession(s.id); App.haptic(12); leaveAfterDelete(); });
+          .then(ok => { if (!ok || !Store.state.sessions.some(x => x.id === s.id)) return; Store.deleteSession(s.id); App.haptic(12); leaveAfterDelete('Allenamento eliminato'); });
       } }, ic('trash', 18), 'Elimina allenamento'));
-    } else root.append(h('button', { class: 'btn primary block lg wk-done-btn', type: 'button', onClick: () => App.navigate('home') }, 'Fatto'));
+    } else {
+      // appena finito: la sessione è già salvata. "Salva" chiude; "Scarta" la toglie dallo storico (con conferma)
+      actions.append(h('button', { class: 'btn primary block lg wk-done-btn', type: 'button', onClick: () => App.navigate('home') }, ic('check', 20), 'Salva'));
+      actions.append(h('button', { class: 'btn ghost danger wk-more', type: 'button', onClick: () => {
+        App.confirm({ title: 'Scartare l\'allenamento?', message: 'Non verrà salvato nello storico né nei grafici.', confirmLabel: 'Scarta', danger: true })
+          .then(ok => { if (!ok || !Store.state.sessions.some(x => x.id === s.id)) return; Store.deleteSession(s.id); App.haptic(12); leaveAfterDelete('Allenamento scartato'); });
+      } }, 'Scarta allenamento'));
+    }
+    root.append(actions);
     container.append(root);
     const fmtV = v => fmt.num(v, 0);
-    countUp(sDur.n, durTo, durRender, 800, 120);
-    countUp(sVol.n, volTo, fmtV, 1000, 220);
-    countUp(sSets.n, nSets, v => String(v), 700, 320);
+    if (fmtV(volTo).length >= 6) sVol.el.classList.add('long');   // es. "12.450": carattere un po' più piccolo
+    countUp(sDur.n, durTo, durRender, 900, 260);
+    countUp(sVol.n, volTo, fmtV, 1200, 340);
+    countUp(sSets.n, nSets, v => String(v), 800, 420);
     return null;
   }
 })();

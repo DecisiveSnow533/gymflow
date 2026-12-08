@@ -1,8 +1,10 @@
-/* GymFlow — vista Progressi v4 "Glass minimal" (prefisso prog-, stile del sito).
-   Tab (.segmented, si fa di vetro quando la pagina scorre): Panoramica · Esercizi · Storico.
-   Panoramica: UN grafico principale (numero grande con count-up + delta, periodo 1S/1M/3M/Tutto, metrica Carico/Allenamenti/Tempo),
-   tessere monocromatiche con sparkline, record, serie per muscolo, giorni di allenamento, peso corporeo. Ogni grafico una sola volta.
-   Solo componenti di core.css (.hero .card .list .section-head .big-num .delta .pills .segmented .btn .empty) + accento e neutri.
+/* GymFlow — vista Progressi · stile v8 "Liquid" (versione 5.0, prefisso prog-).
+   Testata: data + titolo grande (ripreso dalla #topbar), barra delle sezioni che resta in alto (vetro solo quando galleggia).
+   Panoramica: UNA Spotlight col riepilogo del periodo (numero grande con count-up, delta, grafico bianco con scrub, metrica),
+   due tessere (Serie, Record) che aprono un foglio a barre, Record, Muscoli (sagoma a opacità d'accento), Costanza (anello +
+   calendario), Peso corporeo. Ogni grafico compare UNA sola volta (funzione da non rompere).
+   Esercizi: ricerca, elenco con mini andamento, dettaglio con Spotlight, migliori serie e ultime volte.
+   Storico: allenamenti per mese; il tocco apre il riepilogo (eliminazione con uscita automatica, in workout.js).
    Espone anche window.GFProgress (usato dalla Home). */
 (function () {
   const h = App.h, fmt = App.fmt;
@@ -42,11 +44,11 @@
 
   // ---------- piccoli componenti ----------
   const ic = (n, s) => h('span', { class: 'prog-i', 'aria-hidden': 'true', html: App.icon(n, s || 20) });
-  /** etichetta "Record"/"Nuovo": accent-soft, trofeo lineare */
-  const tag = label => h('span', { class: 'badge accent prog-tag' }, ic('trophy', 13), label);
-  /** sezione: .section-head (titolo + extra a destra) e contenuto */
+  /** etichetta "Record": accento tenue, trofeo lineare */
+  const tag = label => h('span', { class: 'badge accent prog-tag' }, ic('trophy', 12), label);
+  /** sezione: .section-head (titolo + extra a destra) e contenuto. Entra scorrendo (.rv). */
   function sect(title, extra, ...kids) {
-    return h('section', { class: 'prog-sect' },
+    return h('section', { class: 'prog-sect rv' },
       h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, title), extra || null),
       ...kids);
   }
@@ -54,17 +56,18 @@
   /** rende "cliccabile" (tocco + Invio/Spazio) un elemento non-button */
   function tappable(el, fn) {
     el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
+    el.classList.add('tap');
     el.addEventListener('click', fn);
     el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
     return el;
   }
 
-  /** anima un numero (count-up easeOut). render(v) → html. Riparte dal valore mostrato in precedenza. */
+  /** anima un numero (count-up, uscita morbida). render(v) → html (con <small> per l'unità). Riparte dal valore mostrato. */
   function countUp(el, to, render, animate, dur) {
     cancelAnimationFrame(el._raf);
     const from = el._cu == null ? 0 : el._cu;
     if (animate === false || reduced() || from === to) { el.innerHTML = render(to); el._cu = to; return; }
-    const t0 = performance.now(), D = dur || 900;
+    const t0 = performance.now(), D = dur || 950;
     el.innerHTML = render(from);
     const step = now => {
       const p = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - p, 4), v = from + (to - from) * e;
@@ -74,23 +77,23 @@
     };
     el._raf = requestAnimationFrame(step);
   }
-  /** chip % rispetto al periodo precedente (verde/rosso solo qui, in piccolo) */
-  function deltaPct(cur, prev) {
+  /** variazione % rispetto al periodo precedente. onSpot: capsula di vetro chiara (dentro la Spotlight) */
+  function deltaPct(cur, prev, onSpot) {
     if (prev == null || (!prev && !cur)) return null;
-    let cls = 'delta', txt, arrow = null;
-    if (!prev) { cls += ' up'; txt = 'Nuovo'; arrow = 'arrow-up'; }
+    let mood = '', txt, arrow = null;
+    if (!prev) { mood = 'up'; txt = 'Nuovo'; arrow = 'arrow-up'; }
     else {
       const r = Math.round((cur - prev) / prev * 100);
-      if (r === 0) txt = '0%';
-      else { cls += r > 0 ? ' up' : ' down'; txt = (r > 0 ? '+' : '−') + Math.abs(r) + '%'; arrow = r > 0 ? 'arrow-up' : 'arrow-down'; }
+      if (r === 0) txt = 'Uguale';
+      else { mood = r > 0 ? 'up' : 'down'; txt = (r > 0 ? '+' : '−') + Math.abs(r) + '%'; arrow = r > 0 ? 'arrow-up' : 'arrow-down'; }
     }
-    return h('span', { class: cls }, arrow ? h('span', { class: 'prog-i', html: App.icon(arrow, 12) }) : null, txt);
+    return h('span', { class: onSpot ? 'spot-chip prog-dchip' : 'delta ' + mood }, arrow ? ic(arrow, onSpot ? 13 : 12) : null, txt);
   }
-  /** chip variazione assoluta (neutro: per il peso non esiste "meglio" o "peggio") */
+  /** variazione assoluta (neutra: per il peso non esiste "meglio" o "peggio") */
   function deltaAbs(d, unit) {
     if (d == null) return null;
     const flat = Math.abs(d) < 0.05;
-    return h('span', { class: 'delta' }, flat ? null : h('span', { class: 'prog-i', html: App.icon(d > 0 ? 'arrow-up' : 'arrow-down', 12) }), flat ? 'Stabile' : `${d > 0 ? '+' : '−'}${num(Math.abs(d), 1)} ${unit}`);
+    return h('span', { class: 'delta' }, flat ? null : ic(d > 0 ? 'arrow-up' : 'arrow-down', 12), flat ? 'Stabile' : `${d > 0 ? '+' : '−'}${num(Math.abs(d), 1)} ${unit}`);
   }
   const plain = html => String(html).replace('<small>', ' ').replace('</small>', '');
 
@@ -99,17 +102,20 @@
     return (r && r.color) || 'var(--fg-3)';
   }
 
-  /** riga di un allenamento (Storico, e disponibile alla Home): pallino della scheda, nome, data · durata, carico */
+  /** riga di un allenamento: data in un blocchetto, nome (pallino della scheda), durata · serie, carico */
   function sessionRow(s, onTap) {
-    const pr = s.prs && s.prs.length;
+    const pr = s.prs && s.prs.length, d = new Date(s.date), n = sessionSetCount(s);
     const row = h('div', { class: 'list-item prog-srow' },
+      h('div', { class: 'prog-dblock', 'aria-hidden': 'true' },
+        h('span', { class: 'prog-dblock-wd' }, fmt.date(d, { weekday: 'short' }).replace('.', '')),
+        h('span', { class: 'prog-dblock-d' }, String(d.getDate()))),
       h('div', { class: 'li-main' },
         h('div', { class: 'li-title prog-srow-title' },
           h('i', { class: 'prog-dot', 'aria-hidden': 'true', style: { background: routineColor(s) } }),
           h('span', { class: 'prog-name' }, s.name || 'Allenamento'),
           pr ? tag('Record') : null),
-        h('div', { class: 'li-sub' }, `${relDate(s.date)} · ${fmt.dur(s.durationSec || 0)}`)),
-      h('div', { class: 'li-trailing' }, h('span', { class: 'prog-val' }, vol(sessionVol(s))), h('span', { class: 'prog-i', html: App.icon('chevron-right', 18) })));
+        h('div', { class: 'li-sub prog-srow-sub' }, `${fmt.dur(s.durationSec || 0)} · ${n} serie`)),
+      h('div', { class: 'li-trailing' }, h('span', { class: 'prog-val' }, vol(sessionVol(s))), h('span', { class: 'li-chev', html: App.icon('chevron-right', 18) })));
     return tappable(row, () => (onTap || sessionSheet)(s));
   }
 
@@ -120,15 +126,44 @@
     opts = opts || {};
     const bare = opts.actions === false;
     return h('div', { class: 'empty prog-empty' },
-      h('div', { class: 'empty-icon', html: App.icon(opts.icon || 'chart', 26) }),
-      h('div', { class: 'empty-title' }, opts.title || 'Ancora niente da mostrare'),
-      h('p', {}, opts.text || 'Il tuo primo allenamento stabilirà i tuoi primi record. Vuoi dare un\'occhiata con dei dati di esempio?'),
+      h('div', { class: 'empty-icon', html: App.icon(opts.icon || 'trending-up', 26) }),
+      h('div', { class: 'empty-title' }, opts.title || 'I tuoi progressi partono da qui'),
+      h('p', {}, opts.text || 'Completa il primo allenamento: qui vedrai carichi, record e costanza crescere settimana dopo settimana.'),
       bare ? null : h('div', { class: 'prog-empty-actions' },
         h('button', { class: 'btn primary', type: 'button', onClick: () => App.navigate('workout') }, ic('play', 18), h('span', {}, 'Inizia un allenamento')),
-        window.GF_DEMO ? h('button', { class: 'btn ghost', type: 'button', onClick: () => { GF_DEMO.load(); App.toast('Dati demo caricati'); } }, 'Carica dati demo') : null));
+        window.GF_DEMO ? h('button', { class: 'btn ghost', type: 'button', onClick: () => { GF_DEMO.load(); App.toast('Dati di esempio caricati'); } }, 'Prova con dati di esempio') : null));
   }
 
   window.GFProgress = { sessionSheet, sessionRow, relDate, vol, W, WU, emptyState };
+
+  /** selettore a capsula di vetro DENTRO la Spotlight (pollice bianco che scivola). items: [[chiave, etichetta]] */
+  function spotSeg(items, cls, label, onPick) {
+    const box = h('div', { class: 'prog-sseg ' + (cls || ''), role: 'group', 'aria-label': label, style: '--n:' + String(items.length) },
+      items.map(([k, l]) => h('button', { type: 'button', 'data-k': k, onClick: () => onPick(k) }, l)));
+    return box;
+  }
+  /** .segmented / .prog-sseg: segna il bottone attivo (e la posizione del pollice) */
+  function markActive(box, key) {
+    let idx = 0;
+    box.querySelectorAll('button').forEach((b, i) => { const on = b.dataset.k === key; if (on) idx = i; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    box.style.setProperty('--i', String(idx));
+    // la prima volta il pollice è già al suo posto (scivola solo ai cambi)
+    if (!box._seen) { box._seen = true; box.classList.add('prog-notr'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('prog-notr'))); }
+  }
+  function segmented(items, cls, label, onPick) {
+    return h('div', { class: 'segmented ' + cls, role: 'group', 'aria-label': label },
+      items.map(([k, l]) => h('button', { type: 'button', 'data-k': k, onClick: () => onPick(k) }, l)));
+  }
+
+  /** Spotlight con grafico: occhiello (+ controllo a destra), numero grande, riga meta (delta / data dello scrub), grafico, piede */
+  function spotCard(o) {
+    return h('div', { class: 'spot prog-spot' + (o.cls ? ' ' + o.cls : '') },
+      o.top || null,
+      h('div', { class: 'prog-spot-head' },
+        h('div', { class: 'spot-eyebrow prog-spot-eb' }, ic(o.icon || 'trending-up', 15), o.labEl),
+        o.aside || null),
+      o.numEl, o.metaEl, o.chartEl, o.foot || null);
+  }
 
   // ---------- peso corporeo ----------
   function weightSheet() {
@@ -137,15 +172,15 @@
     const todayE = bw.find(b => b.date === key);
     const base = todayE || bw[bw.length - 1];
     const input = h('input', { class: 'input num prog-bw-input', type: 'text', inputMode: 'decimal', value: base ? String(Math.round(Store.toDisplay(base.kg) * 10) / 10).replace('.', ',') : '', placeholder: '0,0', 'aria-label': 'Peso' });
-    const adj = dv => { const v = (parseFloat(String(input.value).replace(',', '.')) || (base ? Store.toDisplay(base.kg) : Store.toDisplay(70))) + dv; input.value = String(Math.round(v * 10) / 10).replace('.', ','); };
+    const adj = dv => { const v = (parseFloat(String(input.value).replace(',', '.')) || (base ? Store.toDisplay(base.kg) : Store.toDisplay(70))) + dv; input.value = String(Math.round(v * 10) / 10).replace('.', ','); App.haptic && App.haptic(4); };
     const body = h('div', { class: 'prog-bw-sheet' },
-      h('div', { class: 'field' }, h('label', {}, `Peso di oggi (${Store.unit()})`),
-        h('div', { class: 'stepper prog-bw-stepper' },
-          h('button', { type: 'button', 'aria-label': 'Diminuisci', onClick: () => adj(-0.1) }, '−'), input,
-          h('button', { type: 'button', 'aria-label': 'Aumenta', onClick: () => adj(0.1) }, '+'))),
-      h('p', { class: 'muted prog-bw-hint' }, 'Una misura al giorno: se esiste già, viene aggiornata. Meglio al mattino, a digiuno.'));
+      h('div', { class: 'stepper prog-bw-stepper' },
+        h('button', { type: 'button', 'aria-label': 'Diminuisci', onClick: () => adj(-0.1) }, '−'),
+        h('div', { class: 'prog-bw-field' }, input, h('span', { class: 'prog-bw-unit' }, Store.unit())),
+        h('button', { type: 'button', 'aria-label': 'Aumenta', onClick: () => adj(0.1) }, '+')),
+      h('p', { class: 'hint prog-bw-hint' }, 'Una misura al giorno: se c\'è già, viene aggiornata. Meglio al mattino, a digiuno.'));
     App.sheet({
-      title: 'Registra il peso', body,
+      title: todayE ? 'Aggiorna il peso di oggi' : 'Registra il peso', body,
       actions: [{
         label: 'Salva', kind: 'primary', onClick: () => {
           const kg = Store.fromDisplay(input.value);
@@ -155,6 +190,7 @@
           if (i >= 0) list[i] = entry; else list.push(entry);
           list.sort((a, b) => a.date.localeCompare(b.date));
           Store.save('change'); App.haptic();
+          App.toast('Peso salvato', { kind: 'success' });
         }
       }, { label: 'Annulla', kind: 'ghost' }]
     });
@@ -168,7 +204,9 @@
     const card = h('div', { class: 'card pad prog-bw' });
     const btn = h('button', { class: 'btn secondary block prog-bw-btn', type: 'button', onClick: weightSheet }, ic(logged ? 'edit' : 'plus', 18), h('span', {}, logged ? 'Aggiorna il peso di oggi' : 'Registra il peso'));
     if (!bw.length) {
-      card.append(h('p', { class: 'prog-note' }, 'Registra il tuo peso ogni tanto: qui vedrai come cambia nel tempo.'), btn);
+      card.append(h('div', { class: 'prog-bw-empty' },
+        h('span', { class: 'li-icon accent', html: App.icon('scale', 18) }),
+        h('p', { class: 'prog-note' }, 'Registra il peso ogni tanto: qui vedrai come cambia nel tempo.')), btn);
       return sect('Peso corporeo', null, card);
     }
     const unit = Store.unit();
@@ -178,20 +216,21 @@
     win = win.slice(-60);
     const first = win[0];
     const d = win.length > 1 ? Store.toDisplay(last.kg) - Store.toDisplay(first.kg) : null;
-    const lab = h('span', { class: 'prog-lab' }, 'Ultima misura · ' + relDate(last.date + 'T12:00:00'));
+    const lastLab = 'Ultima misura · ' + relDate(last.date + 'T12:00:00');
+    const lab = h('span', { class: 'prog-lab' }, lastLab);
     const numEl = h('div', { class: 'big-num prog-num' });
     const deltaBox = h('div', { class: 'prog-delta' }, d != null ? [deltaAbs(d, unit), h('span', { class: 'prog-vs' }, 'dal ' + dayShort(first.date + 'T12:00:00'))] : null);
     const renderW = v => `${num(v, 1)}<small>${unit}</small>`;
     card.append(lab, h('div', { class: 'prog-numrow' }, numEl, deltaBox));
     countUp(numEl, Store.toDisplay(last.kg), renderW, animate);
     if (bw.length > 1) {
-      const chart = h('div', { class: 'prog-chart' });
+      const chart = h('div', { class: 'prog-chart prog-bw-chart' });
       card.append(chart);
       Charts.area(chart, win.map(b => ({ x: new Date(b.date + 'T12:00:00'), y: Store.toDisplay(b.kg) })), {
-        height: low() ? 140 : 170, unit, animate, format: v => num(v, 1) + ' ' + unit,
+        height: low() ? 130 : 160, unit, animate, format: v => num(v, 1) + ' ' + unit, tipValue: false,
         onScrub: p => {
           if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = renderW(p.y); lab.textContent = cap(fmt.date(p.x, { weekday: 'short', day: 'numeric', month: 'long' }).replace('.', '')); deltaBox.style.visibility = 'hidden'; }
-          else { lab.textContent = 'Ultima misura · ' + relDate(last.date + 'T12:00:00'); deltaBox.style.visibility = ''; countUp(numEl, Store.toDisplay(last.kg), renderW, true, 350); }
+          else { lab.textContent = lastLab; deltaBox.style.visibility = ''; countUp(numEl, Store.toDisplay(last.kg), renderW, true, 350); }
         }
       });
     } else card.append(h('p', { class: 'hint prog-hint-in' }, 'Registra il peso anche in altri giorni per vedere l\'andamento.'));
@@ -201,17 +240,17 @@
 
   // ---------- analisi per periodo ----------
   const PER = {
-    '1S': { n: 7, b: 1, name: 'ultimi 7 giorni', vs: 'vs 7 giorni prima' },
-    '1M': { n: 10, b: 3, name: 'ultimi 30 giorni', vs: 'vs 30 giorni prima' },
-    '3M': { n: 13, b: 7, name: 'ultimi 3 mesi', vs: 'vs 3 mesi prima' },
-    'all': { name: 'dall\'inizio', vs: '' }
+    '1S': { n: 7, b: 1, name: 'ultimi 7 giorni', vs: 'rispetto ai 7 giorni prima' },
+    '1M': { n: 10, b: 3, name: 'ultimi 30 giorni', vs: 'rispetto ai 30 giorni prima' },
+    '3M': { n: 13, b: 7, name: 'ultimi 3 mesi', vs: 'rispetto ai 3 mesi prima' },
+    'all': { name: 'dall\'inizio', vs: 'dal primo allenamento' }
   };
   const PERIODS = [['1S', '1S'], ['1M', '1M'], ['3M', '3M'], ['all', 'Tutto']];
   const timeRender = v => v >= 60 ? num(v / 60, 1) + '<small>h</small>' : Math.round(v) + '<small>min</small>';
   const METRICS = {
-    load: { tab: 'Carico', long: 'Carico totale', render: v => (v >= 1000000 ? num(v / 1000, 0) + 'k' : num(v, 0)) + `<small>${Store.unit()}</small>` },
-    count: { tab: 'Allenamenti', long: 'Allenamenti', render: v => Math.round(v) + `<small>${Math.round(v) === 1 ? 'allenamento' : 'allenamenti'}</small>` },
-    time: { tab: 'Tempo', long: 'Tempo in palestra', render: timeRender }
+    load: { tab: 'Carico', long: 'Carico totale', icon: 'dumbbell', render: v => (v >= 1000000 ? num(v / 1000, 0) + 'k' : num(v, 0)) + `<small>${Store.unit()}</small>` },
+    count: { tab: 'Allenamenti', long: 'Allenamenti', icon: 'calendar-check', render: v => Math.round(v) + `<small>${Math.round(v) === 1 ? 'allenamento' : 'allenamenti'}</small>` },
+    time: { tab: 'Tempo', long: 'Tempo in palestra', icon: 'clock', render: timeRender }
   };
   let lastPeriod = '1M', lastMetric = 'load', lastExMetric = 'e1';
   const TABS = [['overview', 'Panoramica'], ['exercises', 'Esercizi'], ['history', 'Storico']];
@@ -244,67 +283,57 @@
     [cur, prev].concat(buckets).forEach(o => { o.load = Store.toDisplay(o.load); });
     return { n, b, start, buckets, cur, prev: pid === 'all' ? null : prev, sessions: inWin };
   }
+  /** etichetta corta dell'asse x di un bucket ("Oggi" per l'ultimo) */
+  const bucketTick = (A, b, i) => i === A.buckets.length - 1 ? (A.b === 1 ? 'Oggi' : 'Ora') : A.b === 1 ? fmt.date(b.d0, { weekday: 'narrow' }) : dayShort(b.d0);
 
-  // ---------- grafico principale (come "Carico totale" del sito) ----------
-  /** .hero: etichetta + sottotitolo, controllo a destra, numero grande + delta, grafico, piede (selettore metrica) */
-  function heroCard(o) {
-    return h('div', { class: 'hero prog-hero' },
-      h('div', { class: 'prog-hero-head' },
-        h('div', { class: 'prog-hero-titles' }, o.labEl, o.subEl),
-        o.aside || null),
-      h('div', { class: 'prog-numrow' }, o.numEl, o.deltaBox),
-      o.chartEl, o.foot || null);
-  }
-  /** .segmented con i bottoni [chiave, etichetta] */
-  function segmented(items, cls, label, onPick) {
-    return h('div', { class: 'segmented ' + cls, role: 'group', 'aria-label': label },
-      items.map(([k, l]) => h('button', { type: 'button', 'data-k': k, onClick: () => onPick(k) }, l)));
-  }
-  const markActive = (box, key) => box.querySelectorAll('button').forEach(b => { const on = b.dataset.k === key; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-
+  // ---------- Spotlight della Panoramica ----------
   function buildHero(st) {
-    const labEl = h('span', { class: 'prog-hero-lab' });
-    const subEl = h('span', { class: 'prog-hero-sub' });
-    const numEl = h('div', { class: 'big-num prog-num' });
-    const deltaBox = h('div', { class: 'prog-delta' });
-    const chartEl = h('div', { class: 'prog-chart prog-hero-chart' });
-    const pills = h('div', { class: 'pills prog-periods', role: 'group', 'aria-label': 'Periodo' }, PERIODS.map(([id, l]) =>
-      h('button', { type: 'button', 'data-k': id, onClick: () => { if (st.period !== id) { st.period = lastPeriod = id; App.haptic && App.haptic(6); update(true); st.onPeriod(); } } }, l)));
-    const metrics = segmented(Object.keys(METRICS).map(k => [k, METRICS[k].tab]), 'prog-metric', 'Cosa mostrare', k => { if (lastMetric !== k) { lastMetric = k; numEl._cu = null; update(true); } });
-    const el = heroCard({ labEl, subEl, numEl, deltaBox, chartEl, aside: pills, foot: metrics });
+    const labEl = h('span', { class: 'prog-spot-lab' });
+    const numEl = h('div', { class: 'big-num prog-spot-num' });
+    const metaEl = h('div', { class: 'prog-spot-meta' });
+    const chartEl = h('div', { class: 'prog-chart prog-spot-chart' });
+    const pills = spotSeg(PERIODS, 'prog-per', 'Periodo', id => { if (st.period !== id) { st.period = lastPeriod = id; App.haptic && App.haptic(6); update(true); st.onPeriod(); } });
+    const metrics = spotSeg(Object.keys(METRICS).map(k => [k, METRICS[k].tab]), 'prog-met', 'Cosa mostrare', k => { if (lastMetric !== k) { lastMetric = k; App.haptic && App.haptic(6); numEl._cu = null; update(true); } });
+    const iconBox = h('span', { class: 'prog-spot-ic' });
+    const el = spotCard({ icon: 'trending-up', labEl, numEl, metaEl, chartEl, top: pills, foot: metrics });
+    el.querySelector('.prog-spot-eb').replaceChildren(iconBox, labEl);
 
     function update(animate) {
       const M = METRICS[lastMetric], A = analyze(st.period);
       st.A = A;
       markActive(metrics, lastMetric); markActive(pills, st.period);
       const total = A.cur[lastMetric], prev = A.prev ? A.prev[lastMetric] : null;
-      const sub = A.cur.count ? cap(PER[st.period].name) : 'Nessun allenamento ' + PER[st.period].name.replace('ultimi', 'negli ultimi').replace('dall\'inizio', 'ancora');
-      labEl.textContent = M.long; subEl.textContent = sub;
+      labEl.textContent = M.long;
+      iconBox.innerHTML = App.icon(M.icon, 15);
       countUp(numEl, total, M.render, animate);
-      deltaBox.style.visibility = '';
-      deltaBox.replaceChildren();
-      const dEl = deltaPct(total, prev);
-      if (dEl) deltaBox.append(dEl, h('span', { class: 'prog-vs' }, PER[st.period].vs));
-      const data = A.buckets.map(b => ({ x: b.d0, y: b[lastMetric], label: b.label }));
+      const meta = () => {
+        metaEl.style.visibility = '';
+        metaEl.replaceChildren();
+        if (!A.cur.count) { metaEl.append(h('span', { class: 'spot-sub' }, 'Nessun allenamento ' + (st.period === 'all' ? 'ancora' : 'negli ' + PER[st.period].name))); return; }
+        const dEl = deltaPct(total, prev, true);
+        if (dEl) metaEl.append(dEl);
+        metaEl.append(h('span', { class: 'spot-sub' }, dEl ? PER[st.period].vs : cap(PER[st.period].name)));
+      };
+      meta();
+      const data = A.buckets.map((b, i) => ({ x: b.d0, y: b[lastMetric], label: b.label, xl: bucketTick(A, b, i) }));
       Charts.area(chartEl, data, {
-        zero: true, height: low() ? 150 : 196, animate, format: v => plain(M.render(v)),
-        xFormat: d => dayShort(d),
+        tone: 'spot', zero: true, height: low() ? 120 : 168, animate, format: v => plain(M.render(v)), tipValue: false,
         onScrub: p => {
-          if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); labEl.textContent = p.label; subEl.textContent = M.long; deltaBox.style.visibility = 'hidden'; }
-          else { labEl.textContent = M.long; subEl.textContent = sub; deltaBox.style.visibility = ''; countUp(numEl, total, M.render, true, 350); }
+          if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); metaEl.style.visibility = 'hidden'; }
+          else { meta(); countUp(numEl, total, M.render, true, 350); }
         }
       });
     }
     return { el, update };
   }
 
-  // ---------- due tessere (allenamenti e tempo sono già nel grafico principale) ----------
+  // ---------- due tessere (allenamenti e tempo sono già nella Spotlight: niente doppioni) ----------
   const STAT_DEFS = [
-    { key: 'sets', label: 'Serie', title: 'Serie totali' },
-    { key: 'prs', label: 'Record', title: 'Nuovi record' }
+    { key: 'sets', label: 'Serie', icon: 'layers', title: 'Serie completate' },
+    { key: 'prs', label: 'Record', icon: 'trophy', title: 'Nuovi record' }
   ];
   const countRender = v => String(Math.round(v));
-  /** foglio con il grafico di una statistica (Serie totali, Record) e scelta del periodo */
+  /** foglio con le barre di una statistica (Serie, Record) e scelta del periodo; tocco su una barra = il suo valore */
   function statSheet(d, period) {
     let pid = period || lastPeriod;
     const numEl = h('div', { class: 'big-num prog-num' });
@@ -317,16 +346,16 @@
     function upd(animate) {
       const A = analyze(pid), k = d.key, total = A.cur[k];
       markActive(pills, pid);
-      const idle = () => {
-        numEl.textContent = countRender(total);
+      const idle = (anim) => {
+        countUp(numEl, total, countRender, anim);
         subEl.replaceChildren(h('span', {}, cap(PER[pid].name)));
         const dEl = A.prev ? deltaPct(total, A.prev[k]) : null;
-        if (dEl) subEl.append(dEl, h('span', { class: 'prog-vs' }, PER[pid].vs));
+        if (dEl) subEl.append(dEl);
       };
-      idle();
-      Charts.area(chartEl, A.buckets.map(b => ({ x: b.d0, y: b[k], label: b.label })), {
-        zero: true, height: low() ? 140 : 190, animate, format: countRender, xFormat: dt => dayShort(dt),
-        onScrub: p => { if (p) { numEl.textContent = countRender(p.y); subEl.replaceChildren(h('span', {}, p.label)); } else idle(); }
+      idle(animate);
+      Charts.bar(chartEl, A.buckets.map((b, i) => ({ label: bucketTick(A, b, i), value: b[k], tip: b.label })), {
+        height: low() ? 140 : 190, animate, format: countRender, allowZero: true,
+        onSelect: p => { if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.value; numEl.textContent = countRender(p.value); subEl.replaceChildren(h('span', {}, p.tip)); } else idle(false); }
       });
       // media a settimana sul periodo (per "1S" il totale è già la settimana)
       const days = A.n * A.b;
@@ -338,10 +367,11 @@
 
   function buildStats(st) {
     const cards = STAT_DEFS.map(d => {
-      const val = h('div', { class: 'prog-tile-val' }), delta = h('div', { class: 'prog-tile-delta' }), sp = h('div', { class: 'prog-spark' });
-      const el = h('button', { class: 'card prog-tile', type: 'button', 'aria-label': d.label + ': apri il grafico' },
-        h('div', { class: 'prog-tile-top' }, h('span', { class: 'prog-tile-lab' }, d.label), delta),
-        val, sp);
+      const val = h('div', { class: 'tile-value prog-tile-val' }), delta = h('div', { class: 'prog-tile-delta' }), sp = h('div', { class: 'prog-tile-bars', 'aria-hidden': 'true' });
+      const el = h('button', { class: 'tile tap prog-tile', type: 'button', 'aria-label': d.label + ': apri il grafico' },
+        h('div', { class: 'tile-label' }, h('span', { class: 'prog-tile-ic', html: App.icon(d.icon, 16) }), h('span', {}, d.label), h('span', { class: 'prog-tile-chev', html: App.icon('chevron-right', 15) })),
+        h('div', { class: 'prog-tile-main' }, val, sp),
+        delta);
       el.addEventListener('click', () => { App.haptic && App.haptic(6); statSheet(d, st && st.period); });
       return { d, el, val, delta, sp };
     });
@@ -352,18 +382,22 @@
         countUp(c.val, A.cur[k], countRender, animate);
         c.delta.replaceChildren();
         const dEl = A.prev ? deltaPct(A.cur[k], A.prev[k]) : null;
-        if (dEl) c.delta.append(dEl);
-        Charts.spark(c.sp, A.buckets.map(b => b[k]), { height: 36, zero: true, animate });
+        c.delta.append(dEl || h('span', { class: 'prog-vs' }, cap(PER[st.period].name)));
+        Charts.bar(c.sp, A.buckets.map(b => ({ label: '', value: b[k] })), { mini: true, height: 34, animate, allowZero: true });
       });
     }
     return { el, update };
   }
 
   // ---------- record personali ----------
-  /** per ogni esercizio con storico: miglior serie (forza stimata massima; a corpo libero: max ripetizioni; a tempo: la più lunga) */
+  /** per ogni esercizio fatto ALMENO DUE volte (record dalla seconda volta): miglior serie
+      (forza stimata massima; a corpo libero: max ripetizioni; a tempo: la più lunga) */
   function recordList() {
-    const recentCut = Date.now() - 14 * DAY, fresh = new Set();
-    sessions().forEach(s => { if (s.prs && new Date(s.date).getTime() >= recentCut) s.prs.forEach(id => fresh.add(id)); });
+    const recentCut = Date.now() - 14 * DAY, fresh = new Set(), times = {};
+    sessions().forEach(s => {
+      if (s.prs && new Date(s.date).getTime() >= recentCut) s.prs.forEach(id => fresh.add(id));
+      new Set(s.entries.filter(e => workSets(e).length).map(e => e.exId)).forEach(id => { times[id] = (times[id] || 0) + 1; });
+    });
     const best = {};
     sessions().forEach(s => s.entries.forEach(e => workSets(e).forEach(x => {
       if (x.sec && !x.reps) {   // serie a tempo: la più lunga
@@ -377,7 +411,7 @@
       if (x.weight) { if (e1 > o.e1 + 1e-6 || (Math.abs(e1 - o.e1) <= 1e-6 && s.date > o.date)) { o.e1 = e1; o.w = x.weight; o.reps = x.reps; o.date = s.date; } }
       else if (x.reps > o.bwReps || (x.reps === o.bwReps && s.date > o.bwDate)) { o.bwReps = x.reps; o.bwDate = s.date; }
     })));
-    return Object.values(best).map(o => {
+    return Object.values(best).filter(o => (times[o.id] || 0) >= 2).map(o => {
       if (!o.e1 && !o.bwReps && o.sec) return { id: o.id, t: true, sec: o.sec, e1: 0, reps: 0, date: o.secDate, isNew: fresh.has(o.id) };
       const bw = !o.e1;   // solo corpo libero
       return { id: o.id, bw, e1: o.e1, w: o.w, reps: bw ? o.bwReps : o.reps, date: bw ? o.bwDate : o.date, isNew: fresh.has(o.id) };
@@ -387,21 +421,114 @@
   function buildRecords() {
     const all = recordList(), rows = all.slice(0, 3);
     let wrap;
-    const link = all.length ? h('button', { class: 'link', type: 'button', onClick: () => wrap.dispatchEvent(new CustomEvent('prog-tab', { bubbles: true, detail: { tab: 'exercises' } })) }, 'Vedi tutti') : null;
-    if (!rows.length) { wrap = sect('Record', link, h('div', { class: 'card pad' }, h('p', { class: 'prog-note' }, 'Il tuo primo allenamento stabilirà i tuoi primi record.'))); return wrap; }
-    wrap = sect('Record', link, h('div', { class: 'list prog-recs' }, rows.map(o => {
+    const link = all.length ? h('button', { class: 'link', type: 'button', onClick: () => wrap.dispatchEvent(new CustomEvent('prog-tab', { bubbles: true, detail: { tab: 'exercises' } })) }, 'Vedi tutti', h('span', { class: 'prog-i', html: App.icon('chevron-right', 16) })) : null;
+    if (!rows.length) {
+      wrap = sect('Record', link, h('div', { class: 'card pad prog-rec-empty' },
+        h('span', { class: 'li-icon accent', html: App.icon('trophy', 18) }),
+        h('p', { class: 'prog-note' }, 'I record arrivano dalla seconda volta che ripeti un esercizio: battere te stesso è il bello.')));
+      return wrap;
+    }
+    wrap = sect('Record', link, h('div', { class: 'list prog-recs stagger' }, rows.map((o, i) => {
       const ex = Store.exercise(o.id);
-      const row = h('div', { class: 'list-item' },
-        h('span', { class: 'li-icon prog-trophy', html: App.icon('trophy', 22) }),
+      const row = h('div', { class: 'list-item', style: '--i:' + String(i) },
+        h('span', { class: 'li-icon accent', html: App.icon('trophy', 18) }),
         h('div', { class: 'li-main' },
           h('div', { class: 'li-title prog-name' }, ex.name),
-          h('div', { class: 'li-sub' }, o.t ? 'A tempo' : o.bw ? 'Corpo libero' : 'Forza stimata ' + num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit())),
+          h('div', { class: 'li-sub' }, o.t ? 'Serie più lunga' : o.bw ? 'Corpo libero' : 'Forza stimata ' + num(Store.toDisplay(o.e1), 1) + ' ' + Store.unit())),
         h('div', { class: 'prog-best' },
           h('span', { class: 'prog-best-val' }, o.t ? fmt.time(o.sec) : o.bw ? `${o.reps} rip.` : `${W(o.w)} ${Store.unit()} × ${o.reps}`),
           o.isNew ? h('span', { class: 'badge accent prog-new' }, 'Nuovo') : h('span', { class: 'prog-best-lab' }, relDate(o.date))));
       return tappable(row, () => row.dispatchEvent(new CustomEvent('prog-ex', { bubbles: true, detail: { id: o.id } })));
     })));
     return wrap;
+  }
+
+  // ---------- muscoli: sagoma fronte/retro (opacità dell'accento) + i più allenati ----------
+  function buildMuscles() {
+    const sub = sectSub('');
+    const box = h('div', { class: 'card pad prog-mus' });
+    const el = sect('Muscoli', sub, box);
+    const hasMap = !!(window.BodyMap && BodyMap.svg && BodyMap.compute);
+    const figs = hasMap ? BodyMap.svg({}) : null;
+    const scale = h('div', { class: 'bm-scale', 'aria-hidden': 'true' }, h('span', {}, 'Poco'), h('i', { class: 'bm-grad' }), h('span', {}, 'Molto'));
+    const listEl = h('div', { class: 'prog-mlist' });
+    const restEl = h('p', { class: 'prog-mrest' });
+    if (figs) box.append(figs, scale);
+    box.append(listEl, restEl);
+    let shown = false, pending = null;
+    // i colori si accendono quando la card arriva nello schermo
+    if (figs && 'IntersectionObserver' in window && !reduced()) {
+      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); shown = true; if (pending) figs.setLevels(pending); } }, { rootMargin: '0px 0px -10% 0px' });
+      requestAnimationFrame(() => io.observe(box));
+    } else shown = true;
+
+    function draw(A, period) {
+      sub.textContent = cap(PER[period].name);
+      const entries = [];
+      A.sessions.forEach(s => s.entries.forEach(e => entries.push(e)));
+      listEl.replaceChildren(); restEl.textContent = '';
+      if (!entries.length) {
+        if (figs) figs.setLevels({});
+        listEl.append(h('p', { class: 'prog-note' }, 'Nessun allenamento in questo periodo. Prova con un intervallo più ampio.'));
+        return;
+      }
+      if (!hasMap) {
+        // ripiego senza sagoma: barre orizzontali
+        const by = {};
+        entries.forEach(e => { const m = Store.exercise(e.exId).muscle || 'Altro'; by[m] = (by[m] || 0) + workSets(e).length; });
+        Charts.hbar(listEl, Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([m, v]) => ({ label: m, value: v })), { format: v => String(v) });
+        return;
+      }
+      const r = BodyMap.compute(entries);
+      if (shown) figs.setLevels(r.levels); else pending = r.levels;
+      const top = Object.keys(r.sets).filter(g => r.sets[g] > 0).sort((a, b) => r.sets[b] - r.sets[a]).slice(0, 6);
+      listEl.append(...top.map((g, i) => h('div', { class: 'prog-mrow', style: '--i:' + String(i) },
+        h('i', { class: 'prog-mdot', 'aria-hidden': 'true', style: '--t:' + String(BodyMap.tone(r.levels[g])) }),
+        h('span', { class: 'prog-mname' }, g),
+        h('span', { class: 'prog-mval' }, String(r.sets[g]), h('small', {}, r.sets[g] === 1 ? ' serie' : ' serie')))));
+      const idle = BodyMap.GROUPS.filter(g => g !== 'Cardio' && g !== 'Corpo intero' && !(r.levels[g] > 0));
+      if (idle.length) restEl.append(h('span', { class: 'prog-mrest-lab' }, 'Da allenare '), idle.slice(0, 4).join(', ') + (idle.length > 4 ? ' e altri' : ''));
+    }
+    return { el, draw };
+  }
+
+  // ---------- costanza: anello delle settimane attive + calendario delle ultime 12 settimane ----------
+  function buildConsistency(animate) {
+    const all = sessions();
+    const WEEKS = 12;
+    const thisMon = Store.startOfWeek();
+    const wkStart = new Date(thisMon); wkStart.setDate(wkStart.getDate() - (WEEKS - 1) * 7);
+    const heatMap = {}, weeks = new Set(), allWeeks = new Set();
+    let days = 0;
+    all.forEach(s => {
+      const wk = +Store.startOfWeek(new Date(s.date));
+      allWeeks.add(wk);
+      if (new Date(s.date) < wkStart) return;
+      weeks.add(wk);
+      const k = Store.dayKey(s.date);
+      if (!heatMap[k]) days++;
+      heatMap[k] = (heatMap[k] || 0) + Store.toDisplay(sessionVol(s));
+    });
+    // settimane di fila con almeno un allenamento (la settimana in corso non interrompe la serie)
+    let streak = 0;
+    const cur = new Date(thisMon);
+    if (!allWeeks.has(+cur)) cur.setDate(cur.getDate() - 7);
+    while (allWeeks.has(+cur)) { streak++; cur.setDate(cur.getDate() - 7); }
+    const ringEl = h('div', { class: 'prog-ring' });
+    const heatEl = h('div', { class: 'prog-chart prog-heat' });
+    const legend = h('div', { class: 'prog-heat-leg', 'aria-hidden': 'true' }, h('span', {}, 'Meno'), [0, .3, .52, .76, 1].map(o => h('i', { style: o ? { opacity: String(o) } : null, class: o ? 'on' : '' })), h('span', {}, 'Più'));
+    const card = h('div', { class: 'card pad prog-cons' },
+      h('div', { class: 'prog-cons-top' }, ringEl,
+        h('div', { class: 'prog-cons-text' },
+          h('div', { class: 'prog-cons-title' }, `${weeks.size} settimane attive su ${WEEKS}`),
+          h('div', { class: 'prog-cons-sub' }, `${days} ${days === 1 ? 'giorno' : 'giorni'} di allenamento` + (streak > 1 ? ` · ${streak} settimane di fila` : '')))),
+      heatEl, legend);
+    const el = sect('Costanza', null, card);
+    requestAnimationFrame(() => {
+      Charts.ring(ringEl, weeks.size / WEEKS, { size: 64, stroke: 7, label: String(weeks.size), sub: 'su ' + WEEKS, animate });
+      Charts.heat(heatEl, heatMap, { weeks: WEEKS, unit: Store.unit(), animate, emptyText: 'Nessun dato' });
+    });
+    return el;
   }
 
   // ---------- panoramica ----------
@@ -412,49 +539,14 @@
       return;
     }
     st.period = lastPeriod;
-    const hero = buildHero(st), stats = buildStats(st);
-    box.append(hero.el);
+    const hero = buildHero(st), stats = buildStats(st), muscles = buildMuscles();
+    box.append(hero.el, stats.el);
     if (all.length < 3) box.append(h('p', { class: 'hint prog-hint' }, 'Completa qualche altro allenamento e i grafici prenderanno forma.'));
-    box.append(stats.el, buildRecords());
-
-    // serie per muscolo (barre orizzontali, sul periodo scelto)
-    const muscleSub = sectSub('');
-    const muscleEl = h('div', { class: 'prog-muscles' });
-    box.append(sect('Serie per muscolo', muscleSub, h('div', { class: 'card pad' }, muscleEl)));
-
-    // costanza: ultime 12 settimane
-    const thisMon = Store.startOfWeek();
-    const wkStart = new Date(thisMon); wkStart.setDate(wkStart.getDate() - 11 * 7);
-    const heatMap = {};
-    let days = 0;
-    all.forEach(s => {
-      if (new Date(s.date) < wkStart) return;
-      const k = Store.dayKey(s.date);
-      if (!heatMap[k]) days++;
-      heatMap[k] = (heatMap[k] || 0) + Store.toDisplay(sessionVol(s));
-    });
-    const heatEl = h('div', { class: 'prog-chart' });
-    const legend = h('div', { class: 'prog-heat-leg', 'aria-hidden': 'true' }, h('span', {}, 'Meno'), [0, .28, .5, .74, 1].map(o => h('i', { style: o ? { opacity: String(o) } : null, class: o ? 'on' : '' })), h('span', {}, 'Più'));
-    box.append(sect('Costanza', sectSub(`${days} ${days === 1 ? 'giorno' : 'giorni'} in 12 settimane`), h('div', { class: 'card pad' }, heatEl, legend)));
-    Charts.heat(heatEl, heatMap, { weeks: 12, unit: Store.unit(), animate, emptyText: 'Nessun dato' });
-
-    box.append(buildWeight(animate));
-
-    function drawMuscles(animate_) {
-      const byMuscle = {};
-      st.A.sessions.forEach(s => s.entries.forEach(e => { const m = Store.exercise(e.exId).muscle || 'Altro'; byMuscle[m] = (byMuscle[m] || 0) + workSets(e).length; }));
-      let list = Object.entries(byMuscle).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-      if (list.length > 6) { const rest = list.slice(5).reduce((t, [, v]) => t + v, 0); list = list.slice(0, 5).concat([['Altri', rest]]); }
-      muscleSub.textContent = cap(PER[st.period].name);
-      if (!list.length) { muscleEl.innerHTML = ''; muscleEl.append(h('p', { class: 'prog-note' }, 'Nessun allenamento in questo periodo. Prova con un intervallo più ampio.')); return; }
-      // intensità dell'accento in base al peso del muscolo (monocromatico); "Altri" neutro
-      const max = list[0][1];
-      Charts.hbar(muscleEl, list.map(([m, v]) => ({ label: m, value: v, color: m === 'Altri' ? 'var(--fg-3)' : `rgba(var(--accent-rgb), ${(.45 + .55 * v / max).toFixed(2)})` })), { animate: animate_, format: v => String(v) });
-    }
-    st.onPeriod = () => { stats.update(st.A, true); drawMuscles(true); };
+    box.append(buildRecords(), muscles.el, buildConsistency(animate), buildWeight(animate));
+    st.onPeriod = () => { stats.update(st.A, true); muscles.draw(st.A, st.period); };
     hero.update(animate);
     stats.update(st.A, animate);
-    drawMuscles(animate);
+    muscles.draw(st.A, st.period);
   }
 
   // ---------- esercizi ----------
@@ -477,25 +569,26 @@
   function renderExerciseList(box, st, onOpen) {
     const items = exerciseIndex();
     if (!items.length) { box.append(emptyState()); return; }
-    const search = h('label', { class: 'prog-search' },
-      h('span', { class: 'prog-i', html: App.icon('search', 18) }),
-      h('input', { class: 'input', type: 'search', placeholder: 'Cerca esercizio', value: st.q, 'aria-label': 'Cerca esercizio' }));
+    const input = h('input', { class: 'input', type: 'search', placeholder: 'Cerca esercizio o muscolo', value: st.q, 'aria-label': 'Cerca esercizio' });
+    const search = h('label', { class: 'prog-search' }, h('span', { class: 'prog-i', html: App.icon('search', 18) }), input);
+    const countEl = h('div', { class: 'prog-count' });
     const listBox = h('div', { class: 'prog-exlist' });
-    box.append(search, listBox);
+    box.append(search, countEl, listBox);
     function draw() {
       listBox.innerHTML = '';
       const q = st.q.trim().toLowerCase();
       const rows = items.map(o => Object.assign({ ex: Store.exercise(o.id) }, o))
         .filter(o => !q || o.ex.name.toLowerCase().includes(q) || (o.ex.muscle || '').toLowerCase().includes(q))
         .sort((a, b) => b.last.localeCompare(a.last));
+      countEl.textContent = rows.length ? `${rows.length} ${rows.length === 1 ? 'esercizio' : 'esercizi'} · dal più recente` : '';
       if (!rows.length) { listBox.append(emptyState({ icon: 'search', title: 'Nessun risultato', text: 'Prova con un altro nome o gruppo muscolare.', actions: false })); return; }
       const sparks = [];
-      listBox.append(h('div', { class: 'list' }, rows.map(o => {
-        // andamento del peso nel tempo (peso più alto di ogni allenamento); a corpo libero: ripetizioni; a tempo: durata
+      listBox.append(h('div', { class: 'list stagger' }, rows.map((o, i) => {
+        // andamento nel tempo (peso più alto di ogni allenamento); a corpo libero: ripetizioni; a tempo: durata
         const sp = h('div', { class: 'prog-spark-sm', 'aria-hidden': 'true' });
         sparks.push([sp, (o.w ? o.wts : o.t ? o.secs : o.reps).slice(-12)]);
-        const row = h('div', { class: 'list-item' },
-          h('span', { class: 'li-icon', html: App.exIcon(o.ex, 22) }),
+        const row = h('div', { class: 'list-item prog-exrow', style: '--i:' + String(i) },
+          h('span', { class: 'li-icon', html: App.exIcon(o.ex, 20) }),
           h('div', { class: 'li-main' }, h('div', { class: 'li-title prog-name' }, o.ex.name), h('div', { class: 'li-sub' }, `${o.ex.muscle || ''} · ${o.count} ${o.count === 1 ? 'volta' : 'volte'}`)),
           sp,
           h('div', { class: 'prog-best' }, h('span', { class: 'prog-best-val' }, o.w ? WU(o.w) : o.t ? fmt.time(Math.max(...o.secs)) : Math.max(...o.reps) + ' rip.'), h('span', { class: 'prog-best-lab' }, 'massimo')));
@@ -503,7 +596,7 @@
       })));
       sparks.forEach(([el, ys]) => Charts.spark(el, ys, { height: 28, animate: false }));
     }
-    search.querySelector('input').addEventListener('input', e => { st.q = e.target.value; draw(); });
+    input.addEventListener('input', e => { st.q = e.target.value; draw(); });
     draw();
   }
 
@@ -514,7 +607,7 @@
     box.append(h('div', { class: 'prog-ex-head' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Indietro', onClick: onBack, html: App.icon('chevron-left', 22) }),
       h('div', { class: 'prog-ex-titles' }, h('h2', { class: 'prog-ex-name' }, ex.name), h('div', { class: 'prog-ex-sub' }, [ex.muscle, ex.equipment].filter(Boolean).join(' · ')))));
-    if (!hist.length) { box.append(emptyState({ icon: 'dumbbell', title: 'Nessuna serie registrata', text: 'Quando allenerai questo esercizio troverai qui carichi, record e andamento.' })); return; }
+    if (!hist.length) { box.append(emptyState({ icon: 'dumbbell', title: 'Nessuna serie registrata', text: 'Quando allenerai questo esercizio troverai qui carichi, record e andamento.', actions: false })); return; }
 
     let chrono = hist.slice().reverse().map(x => {
       const ws = x.sets.filter(t => t.type !== 'warmup');
@@ -535,32 +628,37 @@
       : useReps
       ? { reps: { tab: 'Ripetizioni massime', get: c => c.maxR, render: v => Math.round(v) + '<small>rip.</small>' } }
       : {
-        e1: { tab: 'Forza stimata', get: c => Store.toDisplay(c.e1), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` },
-        w: { tab: 'Carico massimo', get: c => Store.toDisplay(c.maxW), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` }
+        e1: { tab: 'Forza stimata', short: 'Forza', get: c => Store.toDisplay(c.e1), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` },
+        w: { tab: 'Carico massimo', short: 'Carico', get: c => Store.toDisplay(c.maxW), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` }
       };
     let key = useTime ? 'sec' : useReps ? 'reps' : (SER[lastExMetric] ? lastExMetric : 'e1');
 
-    // grafico principale (stesso stile della Panoramica)
-    const labEl = h('span', { class: 'prog-hero-lab' });
-    const subEl = h('span', { class: 'prog-hero-sub' }, `${chrono.length} ${chrono.length === 1 ? 'sessione' : 'sessioni'}`);
-    const numEl = h('div', { class: 'big-num prog-num' });
-    const deltaBox = h('div', { class: 'prog-delta' });
-    const chartEl = h('div', { class: 'prog-chart prog-hero-chart' });
-    const pills = useReps ? null : segmented(Object.keys(SER).map(k => [k, SER[k].tab]), 'prog-metric', 'Cosa mostrare', k => { if (key !== k) { key = lastExMetric = k; upd(true); } });
-    box.append(heroCard({ labEl, subEl, numEl, deltaBox, chartEl, foot: pills }));
+    // Spotlight dell'esercizio (stessa composizione della Panoramica)
+    const labEl = h('span', { class: 'prog-spot-lab' });
+    const numEl = h('div', { class: 'big-num prog-spot-num' });
+    const metaEl = h('div', { class: 'prog-spot-meta' });
+    const chartEl = h('div', { class: 'prog-chart prog-spot-chart' });
+    const nS = chrono.length;
+    const countChip = h('span', { class: 'spot-chip prog-cnt' }, `${nS} ${nS === 1 ? 'volta' : 'volte'}`);
+    const pills = useReps ? null : spotSeg(Object.keys(SER).map(k => [k, SER[k].short || SER[k].tab]), 'prog-met', 'Cosa mostrare', k => { if (key !== k) { key = lastExMetric = k; App.haptic && App.haptic(6); numEl._cu = null; upd(true); } });
+    box.append(spotCard({ icon: useTime ? 'timer' : 'trending-up', labEl, numEl, metaEl, chartEl, aside: countChip, foot: pills }));
     function upd(anim) {
       const M = SER[key], ys = chrono.map(M.get), last = ys[ys.length - 1];
       if (pills) markActive(pills, key);
       labEl.textContent = M.tab;
       countUp(numEl, last, M.render, anim);
-      deltaBox.style.visibility = ''; deltaBox.replaceChildren();
-      const dEl = ys.length > 1 ? deltaPct(last, ys[0]) : null;
-      if (dEl) deltaBox.append(dEl, h('span', { class: 'prog-vs' }, 'dalla prima volta'));
+      const meta = () => {
+        metaEl.style.visibility = ''; metaEl.replaceChildren();
+        const dEl = ys.length > 1 ? deltaPct(last, ys[0], true) : null;
+        if (dEl) metaEl.append(dEl, h('span', { class: 'spot-sub' }, 'dalla prima volta'));
+        else metaEl.append(h('span', { class: 'spot-sub' }, 'Ultima volta · ' + relDate(chrono[nS - 1].date)));
+      };
+      meta();
       Charts.area(chartEl, chrono.map((c, i) => ({ x: new Date(c.date), y: ys[i], label: cap(fmt.date(c.date, { day: 'numeric', month: 'long', year: 'numeric' })) })), {
-        height: low() ? 150 : 196, animate: anim, format: v => plain(M.render(v)),
+        tone: 'spot', height: low() ? 120 : 168, animate: anim, format: v => plain(M.render(v)), tipValue: false,
         onScrub: p => {
-          if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); deltaBox.style.visibility = 'hidden'; }
-          else { deltaBox.style.visibility = ''; countUp(numEl, last, M.render, true, 350); }
+          if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); metaEl.style.visibility = 'hidden'; }
+          else { meta(); countUp(numEl, last, M.render, true, 350); }
         }
       });
     }
@@ -575,25 +673,30 @@
       if (!bestE || e1 > bestE.val) bestE = { val: e1, date: x.date };
       if (!bestV || v > bestV.val) bestV = { val: v, date: x.date, w: t.weight, reps: t.reps };
     }));
-    const dshort = d => fmt.date(d, { day: 'numeric', month: 'short', year: '2-digit' }).replace('.', '');
-    const rec = (icon, label, value, sub, main) => h('div', { class: 'card prog-rec' + (main ? ' main' : '') },
-      h('span', { class: 'prog-rec-ic', html: App.icon(icon, 18) }), h('div', { class: 'prog-rec-lab' }, label), h('div', { class: 'prog-rec-val' }, value), h('div', { class: 'prog-rec-sub' }, sub));
+    const dshort = d => fmt.date(d, new Date(d).getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
+    const rec = (icon, label, value, sub, main) => h('div', { class: 'tile prog-rec' + (main ? ' main' : '') },
+      h('div', { class: 'tile-label' }, h('span', { class: 'prog-rec-ic', html: App.icon(icon, 16) }), label), h('div', { class: 'prog-rec-val' }, value), h('div', { class: 'tile-sub prog-rec-sub' }, sub));
     if (!useReps && bestW) {
       box.append(sect('Migliori serie', null,
         h('div', { class: 'grid-3 prog-recgrid' },
           rec('trophy', 'Più pesante', WUc(bestW.val), `× ${bestW.reps} · ${dshort(bestW.date)}`, true),
           rec('bolt', 'Forza stimata', num(Store.toDisplay(bestE.val), 1) + ' ' + unit, dshort(bestE.date)),
-          rec('target', 'Miglior serie', `${Store.toDisplay(bestV.w) >= 100000 ? num(Store.toDisplay(bestV.w) / 1000, 1) + 'k' : W(bestV.w)} × ${bestV.reps}`, `${WUc(bestV.val)} · ${dshort(bestV.date)}`))));
+          rec('target', 'Serie top', `${Store.toDisplay(bestV.w) >= 100000 ? num(Store.toDisplay(bestV.w) / 1000, 1) + 'k' : W(bestV.w)} × ${bestV.reps}`, `${WUc(bestV.val)} · ${dshort(bestV.date)}`))));
     }
 
-    // ultime sessioni
+    // ultime volte
     box.append(sect('Ultime volte', null, h('div', { class: 'list prog-hist' }, hist.slice(0, 8).map(x => {
       const s = sessById[x.sessionId];
       const pr = s && (s.prs || []).includes(exId);
+      const d = new Date(x.date);
       const row = h('div', { class: 'list-item prog-hrow' },
-        h('div', { class: 'prog-hdate' }, h('div', { class: 'prog-hday' }, cap(fmt.date(x.date, { day: 'numeric', month: 'short' }).replace('.', ''))), h('div', { class: 'prog-hsub' }, s ? (s.name || '') : '')),
-        h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-set' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}`))),
-        pr ? h('span', { class: 'prog-trophy prog-hpr', title: 'Record', 'aria-label': 'Record', html: App.icon('trophy', 18) }) : null);
+        h('div', { class: 'prog-dblock', 'aria-hidden': 'true' },
+          h('span', { class: 'prog-dblock-wd' }, fmt.date(d, { month: 'short' }).replace('.', '')),
+          h('span', { class: 'prog-dblock-d' }, String(d.getDate()))),
+        h('div', { class: 'li-main' },
+          h('div', { class: 'prog-hsub' }, s ? (s.name || 'Allenamento') : cap(fmt.date(d, { weekday: 'long' })), pr ? tag('Record') : null),
+          h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-set' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}`)))),
+        s ? h('span', { class: 'li-chev', html: App.icon('chevron-right', 18) }) : null);
       if (s) tappable(row, () => sessionSheet(s));
       return row;
     }))));
@@ -602,19 +705,23 @@
   // ---------- storico ----------
   function renderHistory(box) {
     const all = sessions().slice().sort((a, b) => b.date.localeCompare(a.date));
-    if (!all.length) { box.append(emptyState()); return; }
+    if (!all.length) { box.append(emptyState({ icon: 'calendar', title: 'Nessun allenamento', text: 'Gli allenamenti completati compariranno qui, mese per mese.' })); return; }
     const groups = [];
     all.forEach(s => {
       const d = new Date(s.date);
       let g = groups[groups.length - 1];
       const key = d.getFullYear() + '-' + d.getMonth();
-      if (!g || g.key !== key) { g = { key, d, items: [] }; groups.push(g); }
-      g.items.push(s);
+      if (!g || g.key !== key) { g = { key, d, items: [], vol: 0 }; groups.push(g); }
+      g.items.push(s); g.vol += sessionVol(s);
     });
-    groups.forEach(g => {
+    const thisYear = new Date().getFullYear();
+    groups.forEach((g, gi) => {
       const n = g.items.length;
-      box.append(sect(cap(fmt.date(g.d, { month: 'long', year: 'numeric' })), sectSub(`${n} allenament${n === 1 ? 'o' : 'i'}`),
-        h('div', { class: 'list' }, g.items.map(s => sessionRow(s)))));
+      const title = cap(fmt.date(g.d, g.d.getFullYear() === thisYear ? { month: 'long' } : { month: 'long', year: 'numeric' }));
+      const s = sect(title, sectSub(`${n} allenament${n === 1 ? 'o' : 'i'} · ${vol(g.vol)}`),
+        h('div', { class: 'list' }, g.items.map(x => sessionRow(x))));
+      if (gi === 0) s.classList.remove('rv');
+      box.append(s);
     });
   }
 
@@ -630,21 +737,37 @@
       if (st.ex) st.tab = 'exercises';
 
       const seg = h('div', { class: 'segmented prog-tabs', role: 'tablist', 'aria-label': 'Sezioni' });
+      const bar = h('div', { class: 'prog-bar' }, seg);
       const body = h('div', { class: 'prog-body' });
-      // la barra delle sezioni resta in alto mentre scorri (diventa vetro: vedi html.scrolled in progress.css)
-      container.append(h('h1', { class: 'large-title' }, 'Progressi'), h('div', { class: 'prog-bar' }, seg), body);
-      const top = () => window.scrollTo(0, 0);
+      const today = cap(fmt.date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }));
+      container.append(
+        h('header', { class: 'page-head prog-head' }, h('div', { class: 'page-head-text' }, h('span', { class: 'eyebrow-date' }, today), h('h1', { class: 'large-title' }, 'Progressi'))),
+        bar, body);
+      const top = () => { if (window.scrollY > 0) window.scrollTo(0, 0); };
       body.addEventListener('prog-tab', e => { st.tab = e.detail.tab; st.ex = null; draw(true); drawSeg(); top(); });
       body.addEventListener('prog-ex', e => { st.from = st.tab; st.tab = 'exercises'; st.ex = e.detail.id; draw(true); drawSeg(); top(); });
       // chiude il dettaglio di un esercizio e torna da dove lo si era aperto (Panoramica o elenco Esercizi)
       function closeDetail() { st.ex = null; if (st.from) { st.tab = st.from; st.from = null; } draw(true); drawSeg(); top(); }
+
+      // la barra delle sezioni resta sotto la #topbar: diventa una capsula di vetro SOLO quando galleggia sul contenuto
+      let sraf = 0;
+      const onScroll = () => {
+        if (sraf) return;
+        sraf = requestAnimationFrame(() => {
+          sraf = 0;
+          if (!bar.isConnected) return;
+          const stickTop = parseFloat(getComputedStyle(bar).top) || 0;
+          bar.classList.toggle('stuck', window.scrollY > 4 && bar.getBoundingClientRect().top <= stickTop + 0.5);
+        });
+      };
+      window.addEventListener('scroll', onScroll, { passive: true });
 
       let drawn = false;
       function drawSeg() {
         seg.innerHTML = '';
         TABS.forEach(([id, label]) => seg.append(h('button', { type: 'button', role: 'tab', 'aria-selected': st.tab === id ? 'true' : 'false', class: st.tab === id ? 'active' : '', onClick: () => { if (st.tab !== id || st.ex) { st.tab = id; st.ex = null; st.from = null; App.haptic && App.haptic(6); draw(true); drawSeg(); top(); } } }, label)));
       }
-      // tiene l'URL allineato (senza nuovi eventi) così "indietro" dal riepilogo torna alla stessa tab/esercizio
+      // tiene l'URL allineato (senza nuovi eventi) così "indietro" dal riepilogo torna alla stessa sezione/esercizio
       function syncHash() {
         try {
           if (!/^#\/progress(\?|$)/.test(location.hash)) return;
@@ -666,6 +789,7 @@
         body.classList.remove('prog-enter');
         if (animate && drawn) { void body.offsetWidth; body.classList.add('prog-enter'); }
         drawn = true;
+        body.dataset.tab = st.ex ? 'detail' : st.tab;
         if (st.tab === 'overview') renderOverview(body, st, animate);
         else if (st.tab === 'exercises') {
           if (st.ex) renderExerciseDetail(body, st.ex, closeDetail, animate);
@@ -682,10 +806,13 @@
           if (!body.isConnected) return;
           // evita di perdere il testo nella ricerca: ridisegna solo se non si sta digitando
           if (st.tab === 'exercises' && !st.ex && document.activeElement && document.activeElement.type === 'search') return;
+          // ridisegna restando dov'eri (il contenuto si svuota per un istante)
+          const y = window.scrollY;
           draw(false);
+          if (y) window.scrollTo(0, y);
         });
       });
-      return () => { off(); cancelAnimationFrame(raf); if (relBack) { const r = relBack; relBack = null; r(); } };
+      return () => { off(); cancelAnimationFrame(raf); cancelAnimationFrame(sraf); window.removeEventListener('scroll', onScroll); if (relBack) { const r = relBack; relBack = null; r(); } };
     }
   });
 })();

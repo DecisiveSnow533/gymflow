@@ -1,57 +1,93 @@
-/* GymFlow — pop-up "Aggiornamento disponibile" v4.0 (prefisso upd-).
-   Elemento flottante = vetro del core (.glass-strong sulla card). Su telefono è una card che sale dal basso,
-   staccata dai bordi; su schermi larghi è centrata. Note di rilascio in un riquadro leggibile, un solo pulsante primario. */
+/* GymFlow — pop-up "Aggiornamento disponibile" v5.0 "Liquid" (prefisso upd-).
+   Foglio di vetro (.glass-strong del core) staccato dai bordi come i fogli di iOS 26: sale dal basso su telefono,
+   centrato su schermi larghi. Marchio col gradiente, versione grande, novità a cascata, un solo pulsante primario. */
 .upd-backdrop {
   position: fixed; inset: 0; z-index: 250;
   display: flex; align-items: flex-end; justify-content: center;
-  padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 12px);
+  padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px);
   background: transparent;
-  transition: background-color .3s ease-out;
+  transition: background-color .35s ease-out, -webkit-backdrop-filter .35s ease-out, backdrop-filter .35s ease-out;
 }
 .upd-backdrop.open { background: var(--backdrop); }
+html:not([data-glass="off"]) .upd-backdrop.open { -webkit-backdrop-filter: blur(6px) saturate(1.2); backdrop-filter: blur(6px) saturate(1.2); }
 
 .upd-card {
   position: relative; isolation: isolate;
-  display: flex; flex-direction: column; gap: 18px;
+  display: flex; flex-direction: column; gap: 20px;
   width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
-  padding: 22px 20px 14px;
-  border-radius: var(--radius-lg);
-  opacity: 0; transform: translateY(40px) scale(.98);
-  transition: opacity .25s ease-out, transform .55s var(--spring-soft);
+  padding: 10px 22px 14px;
+  border-radius: calc(var(--radius-lg) + 8px);
+  opacity: 0; transform: translateY(60px) scale(.97);
+  transition: opacity .25s ease-out, transform .6s var(--spring-soft);
 }
 .upd-backdrop.open .upd-card { opacity: 1; transform: none; }
+.upd-handle { flex: none; width: 36px; height: 5px; margin: 0 auto -6px; border-radius: 3px; background: var(--fg-3); opacity: .5; }
 
-.upd-head { display: flex; align-items: center; gap: 14px; }
-.upd-logo { flex: none; width: 52px; height: 52px; color: var(--accent); filter: drop-shadow(0 6px 14px rgba(var(--accent-rgb), .28)); }
+/* testata centrata: marchio, occhiello, "GymFlow 5.0.0", una riga */
+.upd-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding-top: 10px; }
+.upd-logo {
+  display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 12px; border-radius: 27%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%), var(--grad);
+  color: var(--accent-fg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 .5px rgba(255, 255, 255, .18), 0 16px 34px -14px rgba(var(--accent-rgb), .8);
+}
 .upd-logo svg { width: 100%; height: 100%; }
-.upd-head-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.upd-title { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; color: var(--fg); }
-.upd-text { margin: 0; font-size: 14.5px; line-height: 1.4; color: var(--fg-2); }
+.upd-eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-text); }
+.upd-title { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.045em; color: var(--fg); }
+.upd-ver { font-variant-numeric: tabular-nums; }
+.upd-text { margin: 4px 0 0; max-width: 30ch; font-size: 15px; line-height: 1.4; color: var(--fg-2); text-wrap: balance; }
 
-.upd-notes { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--fill); }
-.upd-notes-t { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--fg-2); }
-.upd-notes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.upd-notes li { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.4; color: var(--fg); letter-spacing: -.01em; }
-.upd-li-ic { flex: none; display: grid; place-items: center; width: 16px; height: 21px; color: var(--accent-text); }
-.upd-li-ic svg { width: 16px; height: 16px; stroke-width: 2.2; }
+/* novità: riquadro tenue con spunte in cerchi */
+.upd-notes { padding: 14px 16px 16px; border-radius: var(--radius); background: var(--sheet-inner); }
+.upd-notes-t { margin-bottom: 10px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-2); }
+.upd-notes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.upd-notes li { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; line-height: 1.4; color: var(--fg); letter-spacing: -.012em; }
+.upd-li-ic { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); }
+.upd-li-ic svg { width: 13px; height: 13px; stroke-width: 2.6; }
 
-.upd-actions { display: flex; flex-direction: column; gap: 4px; }
+.upd-actions { display: flex; flex-direction: column; gap: 2px; }
 .upd-actions .btn { min-height: 52px; }
-.upd-go:disabled { opacity: .7; }
+.upd-actions .btn.lg { min-height: 54px; }
+.upd-go span { display: inline-flex; }
+.upd-go:disabled { opacity: .85; }
+.upd-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: upd-spin .8s linear infinite; }
+@keyframes upd-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .upd-backdrop.open .upd-hero > * { animation: upd-rise .6s var(--ease) both; }
+  .upd-backdrop.open .upd-logo { animation: upd-pop .7s .05s var(--spring) both; }
+  .upd-backdrop.open .upd-eyebrow { animation-delay: .1s; }
+  .upd-backdrop.open .upd-title { animation-delay: .14s; }
+  .upd-backdrop.open .upd-text { animation-delay: .18s; }
+  .upd-backdrop.open .upd-notes { animation: upd-rise .6s .2s var(--ease) both; }
+  .upd-backdrop.open .upd-notes li { animation: upd-rise .55s calc(.26s + var(--i, 0) * .06s) var(--ease) both; }
+  .upd-backdrop.open .upd-actions { animation: upd-rise .6s .3s var(--ease) both; }
+  @keyframes upd-rise { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes upd-pop { from { opacity: 0; transform: scale(.6); } }
+}
 
 /* schermi larghi e alti: finestra centrata */
 @media (min-width: 700px) and (min-height: 501px) {
   .upd-backdrop { align-items: center; }
-  .upd-card { padding: 26px 24px 16px; transform: translateY(14px) scale(.96); transition: opacity .2s ease-out, transform .5s var(--spring); }
+  .upd-handle { display: none; }
+  .upd-card { padding: 26px 26px 16px; border-radius: var(--radius-lg); transform: translateY(16px) scale(.95); transition: opacity .2s ease-out, transform .5s var(--spring); }
 }
-/* orizzontale su telefono: centrata, compatta, pulsanti in riga */
+/* orizzontale su telefono: centrata, due colonne, pulsanti in riga */
 @media (max-height: 500px) {
   .upd-backdrop { align-items: center; padding-top: calc(var(--safe-t) + 8px); padding-bottom: calc(var(--safe-b) + 8px); }
-  .upd-card { max-width: 560px; gap: 12px; padding: 16px 18px 12px; }
-  .upd-logo { width: 42px; height: 42px; }
-  .upd-notes { padding: 10px 14px; }
+  .upd-handle { display: none; }
+  .upd-card {
+    max-width: 640px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 12px 20px; align-items: center;
+    padding: 16px 20px 12px; border-radius: var(--radius-lg); transform: translateY(12px) scale(.97);
+  }
+  .upd-hero { grid-column: 1; grid-row: 1; padding-top: 0; }
+  .upd-logo { width: 46px; height: 46px; margin-bottom: 6px; }
+  .upd-title { font-size: 22px; }
+  .upd-text { font-size: 13.5px; }
+  .upd-notes { grid-column: 2; grid-row: 1; padding: 12px 14px; }
   .upd-notes li { font-size: 14px; }
-  .upd-actions { flex-direction: row-reverse; gap: 8px; }
-  .upd-actions .btn { flex: 1; min-height: 46px; }
+  .upd-actions { grid-column: 1 / -1; flex-direction: row-reverse; gap: 8px; }
+  .upd-actions .btn, .upd-actions .btn.lg { flex: 1; min-height: 46px; font-size: 16px; }
+  .upd-card:not(:has(.upd-notes)) .upd-hero { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { .upd-backdrop, .upd-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .upd-backdrop, .upd-card { transition: none; } .upd-spin { animation: none; } }

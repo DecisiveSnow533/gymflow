@@ -1,89 +1,83 @@
 /* ==========================================================================
-   GymFlow — Piano: hero "Prossimo allenamento" e card "Obiettivo settimanale" (js/plan-next.js). Prefisso pn-.
-   STILE v7: la hero è l'unica .hero della pagina (alone d'accento da core.css); l'anello è accento su track --fill
-   e si disegna all'ingresso; niente verde/arancio: obiettivo raggiunto e settimane di fila = accento.
+   GymFlow — Piano: Spotlight "Prossimo allenamento" e tile "Obiettivo settimanale" (js/plan-next.js). Prefisso pn-.
+   STILE v8 "LIQUID": la Spotlight (.spot di core.css) è l'unica della schermata; l'anello ha il tratto a gradiente
+   accento → indaco su track --fill e si disegna quando entra nello schermo.
    ========================================================================== */
 
-/* ---------- Prossimo allenamento ---------- */
+/* ---------- Prossimo allenamento (Spotlight) ---------- */
 .pn-next { display: flex; flex-direction: column; }
-.pn-kicker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pn-title {
-  display: flex; align-items: center; gap: 10px; min-width: 0;
-  margin: 6px 0 0;
-  font-size: 30px; line-height: 1.08; font-weight: 700; letter-spacing: var(--title-track); color: var(--fg);
-}
-.pn-title > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-.pn-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rc, var(--accent)); }
-.pn-meta { display: flex; align-items: baseline; gap: 18px; margin-top: 12px; }
-.pn-stat { display: inline-flex; align-items: baseline; gap: 5px; font-size: 14px; color: var(--fg-2); }
-.pn-stat strong { font-size: 22px; font-weight: 650; letter-spacing: -.04em; line-height: 1; color: var(--fg); font-variant-numeric: tabular-nums; }
+.pn-kicker > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-title { overflow-wrap: anywhere; }
 .pn-ex {
-  margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--fg-2);
+  margin: 8px 0 0;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
-.pn-go { margin-top: 18px; }
+.pn-next .spot-chips { margin-top: 16px; }
+.pn-done-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-done { max-width: 100%; }
+.pn-go { margin-top: 20px; min-height: 52px; font-size: 16.5px; }
+.pn-go .icon { display: inline-flex; }
 .pn-go .icon svg { fill: currentColor; }
-.pn-sub { font-size: 14.5px; line-height: 1.4; color: var(--fg-2); }
-.pn-none { margin: 0; }
-/* già fatto oggi */
-.pn-done { display: flex; align-items: center; gap: 8px; min-width: 0; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--sep); font-size: 14px; line-height: 1.3; }
-.pn-next.only-done .pn-done { margin-bottom: 10px; }
-.pn-done-ic { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); }
-.pn-done-ic svg { width: 12px; height: 12px; stroke-width: 2.6; }
-.pn-done-t { flex: none; font-weight: 650; color: var(--fg); }
-.pn-done-n { min-width: 0; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pn-done-n::before { content: "·"; margin-right: 8px; color: var(--fg-3); }
+.pn-sub { margin-top: 8px; }
+.pn-next .icon { display: inline-flex; }
 
-/* ---------- Obiettivo settimanale: anello + numero, poi le settimane di fila ---------- */
-.pn-goal { display: flex; flex-direction: column; padding: 18px 20px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.pn-goal:active { transform: scale(.98); }
+/* ---------- Obiettivo settimanale: tile con anello ---------- */
+.pn-goal { -webkit-tap-highlight-color: transparent; }
 .pn-goal:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pn-goal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pn-goal-chev { flex: none; display: inline-flex; color: var(--fg-3); margin-right: -4px; }
-.pn-goal-chev svg { width: 16px; height: 16px; }
-.pn-goal-row { display: flex; align-items: center; gap: 16px; margin: 14px 0 16px; }
-.pn-ring { position: relative; flex: none; width: 76px; height: 76px; }
-.pn-ring-svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
-.pn-ring-track { fill: none; stroke: var(--fill); stroke-width: 7; }
-.pn-ring-bar { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; }
-.pn-ring-bar.anim { transition: stroke-dashoffset 1.3s var(--ease); }
+.pn-goal .tile-label .icon { display: inline-flex; }
+.pn-chev { margin-left: auto; display: inline-flex; color: var(--fg-3); }
+.pn-chev svg { width: 14px; height: 14px; }
+.pn-goal-vis { display: flex; align-items: center; height: 84px; margin: 6px 0 4px; }
+.pn-ring { position: relative; flex: none; width: 80px; height: 80px; }
+.pn-ring-svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.pn-ring-track { fill: none; stroke: var(--fill); stroke-width: 8; }
+.pn-ring-bar { fill: none; stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 2px 4px rgba(var(--accent-rgb), .35)); }
+.pn-ring-bar.anim { transition: stroke-dashoffset 1.2s var(--ease); }
 .pn-ring-c { position: absolute; inset: 0; display: grid; place-items: center; }
 .pn-ring-v { display: inline-flex; align-items: baseline; }
 .pn-ring-n { font-size: 26px; font-weight: 700; letter-spacing: -.05em; line-height: 1; color: var(--fg); }
 .pn-ring-d { margin-left: 1px; font-size: 13px; font-weight: 600; line-height: 1; color: var(--fg-2); }
-.pn-ring-ok { display: grid; place-items: center; color: var(--accent-text); }
-.pn-ring-ok svg { width: 26px; height: 26px; stroke-width: 2.4; }
-.pn-goal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.pn-goal-t { font-size: 24px; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; color: var(--fg); }
-.pn-goal-s { font-size: 14px; line-height: 1.3; color: var(--fg-2); }
-.pn-streak { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--sep); }
-.pn-weeks { flex: 1; max-width: 150px; display: flex; gap: 4px; }
-.pn-weeks > i { flex: 1; height: 4px; border-radius: 999px; background: var(--fill-strong); }
-.pn-weeks > i.on { background: var(--accent); }
-.pn-streak-t { flex: 1; min-width: 0; text-align: right; font-size: 13px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pn-ring-ok { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--grad); color: var(--accent-fg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }
+.pn-ring-ok svg { width: 22px; height: 22px; stroke-width: 2.4; }
+.pn-goal-t { font-size: 22px; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; color: var(--fg); white-space: nowrap; }
+.pn-streak { display: flex; flex-direction: column; gap: 7px; margin-top: auto; padding-top: 12px; }
+.pn-weeks { display: flex; gap: 3px; }
+.pn-weeks > i { flex: 1; height: 5px; border-radius: 999px; background: var(--fill-strong); }
+.pn-weeks > i.on { background: var(--grad); }
+.pn-streak-t { font-size: 12.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- sheet: scelta 1–7 ---------- */
-.pn-sheet-big { text-align: center; font-size: 16px; font-weight: 550; color: var(--fg-2); padding: 4px 0 0; }
-.pn-sheet-big .num { display: block; margin-bottom: 4px; font-size: 56px; font-weight: 700; letter-spacing: -.05em; line-height: 1; color: var(--fg); }
+.pn-sheet { align-items: stretch; }
+.pn-sheet-big { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px; }
+.pn-sheet-n {
+  display: block; font-size: 64px; font-weight: 700; letter-spacing: -.06em; line-height: 1;
+  background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.pn-sheet-l { font-size: 15px; font-weight: 560; color: var(--fg-2); }
 .pn-goal-seg { width: 100%; }
 .pn-goal-seg > button { min-height: 44px; padding: 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.pn-sheet-note { text-align: center; padding: 0 8px; }
 
-@keyframes pn-pop { from { transform: scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pn-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pn-pip { from { transform: scaleX(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  .pn-ring-ok { animation: pn-pop .55s var(--spring) both; }
-  .pn-weeks > i { transform-origin: left center; animation: pn-pip .5s var(--ease) calc(.3s + var(--i, 0) * 60ms) both; }
+  .pn-anim .pn-ring-ok { animation: pn-pop .6s var(--spring) .4s both; }
+  .pn-anim .pn-weeks > i { transform-origin: left center; animation: pn-pip .5s var(--ease) calc(.35s + var(--i, 0) * 50ms) both; }
 }
 
 @media (max-width: 380px) {
-  .pn-title { font-size: 26px; }
-  .pn-goal { padding-inline: 16px; }
-  .pn-ring { width: 68px; height: 68px; }
+  .pn-ring { width: 70px; height: 70px; }
+  .pn-goal-vis { height: 76px; }
+  .pn-ring-n { font-size: 23px; }
+  .pn-goal-t { font-size: 20px; }
 }
 @media (max-height: 500px) {
-  .pn-title { font-size: 26px; }
-  .pn-go { margin-top: 14px; }
+  .pn-go { margin-top: 14px; min-height: 46px; }
+  .pn-next .spot-chips { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pn-ring-bar.anim { transition: none !important; }
+}
+@media (min-width: 640px) and (min-height: 501px) {
+  .pn-go { align-self: flex-start; width: auto; padding: 0 30px; }
 }

@@ -1,4 +1,5 @@
-/* GymFlow — controllo aggiornamenti + pop-up "Aggiorna ora / Più tardi" (v4.0: vetro del core, note di rilascio leggibili).
+/* GymFlow — controllo aggiornamenti + pop-up "Aggiorna ora / Più tardi" (v5.0 "Liquid": foglio di vetro con marchio,
+   versione, novità a cascata e un solo pulsante primario; prefisso upd-).
    - App Android: confronta App.VERSION con l'ultima release su GitHub; "Aggiorna ora" apre il download (APK se allegato, altrimenti la pagina della release).
    - Sito / PWA (iPhone, browser): confronta App.VERSION con version.json del sito; "Aggiorna ora" svuota la cache offline e ricarica
      (i dati dell'utente, salvati nel telefono, non vengono toccati).
@@ -23,37 +24,46 @@
       .map(l => l.replace(/^[-*]\s+/, '').replace(/\*\*|__|`/g, '')).slice(0, 3);
   }
 
-  // ---------- pop-up ----------
+  // ---------- pop-up: foglio di vetro pulito (stile "Novità" di Apple) ----------
+  const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>';
   function showUpdate(o) {
     if (open) return open;
     const h = App.h, root = App.$('#overlay-root');
     const lines = (o.notes || []).slice(0, 4);
-    // logo dell'app (manubrio su quadrato nel colore accento)
-    const logo = h('div', { class: 'upd-logo', 'aria-hidden': 'true', html: '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="currentColor"/><g fill="var(--accent-fg, #fff)"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>' });
+    const ico = n => (App.icon ? App.icon(n, 16) : '');
     const later = h('button', { class: 'btn ghost block upd-later', type: 'button', onClick: () => close(true) }, 'Più tardi');
-    const go = h('button', { class: 'btn primary block upd-go', type: 'button', onClick: () => { go.disabled = true; go.textContent = 'Aggiornamento…'; try { o.onUpdate && o.onUpdate(); } catch (e) { console.error(e); } setTimeout(() => close(false), 600); } }, 'Aggiorna ora');
-    const check = App.icon ? App.icon('check', 16) : '';
-    const card = h('div', { class: 'upd-card glass-strong', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title' },
-      h('div', { class: 'upd-head' },
-        logo,
-        h('div', { class: 'upd-head-main' },
-          h('h2', { class: 'upd-title', id: 'upd-title' }, 'Aggiornamento disponibile'),
-          h('p', { class: 'upd-text' }, `GymFlow ${o.version} è pronta. Aggiorni ora o la prossima volta.`))),
+    const go = h('button', {
+      class: 'btn primary lg block upd-go', type: 'button', onClick: () => {
+        go.disabled = true; go.classList.add('busy'); go.replaceChildren(h('span', { class: 'upd-spin', 'aria-hidden': 'true' }), h('span', {}, 'Aggiornamento…'));
+        try { o.onUpdate && o.onUpdate(); } catch (e) { console.error(e); }
+        setTimeout(() => close(false), 600);
+      }
+    }, h('span', { html: ico('download') }), h('span', {}, 'Aggiorna ora'));
+    const card = h('div', { class: 'upd-card glass-strong', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title', 'aria-describedby': 'upd-text' },
+      h('div', { class: 'upd-handle', 'aria-hidden': 'true' }),
+      h('div', { class: 'upd-hero' },
+        h('div', { class: 'upd-logo', html: MARK }),
+        h('div', { class: 'upd-eyebrow' }, 'Aggiornamento disponibile'),
+        h('h2', { class: 'upd-title', id: 'upd-title' }, 'GymFlow ', h('span', { class: 'upd-ver num' }, o.version)),
+        h('p', { class: 'upd-text', id: 'upd-text' }, 'Aggiorna ora o la prossima volta: i tuoi dati restano dove sono.')),
       lines.length ? h('div', { class: 'upd-notes' },
         h('div', { class: 'upd-notes-t' }, 'Novità'),
-        h('ul', {}, lines.map(l => h('li', {}, h('span', { class: 'upd-li-ic', html: check }), h('span', {}, l))))) : null,
+        h('ul', {}, lines.map((l, i) => h('li', { style: { '--i': i } }, h('span', { class: 'upd-li-ic', html: ico('check') }), h('span', {}, l))))) : null,
       h('div', { class: 'upd-actions' }, go, later));
     const backdrop = h('div', { class: 'upd-backdrop' }, card);
     let closed = false, fromBack = false;
     const release = App.pushBack ? App.pushBack(() => { fromBack = true; close(true); }) : () => { };
+    const onKey = e => { if (e.key === 'Escape') close(true); };
     function close(snooze) {
       if (closed) return; closed = true;
       if (snooze) snoozed = true;
       if (!fromBack) release();
+      document.removeEventListener('keydown', onKey);
       backdrop.classList.remove('open');
-      setTimeout(() => backdrop.remove(), 400);
+      setTimeout(() => backdrop.remove(), 450);
       open = null;
     }
+    document.addEventListener('keydown', onKey);
     root.append(backdrop);
     requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('open')));
     setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { } }, 450);
