@@ -5,7 +5,10 @@
    calendario), Peso corporeo. Ogni grafico compare UNA sola volta (funzione da non rompere).
    Esercizi: ricerca, elenco con mini andamento, dettaglio con Spotlight, migliori serie e ultime volte.
    Storico: allenamenti per mese; il tocco apre il riepilogo (eliminazione con uscita automatica, in workout.js).
-   Espone anche window.GFProgress (usato dalla Home). */
+   Espone anche window.GFProgress (usato dalla Home).
+   v5.1: i grafici principali (Spotlight della Panoramica e del dettaglio esercizio) si possono vedere a linea o a colonne
+   (Store.state.settings.chartStyle, vale per tutti; cambio animato senza ridisegnare la pagina); icona della scheda al posto
+   del colore; barra delle sezioni seguita con IntersectionObserver (niente letture di layout mentre si scorre). */
 (function () {
   const h = App.h, fmt = App.fmt;
   const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
@@ -97,12 +100,17 @@
   }
   const plain = html => String(html).replace('<small>', ' ').replace('</small>', '');
 
-  function routineColor(s) {
+  /** icona della scheda di un allenamento (v5.1: al posto del colore). Senza scheda (o scheda eliminata) si indovina
+      dal nome e dagli esercizi dell'allenamento stesso. */
+  function sessionIcon(s, size) {
     const r = s.routineId && (Store.state.routines || []).find(x => x.id === s.routineId);
-    return (r && r.color) || 'var(--fg-3)';
+    const src = r || { name: s.name || '', exercises: (s.entries || []).map(e => ({ exId: e.exId })) };
+    let svg = '';
+    try { svg = App.routineIcon ? App.routineIcon(src, size) : App.icon('dumbbell', size); } catch (e) { svg = App.icon('dumbbell', size); }
+    return h('span', { class: 'prog-ricon', 'aria-hidden': 'true', html: svg });
   }
 
-  /** riga di un allenamento: data in un blocchetto, nome (pallino della scheda), durata · serie, carico */
+  /** riga di un allenamento: data in un blocchetto, nome (con l'icona della scheda), durata · serie, carico */
   function sessionRow(s, onTap) {
     const pr = s.prs && s.prs.length, d = new Date(s.date), n = sessionSetCount(s);
     const row = h('div', { class: 'list-item prog-srow' },
@@ -111,7 +119,7 @@
         h('span', { class: 'prog-dblock-d' }, String(d.getDate()))),
       h('div', { class: 'li-main' },
         h('div', { class: 'li-title prog-srow-title' },
-          h('i', { class: 'prog-dot', 'aria-hidden': 'true', style: { background: routineColor(s) } }),
+          sessionIcon(s, 15),
           h('span', { class: 'prog-name' }, s.name || 'Allenamento'),
           pr ? tag('Record') : null),
         h('div', { class: 'li-sub prog-srow-sub' }, `${fmt.dur(s.durationSec || 0)} · ${n} serie`)),
@@ -153,6 +161,43 @@
   function segmented(items, cls, label, onPick) {
     return h('div', { class: 'segmented ' + cls, role: 'group', 'aria-label': label },
       items.map(([k, l]) => h('button', { type: 'button', 'data-k': k, onClick: () => onPick(k) }, l)));
+  }
+
+  // ---------- modo dei grafici principali: linea o colonne (si ricorda, vale per tutti) ----------
+  const chartStyle = () => (Store.state.settings && Store.state.settings.chartStyle) === 'bar' ? 'bar' : 'line';
+  const CS_ITEMS = [
+    ['line', 'Grafico a linea', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5c2.6 0 3.4-6.5 6-6.5s2.9 4.5 5.4 4.5c2.6 0 3.3-7 5.6-7"/></svg>'],
+    ['bar', 'Grafico a colonne', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5.5 19.5v-6M10 19.5V9M14.5 19.5v-4M19 19.5V5.5"/></svg>']
+  ];
+  const hub = { toggles: new Set(), charts: new Set() };
+  let quietSave = false;   // il salvataggio della scelta non deve ridisegnare la vista (il cambio è animato sul posto)
+  function markCS(box) {
+    const m = chartStyle();
+    box.querySelectorAll('button').forEach((b, i) => { const on = b.dataset.k === m; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) box.style.setProperty('--i', String(i)); });
+    if (!box._seen) { box._seen = true; box.classList.add('prog-notr'); requestAnimationFrame(() => requestAnimationFrame(() => box.classList.remove('prog-notr'))); }
+  }
+  function setChartStyle(m) {
+    if (chartStyle() === m) return;
+    Store.state.settings.chartStyle = m;
+    quietSave = true;
+    try { Store.save('change'); } finally { quietSave = false; }
+    App.haptic && App.haptic(6);
+    hub.toggles.forEach(b => { if (b.isConnected) markCS(b); else hub.toggles.delete(b); });
+    hub.charts.forEach(el => { if (el.isConnected && el._ctl) el._ctl.setMode(m); else hub.charts.delete(el); });
+  }
+  /** controllo piccolo linea/colonne (due icone, pollice che scivola). onSpot: versione chiara per la Spotlight (senza vetro) */
+  function styleToggle(onSpot) {
+    const box = h('div', { class: 'prog-cs' + (onSpot ? ' on-spot' : ''), role: 'group', 'aria-label': 'Tipo di grafico' },
+      CS_ITEMS.map(([k, label, svg]) => h('button', { type: 'button', 'data-k': k, 'aria-label': label, title: label, html: svg, onClick: () => setChartStyle(k) })));
+    hub.toggles.add(box);
+    markCS(box);
+    return box;
+  }
+  /** grafico principale (linea/colonne): disegna e lo registra per i cambi di modo */
+  function mainChart(el, data, opts) {
+    const ctl = Charts.area(el, data, Object.assign({ mode: chartStyle() }, opts));
+    el._ctl = ctl; hub.charts.add(el);
+    return ctl;
   }
 
   /** Spotlight con grafico: occhiello (+ controllo a destra), numero grande, riga meta (delta / data dello scrub), grafico, piede */
@@ -295,7 +340,7 @@
     const pills = spotSeg(PERIODS, 'prog-per', 'Periodo', id => { if (st.period !== id) { st.period = lastPeriod = id; App.haptic && App.haptic(6); update(true); st.onPeriod(); } });
     const metrics = spotSeg(Object.keys(METRICS).map(k => [k, METRICS[k].tab]), 'prog-met', 'Cosa mostrare', k => { if (lastMetric !== k) { lastMetric = k; App.haptic && App.haptic(6); numEl._cu = null; update(true); } });
     const iconBox = h('span', { class: 'prog-spot-ic' });
-    const el = spotCard({ icon: 'trending-up', labEl, numEl, metaEl, chartEl, top: pills, foot: metrics });
+    const el = spotCard({ icon: 'trending-up', labEl, numEl, metaEl, chartEl, top: pills, foot: metrics, aside: styleToggle(true) });
     el.querySelector('.prog-spot-eb').replaceChildren(iconBox, labEl);
 
     function update(animate) {
@@ -316,7 +361,7 @@
       };
       meta();
       const data = A.buckets.map((b, i) => ({ x: b.d0, y: b[lastMetric], label: b.label, xl: bucketTick(A, b, i) }));
-      Charts.area(chartEl, data, {
+      mainChart(chartEl, data, {
         tone: 'spot', zero: true, height: low() ? 120 : 168, animate, format: v => plain(M.render(v)), tipValue: false,
         onScrub: p => {
           if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); metaEl.style.visibility = 'hidden'; }
@@ -639,9 +684,9 @@
     const metaEl = h('div', { class: 'prog-spot-meta' });
     const chartEl = h('div', { class: 'prog-chart prog-spot-chart' });
     const nS = chrono.length;
-    const countChip = h('span', { class: 'spot-chip prog-cnt' }, `${nS} ${nS === 1 ? 'volta' : 'volte'}`);
+    const times = `${nS} ${nS === 1 ? 'volta' : 'volte'}`;
     const pills = useReps ? null : spotSeg(Object.keys(SER).map(k => [k, SER[k].short || SER[k].tab]), 'prog-met', 'Cosa mostrare', k => { if (key !== k) { key = lastExMetric = k; App.haptic && App.haptic(6); numEl._cu = null; upd(true); } });
-    box.append(spotCard({ icon: useTime ? 'timer' : 'trending-up', labEl, numEl, metaEl, chartEl, aside: countChip, foot: pills }));
+    box.append(spotCard({ icon: useTime ? 'timer' : 'trending-up', labEl, numEl, metaEl, chartEl, aside: styleToggle(true), foot: pills }));
     function upd(anim) {
       const M = SER[key], ys = chrono.map(M.get), last = ys[ys.length - 1];
       if (pills) markActive(pills, key);
@@ -650,11 +695,11 @@
       const meta = () => {
         metaEl.style.visibility = ''; metaEl.replaceChildren();
         const dEl = ys.length > 1 ? deltaPct(last, ys[0], true) : null;
-        if (dEl) metaEl.append(dEl, h('span', { class: 'spot-sub' }, 'dalla prima volta'));
-        else metaEl.append(h('span', { class: 'spot-sub' }, 'Ultima volta · ' + relDate(chrono[nS - 1].date)));
+        if (dEl) metaEl.append(dEl, h('span', { class: 'spot-sub' }, 'dalla prima volta · ' + times));
+        else metaEl.append(h('span', { class: 'spot-sub' }, 'Ultima volta · ' + relDate(chrono[nS - 1].date) + ' · ' + times));
       };
       meta();
-      Charts.area(chartEl, chrono.map((c, i) => ({ x: new Date(c.date), y: ys[i], label: cap(fmt.date(c.date, { day: 'numeric', month: 'long', year: 'numeric' })) })), {
+      mainChart(chartEl, chrono.map((c, i) => ({ x: new Date(c.date), y: ys[i], label: cap(fmt.date(c.date, { day: 'numeric', month: 'long', year: 'numeric' })) })), {
         tone: 'spot', height: low() ? 120 : 168, animate: anim, format: v => plain(M.render(v)), tipValue: false,
         onScrub: p => {
           if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.innerHTML = M.render(p.y); metaEl.style.visibility = 'hidden'; }
@@ -694,7 +739,7 @@
           h('span', { class: 'prog-dblock-wd' }, fmt.date(d, { month: 'short' }).replace('.', '')),
           h('span', { class: 'prog-dblock-d' }, String(d.getDate()))),
         h('div', { class: 'li-main' },
-          h('div', { class: 'prog-hsub' }, s ? (s.name || 'Allenamento') : cap(fmt.date(d, { weekday: 'long' })), pr ? tag('Record') : null),
+          h('div', { class: 'prog-hsub' }, s ? sessionIcon(s, 14) : null, h('span', { class: 'prog-hsub-t' }, s ? (s.name || 'Allenamento') : cap(fmt.date(d, { weekday: 'long' }))), pr ? tag('Record') : null),
           h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-set' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}`)))),
         s ? h('span', { class: 'li-chev', html: App.icon('chevron-right', 18) }) : null);
       if (s) tappable(row, () => sessionSheet(s));
@@ -738,29 +783,34 @@
 
       const seg = h('div', { class: 'segmented prog-tabs', role: 'tablist', 'aria-label': 'Sezioni' });
       const bar = h('div', { class: 'prog-bar' }, seg);
+      const sentinel = h('div', { class: 'prog-sentinel', 'aria-hidden': 'true' });
       const body = h('div', { class: 'prog-body' });
       const today = cap(fmt.date(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }));
       container.append(
         h('header', { class: 'page-head prog-head' }, h('div', { class: 'page-head-text' }, h('span', { class: 'eyebrow-date' }, today), h('h1', { class: 'large-title' }, 'Progressi'))),
-        bar, body);
+        sentinel, bar, body);
       const top = () => { if (window.scrollY > 0) window.scrollTo(0, 0); };
       body.addEventListener('prog-tab', e => { st.tab = e.detail.tab; st.ex = null; draw(true); drawSeg(); top(); });
       body.addEventListener('prog-ex', e => { st.from = st.tab; st.tab = 'exercises'; st.ex = e.detail.id; draw(true); drawSeg(); top(); });
       // chiude il dettaglio di un esercizio e torna da dove lo si era aperto (Panoramica o elenco Esercizi)
       function closeDetail() { st.ex = null; if (st.from) { st.tab = st.from; st.from = null; } draw(true); drawSeg(); top(); }
 
-      // la barra delle sezioni resta sotto la #topbar: diventa una capsula di vetro SOLO quando galleggia sul contenuto
-      let sraf = 0;
-      const onScroll = () => {
-        if (sraf) return;
-        sraf = requestAnimationFrame(() => {
-          sraf = 0;
-          if (!bar.isConnected) return;
-          const stickTop = parseFloat(getComputedStyle(bar).top) || 0;
-          bar.classList.toggle('stuck', window.scrollY > 4 && bar.getBoundingClientRect().top <= stickTop + 0.5);
-        });
-      };
-      window.addEventListener('scroll', onScroll, { passive: true });
+      // la barra delle sezioni resta sotto la #topbar: diventa una capsula di vetro SOLO quando galleggia sul contenuto.
+      // Niente lavoro durante lo scorrimento: un IntersectionObserver guarda un segnaposto subito sopra la barra.
+      let io = null, ioRaf = 0;
+      function watchBar() {
+        if (io) { io.disconnect(); io = null; }
+        if (!bar.isConnected || !('IntersectionObserver' in window)) return;
+        const stickTop = parseFloat(getComputedStyle(bar).top) || 0;
+        io = new IntersectionObserver(es => {
+          const e = es[es.length - 1];
+          bar.classList.toggle('stuck', !e.isIntersecting && e.boundingClientRect.top < stickTop + 1);
+        }, { rootMargin: `-${Math.round(stickTop) + 1}px 0px 0px 0px`, threshold: 0 });
+        io.observe(sentinel);
+      }
+      const onResize = () => { cancelAnimationFrame(ioRaf); ioRaf = requestAnimationFrame(watchBar); };
+      ioRaf = requestAnimationFrame(watchBar);
+      window.addEventListener('resize', onResize, { passive: true });
 
       let drawn = false;
       function drawSeg() {
@@ -800,7 +850,7 @@
 
       let raf = 0;
       const off = Store.on((s, reason) => {
-        if (reason === 'active') return;
+        if (reason === 'active' || quietSave) return;
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(() => {
           if (!body.isConnected) return;
@@ -812,7 +862,7 @@
           if (y) window.scrollTo(0, y);
         });
       });
-      return () => { off(); cancelAnimationFrame(raf); cancelAnimationFrame(sraf); window.removeEventListener('scroll', onScroll); if (relBack) { const r = relBack; relBack = null; r(); } };
+      return () => { off(); cancelAnimationFrame(raf); cancelAnimationFrame(ioRaf); if (io) io.disconnect(); window.removeEventListener('resize', onResize); if (relBack) { const r = relBack; relBack = null; r(); } };
     }
   });
 })();

@@ -1,6 +1,6 @@
 /* GymFlow — sagoma del corpo con i muscoli evidenziati (prefisso bm-) · stile v8 "Liquid" (5.0).
    Sagoma neutra e morbida; i muscoli lavorati sono una scala di OPACITÀ dell'accento (--t 0..1 da js/bodymap.js),
-   che si accende con una transizione a cascata. Legenda: una sola barra sfumata. Niente rosso/verde. */
+   su uno strato separato che si accende animando solo l'opacità (v5.1: fluido sul telefono). Legenda: una sola barra sfumata. Niente rosso/verde. */
 
 .bm-card, .bm-figs {
   --bm-ease: cubic-bezier(.16, 1, .3, 1);
@@ -42,16 +42,16 @@ html[data-theme="dark"] .bm-card, html[data-theme="dark"] .bm-figs {
 .bm-n { fill: var(--bm-base); stroke: none; }
 .bm-hair { fill: var(--bm-edge); }
 .bm-border { fill: none; stroke: var(--bm-edge); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-/* muscoli: base neutra + velo d'accento con opacità --t (si accendono a cascata) */
-.bm-m {
-  fill: color-mix(in srgb, var(--accent) calc(var(--t, 0) * 100%), var(--bm-base));
-  stroke: none;
-  transition: fill 1s var(--bm-ease) var(--d, 0ms);
-}
-@supports not (fill: color-mix(in srgb, red 50%, blue)) {
-  .bm-m { fill: var(--bm-base); }
-  .bm-m.on { fill: var(--accent); fill-opacity: calc(.35 + .65 * var(--t, 0)); }
-}
+/* muscoli: sagoma neutra + strato d'accento (fill-opacity = --t) che si accende animando SOLO la sua opacità */
+.bm-stack { position: relative; width: 100%; }
+.bm-stack > .bm-ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-height: none; }
+.bm-mb { fill: var(--bm-base); stroke: none; }
+.bm-m { fill: var(--accent); fill-opacity: var(--t, 0); stroke: none; }
+.bm-ov { opacity: 0; transition: opacity .9s var(--bm-ease); }
+.bm-fig + .bm-fig .bm-ov { transition-delay: .12s; }
+.bm-figs.lit .bm-ov { opacity: 1; }
+.bm-figs.bm-re .bm-ov { animation: bm-re .55s var(--bm-ease) both; }
+@keyframes bm-re { from { opacity: .25; } to { opacity: 1; } }
 
 /* ---------- legenda: una barra sfumata "Poco → Molto" ---------- */
 .bm-scale { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 0; font-size: 12px; font-weight: 600; color: var(--fg-3); }
@@ -60,7 +60,7 @@ html[data-theme="dark"] .bm-card, html[data-theme="dark"] .bm-figs {
 /* compatibilità (vecchie legende / chip, se usate altrove) */
 .bm-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 14px; font-size: 13px; font-weight: 600; color: var(--fg-2); }
 .bm-leg { display: inline-flex; align-items: center; gap: 7px; }
-.bm-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--accent) calc(var(--t, 0) * 100%), var(--bm-base)); transition: background-color .5s ease; }
+.bm-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--accent) calc(var(--t, 0) * 100%), var(--bm-base)); }
 .bm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0 2px; list-style: none; }
 .bm-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--fill); color: var(--fg); font-size: 13.5px; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bm-chip.ind { color: var(--fg-2); font-weight: 500; }
@@ -70,4 +70,4 @@ html[data-theme="dark"] .bm-card, html[data-theme="dark"] .bm-figs {
 
 @media (min-width: 700px) { .bm-card { padding: 22px 22px 20px; } }
 @media (max-height: 500px) { .bm-figs { max-width: 280px; } .bm-svg { max-height: 220px; } }
-@media (prefers-reduced-motion: reduce) { .bm-m, .bm-dot { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bm-ov { transition: none; } .bm-figs.bm-re .bm-ov { animation: none; } }

@@ -8,6 +8,17 @@
     'home': '<path d="M4 10.4 12 4l8 6.4V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M9.6 20.5v-5.4a1 1 0 0 1 1-1h2.8a1 1 0 0 1 1 1v5.4"/>',
     'calendar': '<rect x="4" y="5" width="16" height="15.5" rx="3.6"/><path d="M4 10h16M8.5 3.4v3.2M15.5 3.4v3.2"/>',
     'dumbbell': '<rect x="5.2" y="6.4" width="3" height="11.2" rx="1.3"/><rect x="15.8" y="6.4" width="3" height="11.2" rx="1.3"/><path d="M2.6 9.8v4.4M21.4 9.8v4.4M8.2 12h7.6"/>',
+    // ---- icone delle schede (le sceglie l'utente al posto del colore) ----
+    'w-chest': '<path d="M4.6 7.2C6.6 5.6 9.2 5 12 5s5.4.6 7.4 2.2v4.6c0 4.6-3.2 8.2-7.4 8.2s-7.4-3.6-7.4-8.2z"/><path d="M7.4 11.4c1.6 1.4 3.2 1.4 4.6 0 1.4 1.4 3 1.4 4.6 0M12 5v6.4"/>',
+    'w-back': '<path d="M5.6 5.4 12 8.4l6.4-3v5.8l-2.2 8.6H7.8L5.6 11.2z"/><path d="M12 8.4v11.4M8.6 13.4 12 15l3.4-1.6"/>',
+    'w-legs': '<path d="M8.6 3.4v6.8l-1.4 5.2 1.4 5.2H5.8M15.4 3.4v6.8l1.4 5.2-1.4 5.2h2.8"/><path d="M8.6 3.4h6.8"/>',
+    'w-arm': '<path d="M5 20.2c-.4-4.4.6-8.2 3.4-10.8l2.2-4c.6-1 1.9-1.2 2.7-.4l.5.5c.7.7.6 1.8-.2 2.3l-1.8 1.4c2.8-.8 5.8.4 6.6 3.4.9 3.2-1.4 6.6-4.8 6.6z"/><path d="M9.4 15.2c1.6.6 3.4.4 4.6-.8"/>',
+    'w-shoulders': '<circle cx="12" cy="6" r="2.6"/><path d="M4 19.6v-3.4c0-3.2 2.4-5.4 5.2-5.4h5.6c2.8 0 5.2 2.2 5.2 5.4v3.4"/><path d="M8.6 14.2v5.4M15.4 14.2v5.4"/>',
+    'w-core': '<rect x="7" y="3.8" width="10" height="16.4" rx="4.2"/><path d="M12 3.8v16.4M7 9.2h10M7 14.6h10"/>',
+    'w-run': '<circle cx="14.6" cy="4.6" r="1.9"/><path d="M7 21l3.2-5.4 3 2.2V22M10.2 15.6l1.6-6.2 3.6 2.4 3 .6M11.8 9.4 8 9.8 6 12.4"/>',
+    'w-bike': '<circle cx="6" cy="16" r="3.6"/><circle cx="18" cy="16" r="3.6"/><path d="M6 16l3.8-7h5.4M18 16l-3.2-7M9.8 9l2.6 7H6M13.4 6H16"/>',
+    'w-stretch': '<circle cx="12" cy="4.8" r="1.9"/><path d="M4 9.4l8 1.6 8-1.6M12 11v4.2l-4 5.4M12 15.2l4 5.4"/>',
+    'w-full': '<circle cx="12" cy="4.6" r="1.9"/><path d="M5 9.2h14M12 9.2v5.4M12 14.6l-3.4 6M12 14.6l3.4 6"/><path d="M3.4 7.6v3.2M20.6 7.6v3.2"/>',
     // ---- icone per tipo di attrezzo (esercizi) ----
     'eq-barbell': '<path d="M2.5 12h19"/><rect x="4.8" y="6.2" width="2.6" height="11.6" rx="1.1"/><rect x="16.6" y="6.2" width="2.6" height="11.6" rx="1.1"/><path d="M9.2 9v6M14.8 9v6"/>',
     'eq-dumbbell': '<rect x="3" y="8" width="4.6" height="8" rx="1.7"/><rect x="16.4" y="8" width="4.6" height="8" rx="1.7"/><path d="M7.6 12h8.8M1.6 11v2M22.4 11v2"/>',

@@ -1,11 +1,12 @@
-/* GymFlow — Piano: "Serie per muscolo" (volume del piano per muscolo) e "Piano rispettato" (allenamenti fatti rispetto a quelli previsti).
+/* GymFlow — Piano: "Serie per muscolo" (quota delle serie del piano per muscolo, ciambella segmentata) e "Piano rispettato"
+   (allenamenti fatti rispetto a quelli previsti).
    Espone window.PlanBalance = { muscles(opts), adherence(opts) }: ognuna ritorna un HTMLElement oppure null se non c'è nulla da mostrare.
-   opts.animate (default true): barre e numeri si animano quando entrano nello schermo (mai con "riduci movimento").
-   Stili: css/plan-balance.css (prefisso pb-). Barre arrotondate in scala di opacità dell'accento. */
+   opts.animate (default true): ciambella, barre e numeri si animano quando entrano nello schermo (mai con "riduci movimento").
+   Stili: css/plan-balance.css (prefisso pb-). Segmenti in toni dell'accento a opacità diverse; solo i muscoli allenati. */
 (function () {
-  const LO = 10, HI = 20;                                   // serie settimanali consigliate per muscolo
-  const SKIP = ['Cardio', 'Altro', 'Corpo intero'];         // non sono gruppi muscolari con una fascia consigliata
-  const MAIN = ['Petto', 'Schiena', 'Spalle', 'Quadricipiti', 'Femorali', 'Glutei'];
+  const SKIP = ['Cardio', 'Altro', 'Corpo intero'];         // non sono gruppi muscolari
+  const TONES = [1, .74, .56, .42, .3, .2];                 // opacità dell'accento, dal muscolo più allenato
+  const MAXSEG = 6;                                          // oltre: gli ultimi diventano "Altri"
   const DAYS = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
 
   const h = (...a) => App.h(...a);
@@ -41,47 +42,71 @@
     return days ? { by, days } : null;
   }
 
+  /** percentuali intere che sommano sempre a 100 (metodo dei resti maggiori) */
+  function percents(vals) {
+    const tot = vals.reduce((t, v) => t + v, 0) || 1;
+    const raw = vals.map(v => v / tot * 100), out = raw.map(Math.floor);
+    let rest = 100 - out.reduce((t, v) => t + v, 0);
+    raw.map((v, i) => [v - out[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (rest > 0) { out[i]++; rest--; } });
+    return out;
+  }
+
   function muscles(opts) {
     opts = opts || {};
     const vol = weeklyVolume();
     if (!vol) return null;
-    const rows = Object.entries(vol.by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
-    const missing = MAIN.filter(m => !vol.by[m]);
-    const low = rows.filter(([, v]) => v < LO).map(([m]) => m);
-    const animate = opts.animate !== false && !reduced();
-
-    const card = h('section', { class: 'card pb-card pb-muscles', 'aria-label': 'Serie a settimana per muscolo' },
-      h('div', { class: 'pb-head' },
-        h('div', { class: 'pb-sub' }, `Dal piano · ${vol.days} ${vol.days === 1 ? 'allenamento' : 'allenamenti'} a settimana`),
-        h('div', { class: 'pb-leg', 'aria-hidden': 'true' }, h('i', { class: 'pb-leg-band' }), `${LO}–${HI} consigliate`)));
-
+    let rows = Object.entries(vol.by).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it')).map(([m, v]) => ({ m, v }));
+    const card = h('section', { class: 'card pb-card pb-muscles' });
     if (!rows.length) {
+      card.setAttribute('aria-label', 'Serie per muscolo');
       card.append(h('p', { class: 'pb-empty' }, 'Le schede del piano non hanno esercizi con un gruppo muscolare.'));
-    } else {
-      const max = Math.max(HI + 4, rows[0][1]);
-      const plot = h('div', { class: 'pb-plot' + (animate ? ' pb-pre' : '') });
-      plot.style.setProperty('--lo', String(LO / max));
-      plot.style.setProperty('--hi', String(HI / max));
-      rows.forEach(([m, v], i) => {
-        const tone = v < LO ? 'low' : v > HI ? 'high' : 'ok';
-        const what = tone === 'low' ? 'sotto la fascia consigliata' : tone === 'high' ? 'sopra la fascia consigliata' : 'nella fascia consigliata';
-        // scala di opacità dell'accento: più serie = barra più intensa
-        const a = (0.32 + 0.68 * Math.min(1, v / Math.max(HI, rows[0][1]))).toFixed(2);
-        const fill = h('span', { class: 'pb-fill', style: `--i:${i};--a:${a};width:${Math.max(3, v / max * 100)}%` });
-        plot.append(h('div', { class: 'pb-row ' + tone, role: 'img', 'aria-label': `${m}: ${v} serie a settimana, ${what}` },
-          h('span', { class: 'pb-l' }, m),
-          h('span', { class: 'pb-track' }, h('i', { class: 'pb-band' }), fill),
-          h('span', { class: 'pb-v num' }, String(v))));
-      });
-      card.append(plot);
-      // la barra "cresce" scoprendosi con clip-path (angoli arrotondati intatti) quando la card entra nello schermo
-      if (animate) whenVisible(plot, () => requestAnimationFrame(() => plot.classList.remove('pb-pre')));
+      return card;
     }
+    if (rows.length > MAXSEG) {
+      const rest = rows.slice(MAXSEG - 1);
+      rows = rows.slice(0, MAXSEG - 1).concat([{ m: 'Altri', v: rest.reduce((t, r) => t + r.v, 0), list: rest.map(r => r.m), other: true }]);
+    }
+    const total = rows.reduce((t, r) => t + r.v, 0);
+    const pct = percents(rows.map(r => r.v));
+    const animate = opts.animate !== false && !reduced();
+    card.setAttribute('aria-label', 'Serie per muscolo: ' + rows.map((r, i) => `${r.m} ${pct[i]}%`).join(', ') + `. ${total} serie a settimana`);
 
-    const foot = [];
-    if (low.length) foot.push(h('div', { class: 'pb-foot-r' }, h('span', { class: 'pb-foot-k' }, `Sotto ${LO} serie`), h('span', {}, list(low))));
-    if (missing.length) foot.push(h('div', { class: 'pb-foot-r' }, h('span', { class: 'pb-foot-k' }, 'Non allenati'), h('span', {}, list(missing))));
-    if (foot.length) card.append(h('div', { class: 'pb-foot' }, foot));
+    // ciambella: un arco per muscolo (stroke-dasharray), separati da un piccolo spazio; ognuno si "disegna" dal suo inizio
+    const NS = 'http://www.w3.org/2000/svg', R = 48, C = 2 * Math.PI * R, GAP = rows.length > 1 ? 3 : 0;
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120'); svg.setAttribute('class', 'pb-donut-svg'); svg.setAttribute('aria-hidden', 'true');
+    const circ = cls => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '60'); c.setAttribute('cy', '60'); c.setAttribute('r', String(R)); c.setAttribute('class', cls); return c; };
+    svg.append(circ('pb-donut-track'));
+    let start = 0;
+    rows.forEach((r, i) => {
+      const len = Math.max(.5, r.v / total * C - GAP);
+      const seg = circ('pb-seg' + (r.other ? ' other' : ''));
+      seg.setAttribute('stroke-dasharray', `${len.toFixed(2)} ${C.toFixed(2)}`);
+      seg.setAttribute('stroke-dashoffset', animate ? len.toFixed(2) : '0');
+      seg.setAttribute('transform', `rotate(${(-90 + (start + GAP / 2) / C * 360).toFixed(2)} 60 60)`);
+      seg.style.setProperty('--a', String(TONES[i] || .2));
+      seg.style.setProperty('--i', String(i));
+      seg.dataset.len = len.toFixed(2);
+      svg.append(seg);
+      start += r.v / total * C;
+    });
+    const nEl = h('span', { class: 'pb-donut-n num' }, String(total));
+    const donut = h('div', { class: 'pb-donut' }, svg, h('div', { class: 'pb-donut-c' }, nEl, h('span', { class: 'pb-donut-l' }, 'serie a sett.')));
+
+    const legend = h('ul', { class: 'pb-legend', 'aria-hidden': 'true' }, rows.map((r, i) => h('li', {
+      class: 'pb-lg' + (r.other ? ' other' : ''), style: `--a:${TONES[i] || .2};--i:${i}`, title: r.other ? r.list.join(', ') : null
+    }, h('i', { class: 'pb-sw' }), h('span', { class: 'pb-lg-n' }, r.m), h('span', { class: 'pb-lg-p num' }, pct[i] + '%'))));
+
+    const wrap = h('div', { class: 'pb-mus' + (animate ? ' pb-pre' : '') }, donut, legend);
+    card.append(wrap);
+    if (animate) {
+      nEl.textContent = '0';
+      whenVisible(wrap, () => requestAnimationFrame(() => {
+        wrap.classList.remove('pb-pre');
+        svg.querySelectorAll('.pb-seg').forEach(c => c.setAttribute('stroke-dashoffset', '0'));
+        App.countUp ? App.countUp(nEl, total, { dur: 900 }) : (nEl.textContent = String(total));
+      }));
+    }
     return card;
   }
 

@@ -2,7 +2,8 @@
    Composizione: testata (.page-head: data piccola + saluto + avatar di vetro) · UNA Spotlight (.spot) col momento di oggi
    (in corso / fatto / previsto / riposo / senza piano / benvenuto) · settimana stile Fitness · bento di .tile
    (anello obiettivo col gradiente del marchio, costanza, volume) · "Ultimi allenamenti" in .list.
-   Logica invariata rispetto alla 4.0: cambiano markup, gerarchia, copy e css (css/home.css). */
+   Logica invariata rispetto alla 4.0: cambiano markup, gerarchia, copy e css (css/home.css).
+   v5.1: icona della scheda (App.routineIcon) al posto del pallino colore; archi di luce statici; meno elementi animati insieme. */
 (function () {
   const h = App.h, fmt = App.fmt;
   const DAY = 864e5;
@@ -11,6 +12,8 @@
   const GP = () => window.GFProgress || null;
   const ic = (n, s) => h('span', { class: 'home-ic', 'aria-hidden': 'true', html: App.icon(n, s || 18) });
   const REDUCED = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /** icona della scheda (v5.1, al posto del colore): cerchio con l'SVG di App.routineIcon */
+  const rIcon = (r, size) => App.routineIcon ? App.routineIcon(r, size) : App.icon('dumbbell', size);
 
   // ---------- helpers ----------
   const sessions = () => Store.state.sessions || [];
@@ -131,7 +134,7 @@
       h('div', { class: 'page-head-text' },
         h('span', { class: 'eyebrow-date' }, fmt.date(now, { weekday: 'long', day: 'numeric', month: 'long' })),
         h('h1', { class: 'large-title' }, first ? `Ciao, ${first}` : 'Oggi')),
-      h('button', { class: 'icon-btn glass home-avatar', type: 'button', 'aria-label': 'Profilo e impostazioni', onClick: () => App.navigate('settings') },
+      h('button', { class: 'icon-btn home-avatar' + (n ? ' has-name' : ''), type: 'button', 'aria-label': 'Profilo e impostazioni', onClick: () => App.navigate('settings') },
         n ? h('span', { class: 'home-avatar-t', 'aria-hidden': 'true' }, n.charAt(0).toUpperCase()) : ic('user', 20)));
   }
 
@@ -141,7 +144,7 @@
   }
   const chip = (icon, text) => h('span', { class: 'spot-chip' }, icon ? ic(icon, 14) : null, h('span', {}, text));
   const actions = (...b) => h('div', { class: 'home-actions' }, b.filter(Boolean));
-  /** decorazione: archi concentrici di luce in alto a destra (solo estetica) */
+  /** decorazione: archi concentrici di luce in alto a destra (statici: niente disegno animato, v5.1) */
   function spotArt() {
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('class', 'home-spot-art'); svg.setAttribute('aria-hidden', 'true');
@@ -153,9 +156,11 @@
     });
     return svg;
   }
-  function spotShell(kind, eyebrow, title, sub) {
-    return h('section', { class: 'spot home-spot home-spot-' + kind, 'aria-label': typeof title === 'string' ? title : null },
+  /** routine (facoltativa): la sua icona in un cerchio bianco semitrasparente, al centro degli archi di luce */
+  function spotShell(kind, eyebrow, title, sub, routine) {
+    return h('section', { class: 'spot home-spot home-spot-' + kind + (routine ? ' has-ri' : ''), 'aria-label': typeof title === 'string' ? title : null },
       spotArt(),
+      routine ? h('span', { class: 'home-spot-ri', 'aria-hidden': 'true', html: rIcon(routine, 20) }) : null,
       h('div', { class: 'spot-eyebrow home-spot-eyebrow' }, eyebrow),
       h('h2', { class: 'spot-title home-spot-title' }, title),
       sub ? h('p', { class: 'spot-sub home-spot-sub' }, sub) : null);
@@ -180,12 +185,13 @@
       }),
       more > 0 ? h('li', { class: 'home-pv-more', style: '--i:3' }, `e altri ${more}`) : null);
   }
-  /** riquadro di vetro "prossimo allenamento" dentro la Spotlight (pallino 8px col colore della scheda) */
+  /** riquadro "prossimo allenamento" dentro la Spotlight: fondo bianco semitrasparente (niente backdrop-filter) e icona della scheda */
   function nextPanel(nx) {
     const r = nx.routine, n = (r.exercises || []).length;
     return h('button', { class: 'home-next', type: 'button', 'aria-label': `Prossimo: ${r.name}, ${dayLabel(nx.date)} alle ${timeOf(nx)}. Inizia`, onClick: () => App.navigate('workout', { routineId: r.id }) },
+      h('span', { class: 'home-next-ri', 'aria-hidden': 'true', html: rIcon(r, 18) }),
       h('span', { class: 'home-next-main' },
-        h('span', { class: 'home-next-k num' }, h('span', { class: 'home-dot', style: r.color ? { background: r.color } : null }), `Prossimo · ${dayLabel(nx.date)} ${timeOf(nx)}`),
+        h('span', { class: 'home-next-k num' }, `Prossimo · ${dayLabel(nx.date)} ${timeOf(nx)}`),
         h('span', { class: 'home-next-t' }, r.name),
         h('span', { class: 'home-next-s num' }, plural(n, 'esercizio', 'esercizi') + (n ? ` · ~${estMinutes(r)} min` : ''))),
       h('span', { class: 'home-next-go' }, ic('chevron-right', 18)));
@@ -198,7 +204,7 @@
       const a = st.active;
       const done = (a.entries || []).reduce((n, e) => n + e.sets.filter(x => x.done).length, 0);
       const tot = (a.entries || []).reduce((n, e) => n + e.sets.length, 0);
-      const el = spotShell('live', [h('span', { class: 'home-live-dot', 'aria-hidden': 'true' }), h('span', {}, 'In corso')], a.name || 'Allenamento libero');
+      const el = spotShell('live', [h('span', { class: 'home-live-dot', 'aria-hidden': 'true' }), h('span', {}, 'In corso')], a.name || 'Allenamento libero', null, a.routineId && routineById(a.routineId));
       const tick = () => fmt.time((Date.now() - (a.startedAt || Date.now())) / 1000);
       const t = h('div', { class: 'big-num home-timer', role: 'timer', 'aria-label': 'Tempo trascorso' }, tick());
       bag.iv.push(setInterval(() => { t.textContent = tick(); }, 1000));
@@ -218,7 +224,7 @@
     const today = sessions().filter(s => sameDay(s.date, now));
     if (today.length) {
       const s = today[0], nx = nextWorkout(true), n = (s.entries || []).length, pr = (s.prs || []).length;
-      const el = spotShell('done', [h('span', { class: 'home-done-ic' }, checkSvg(.35)), h('span', {}, 'Fatto oggi')], s.name || 'Allenamento');
+      const el = spotShell('done', [h('span', { class: 'home-done-ic' }, checkSvg(.35)), h('span', {}, 'Fatto oggi')], s.name || 'Allenamento', null, s.routineId && routineById(s.routineId));
       const pct = deltaPct(s);
       const vol = Store.toDisplay(sessVol(s));
       el.append(
@@ -253,7 +259,7 @@
     const r = entry && routineById(entry.routineId);
     if (r) {
       const n = (r.exercises || []).length;
-      const el = spotShell('plan', [ic('calendar-check', 15), h('span', {}, 'Allenamento di oggi')], r.name);
+      const el = spotShell('plan', [ic('calendar-check', 15), h('span', {}, 'Allenamento di oggi')], r.name, null, r);
       el.append(h('div', { class: 'spot-chips' },
         chip('dumbbell', plural(n, 'esercizio', 'esercizi')),
         n ? chip('clock', `~${estMinutes(r)} min`) : null,
@@ -314,7 +320,7 @@
         onClick: () => { if (sess.length && GP()) GP().sessionSheet(sess[0]); }
       },
         h('span', { class: 'home-day-l', 'aria-hidden': 'true' }, L[i]),
-        h('span', { class: 'home-dd ' + state, 'aria-hidden': 'true' }, sess.length ? checkSvg(.3 + i * .05) : h('span', { class: 'num' }, String(d.getDate())))));
+        h('span', { class: 'home-dd ' + state, 'aria-hidden': 'true' }, sess.length ? checkSvg() : h('span', { class: 'num' }, String(d.getDate())))));
     }
     return h('section', { class: 'card home-weekcard', 'aria-label': 'Questa settimana' },
       h('div', { class: 'home-card-head' },
@@ -404,9 +410,9 @@
       const e = Store.entryOn(d), r = e && routineById(e.routineId);
       if (!r) continue;
       rows.push(h('button', { class: 'list-item home-row', type: 'button', style: '--i:' + rows.length, onClick: () => App.navigate('workout', { routineId: r.id }) },
-        h('span', { class: 'li-icon' }, ic('calendar', 18)),
+        h('span', { class: 'li-icon soft home-ri', 'aria-hidden': 'true', html: rIcon(r, 18) }),
         h('span', { class: 'li-main' },
-          h('span', { class: 'li-title home-row-t' }, r.color ? h('span', { class: 'home-dot', style: { background: r.color } }) : null, r.name),
+          h('span', { class: 'li-title home-row-t' }, h('span', {}, r.name)),
           h('span', { class: 'li-sub num' }, cap(fmt.date(d, { weekday: 'long', day: 'numeric', month: 'short' })) + (e.time ? ' · ' + e.time : '') + ' · ' + plural((r.exercises || []).length, 'esercizio', 'esercizi'))),
         h('span', { class: 'li-chev' }, ic('chevron-right', 18))));
     }
@@ -424,9 +430,9 @@
         const r = s.routineId && routineById(s.routineId);
         const go = () => GP() && GP().sessionSheet(s);
         return h('button', { class: 'list-item home-row', type: 'button', style: '--i:' + i, onClick: go },
-          h('span', { class: 'li-icon' }, ic('dumbbell', 18)),
+          h('span', { class: 'li-icon home-ri', 'aria-hidden': 'true', html: r ? rIcon(r, 18) : App.icon('dumbbell', 18) }),
           h('span', { class: 'li-main' },
-            h('span', { class: 'li-title home-row-t' }, r && r.color ? h('span', { class: 'home-dot', style: { background: r.color } }) : null, h('span', {}, s.name || 'Allenamento')),
+            h('span', { class: 'li-title home-row-t' }, h('span', {}, s.name || 'Allenamento')),
             h('span', { class: 'li-sub num' }, `${cap(rel)} · ${fmt.dur(s.durationSec || 0)} · ${plural(n, 'esercizio', 'esercizi')}`)),
           h('span', { class: 'home-tr' },
             h('span', { class: 'home-tr-v num' }, fmt.num(Store.toDisplay(sessVol(s)), 0), h('small', {}, ' ' + Store.unit())),

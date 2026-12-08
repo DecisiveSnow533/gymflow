@@ -1,15 +1,19 @@
 /* GymFlow — pop-up "Aggiornamento disponibile" v5.0 "Liquid" (prefisso upd-).
    Foglio di vetro (.glass-strong del core) staccato dai bordi come i fogli di iOS 26: sale dal basso su telefono,
-   centrato su schermi larghi. Marchio col gradiente, versione grande, novità a cascata, un solo pulsante primario. */
+   centrato su schermi larghi. Marchio col gradiente, versione grande, novità a cascata, un solo pulsante primario.
+   v5.1 (fluidità): il velo scuro sfuma con opacity (::before) e la sfocatura dietro è fissa (mai animata); il foglio sale
+   con la curva iOS (niente molla su un elemento grande); ingressi interni ridotti a 4 blocchi. */
 .upd-backdrop {
   position: fixed; inset: 0; z-index: 250;
   display: flex; align-items: flex-end; justify-content: center;
   padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 10px);
   background: transparent;
-  transition: background-color .35s ease-out, -webkit-backdrop-filter .35s ease-out, backdrop-filter .35s ease-out;
 }
-.upd-backdrop.open { background: var(--backdrop); }
-html:not([data-glass="off"]) .upd-backdrop.open { -webkit-backdrop-filter: blur(6px) saturate(1.2); backdrop-filter: blur(6px) saturate(1.2); }
+.upd-backdrop::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--backdrop); opacity: 0; transition: opacity .35s ease-out;
+}
+.upd-backdrop.open::before { opacity: 1; }
 
 .upd-card {
   position: relative; isolation: isolate;
@@ -17,8 +21,8 @@ html:not([data-glass="off"]) .upd-backdrop.open { -webkit-backdrop-filter: blur(
   width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
   padding: 10px 22px 14px;
   border-radius: calc(var(--radius-lg) + 8px);
-  opacity: 0; transform: translateY(60px) scale(.97);
-  transition: opacity .25s ease-out, transform .6s var(--spring-soft);
+  opacity: 0; transform: translate3d(0, 60px, 0) scale(.97);
+  transition: opacity .25s ease-out, transform .55s var(--ease-ios);
 }
 .upd-backdrop.open .upd-card { opacity: 1; transform: none; }
 .upd-handle { flex: none; width: 36px; height: 5px; margin: 0 auto -6px; border-radius: 3px; background: var(--fg-3); opacity: .5; }
@@ -54,23 +58,19 @@ html:not([data-glass="off"]) .upd-backdrop.open { -webkit-backdrop-filter: blur(
 @keyframes upd-spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .upd-backdrop.open .upd-hero > * { animation: upd-rise .6s var(--ease) both; }
-  .upd-backdrop.open .upd-logo { animation: upd-pop .7s .05s var(--spring) both; }
-  .upd-backdrop.open .upd-eyebrow { animation-delay: .1s; }
-  .upd-backdrop.open .upd-title { animation-delay: .14s; }
-  .upd-backdrop.open .upd-text { animation-delay: .18s; }
-  .upd-backdrop.open .upd-notes { animation: upd-rise .6s .2s var(--ease) both; }
-  .upd-backdrop.open .upd-notes li { animation: upd-rise .55s calc(.26s + var(--i, 0) * .06s) var(--ease) both; }
-  .upd-backdrop.open .upd-actions { animation: upd-rise .6s .3s var(--ease) both; }
-  @keyframes upd-rise { from { opacity: 0; transform: translateY(12px); } }
-  @keyframes upd-pop { from { opacity: 0; transform: scale(.6); } }
+  .upd-backdrop.open .upd-logo { animation: upd-pop .55s .08s var(--ease) both; }
+  .upd-backdrop.open .upd-hero { animation: upd-rise .55s .1s var(--ease) both; }
+  .upd-backdrop.open .upd-notes { animation: upd-rise .55s .18s var(--ease) both; }
+  .upd-backdrop.open .upd-actions { animation: upd-rise .55s .24s var(--ease) both; }
+  @keyframes upd-rise { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
+  @keyframes upd-pop { from { opacity: 0; transform: scale(.75); } }
 }
 
 /* schermi larghi e alti: finestra centrata */
 @media (min-width: 700px) and (min-height: 501px) {
   .upd-backdrop { align-items: center; }
   .upd-handle { display: none; }
-  .upd-card { padding: 26px 26px 16px; border-radius: var(--radius-lg); transform: translateY(16px) scale(.95); transition: opacity .2s ease-out, transform .5s var(--spring); }
+  .upd-card { padding: 26px 26px 16px; border-radius: var(--radius-lg); transform: translate3d(0, 16px, 0) scale(.96); transition: opacity .2s ease-out, transform .45s var(--ease); }
 }
 /* orizzontale su telefono: centrata, due colonne, pulsanti in riga */
 @media (max-height: 500px) {
@@ -90,4 +90,4 @@ html:not([data-glass="off"]) .upd-backdrop.open { -webkit-backdrop-filter: blur(
   .upd-actions .btn, .upd-actions .btn.lg { flex: 1; min-height: 46px; font-size: 16px; }
   .upd-card:not(:has(.upd-notes)) .upd-hero { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) { .upd-backdrop, .upd-card { transition: none; } .upd-spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .upd-backdrop::before, .upd-card { transition: none; } .upd-spin { animation: none; } }

@@ -46,6 +46,35 @@
   }
   const exIcon = (ex, size = 20) => icon(exIconName(ex), size);
 
+  // ---------- icona della scheda (v5.1: sostituisce il colore) ----------
+  // routine.icon = nome scelto dall'utente; se manca si indovina dal nome della scheda o dai muscoli degli esercizi.
+  const ROUTINE_ICONS = [
+    { id: 'dumbbell', label: 'Pesi' }, { id: 'w-chest', label: 'Petto' }, { id: 'w-back', label: 'Schiena' },
+    { id: 'w-legs', label: 'Gambe' }, { id: 'w-arm', label: 'Braccia' }, { id: 'w-shoulders', label: 'Spalle' },
+    { id: 'w-core', label: 'Addome' }, { id: 'w-full', label: 'Total body' }, { id: 'w-run', label: 'Corsa' },
+    { id: 'w-bike', label: 'Bici' }, { id: 'w-stretch', label: 'Mobilità' }, { id: 'eq-kettlebell', label: 'Kettlebell' },
+    { id: 'flame', label: 'Intenso' }, { id: 'heart', label: 'Cardio' }, { id: 'bolt', label: 'Forza' }, { id: 'star', label: 'Preferito' }
+  ];
+  const ICON_WORDS = [
+    [/petto|chest|push|spinta/i, 'w-chest'], [/schien|back|pull|tirata|dorsal/i, 'w-back'], [/gamb|leg|squat|quadric|glute/i, 'w-legs'],
+    [/bracc|arm|bicip|tricip/i, 'w-arm'], [/spall|shoulder/i, 'w-shoulders'], [/addom|core|abs/i, 'w-core'],
+    [/full|total|corpo/i, 'w-full'], [/corsa|run|cardio/i, 'w-run'], [/bici|bike|spin/i, 'w-bike'], [/mobil|stretch|yoga/i, 'w-stretch']
+  ];
+  const MUSCLE_ICON = { 'Petto': 'w-chest', 'Schiena': 'w-back', 'Quadricipiti': 'w-legs', 'Femorali': 'w-legs', 'Glutei': 'w-legs', 'Polpacci': 'w-legs',
+    'Bicipiti': 'w-arm', 'Tricipiti': 'w-arm', 'Avambracci': 'w-arm', 'Spalle': 'w-shoulders', 'Addome': 'w-core', 'Cardio': 'w-run', 'Corpo intero': 'w-full' };
+  function routineIconName(r) {
+    if (typeof r === 'string') r = (Store.state.routines || []).find(x => x.id === r);
+    if (!r) return 'dumbbell';
+    if (r.icon && window.Icons && Icons.names.includes(r.icon)) return r.icon;
+    const w = ICON_WORDS.find(([re]) => re.test(r.name || '')); if (w) return w[1];
+    const count = {};
+    (r.exercises || []).forEach(e => { const ex = Store.exercise(e.exId); const k = ex && MUSCLE_ICON[ex.muscle]; if (k) count[k] = (count[k] || 0) + 1; });
+    const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    return best ? best[0] : 'dumbbell';
+  }
+  /** App.routineIcon(routineOrId, size) → stringa SVG dell'icona della scheda */
+  const routineIcon = (r, size = 20) => icon(routineIconName(r), size);
+
   // ---------- formattazione ----------
   const fmt = {
     // separatore delle migliaia sempre ("4.821", non "4821"); i browser che non conoscono 'always' tornano al comportamento normale
@@ -437,8 +466,8 @@
   }
 
   const App = {
-    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp,
-    VERSION: '5.0.0',
+    $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
+    VERSION: '5.1.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

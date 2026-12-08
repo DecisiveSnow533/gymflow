@@ -1,14 +1,14 @@
 {
-  "version": "5.0.0",
+  "version": "5.1.0",
   "notes": [
-    "Stile tutto nuovo, ispirato ad Apple e al vetro liquido di iOS 26, con i colori del sito",
-    "Una card in evidenza col gradiente blu per ogni schermata",
-    "Animazioni fluide tra le schede, l'allenamento si apre come un pannello che sale",
-    "Numeri che salgono, anelli che si disegnano e contenuti che entrano scorrendo",
-    "Barra in alto che compare scorrendo e tab bar che si rimpicciolisce",
-    "Cambio tema e colore con una dissolvenza morbida",
-    "Piano: tocca un giorno per vederlo, toccalo ancora per modificarlo",
-    "Riepilogo: puoi scartare l'allenamento appena finito",
-    "Numeri con il punto delle migliaia"
+    "Animazioni più fluide e leggere su tutto il telefono",
+    "La barra in basso non esce più dal suo spazio",
+    "Schede con icone da scegliere al posto dei colori",
+    "Notifiche: ora le accendi e le spegni con un interruttore",
+    "Piano: nuova Settimana tipo compatta e muscoli allenati in percentuale",
+    "Progressi: scegli se vedere i grafici a linea o a colonne",
+    "Esercizi a tempo: conto alla rovescia con play, pausa e vibrazione",
+    "Elimina serie: il rosso resta solo dietro la riga",
+    "Toccando un campo non compare più la barra Copia/Taglia"
   ]
 }

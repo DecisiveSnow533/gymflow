@@ -5,7 +5,10 @@
    - spark: mini linea per tessere e righe. hbar: barre orizzontali. ring: anello con tratto a gradiente --accent → --accent-2.
    - donut, heat: torta ad anello e calendario a celle (scala di opacità dell'accento).
    opts.tone = 'spot' → disegno bianco per stare dentro la Spotlight (.spot). Solo token, nessuna libreria.
-   Ogni funzione svuota `el` e ridisegna; si adatta alla larghezza (ResizeObserver). Le firme pubbliche non cambiano. */
+   Ogni funzione svuota `el` e ridisegna; si adatta alla larghezza (ResizeObserver). Le firme pubbliche non cambiano
+   (area/line ora RESTITUISCONO un piccolo controllo {setMode, mode} per il modo linea/colonne: opts.mode).
+   v5.1 fluidità: si animano solo transform/opacity (e stroke-dashoffset per disegnare le linee); niente vetro sulle capsule;
+   lo scrub sposta con transform guida, punto e capsula senza ridisegnare l'SVG; pochi elementi animati insieme. */
 (function () {
   const NS = 'http://www.w3.org/2000/svg';
   let uid = 0;
@@ -16,45 +19,62 @@
     const st = document.createElement('style');
     st.id = 'gf-charts-css';
     st.textContent = `
-.ch-wrap{position:relative;width:100%;font-family:inherit;--ch-ease:cubic-bezier(.16,1,.3,1);--ch-spring:cubic-bezier(.34,1.56,.64,1);--ch-area-top:.24}
+.ch-wrap{position:relative;width:100%;font-family:inherit;--ch-ease:cubic-bezier(.16,1,.3,1);--ch-ease-ios:cubic-bezier(.32,.72,0,1);--ch-spring:cubic-bezier(.34,1.56,.64,1);--ch-area-top:.24}
 html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
 .ch-svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .ch-svg text{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .ch-areafill{stop-opacity:var(--ch-area-top)}
-.ch-tip{position:absolute;left:0;top:0;z-index:5;pointer-events:none;display:flex;align-items:baseline;gap:6px;padding:6px 12px;border-radius:999px;white-space:nowrap;
-  background:var(--glass-bg-strong,var(--bg-elev));-webkit-backdrop-filter:var(--glass-blur,none);backdrop-filter:var(--glass-blur,none);box-shadow:var(--glass-box,0 8px 24px -8px rgba(0,0,0,.3));
+.ch-tip{position:absolute;left:0;top:0;z-index:5;pointer-events:none;will-change:transform}
+.ch-tip-in{display:flex;align-items:baseline;gap:6px;padding:6px 12px;border-radius:999px;white-space:nowrap;
+  background:var(--bg-elev);box-shadow:0 8px 20px -8px rgba(0,0,0,.32),0 0 0 .5px var(--sep);
   color:var(--fg);font-size:12.5px;line-height:1.2;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;
-  opacity:0;transform:translate(-50%,-100%) translateY(-4px) scale(.9);transition:opacity .16s ease-out,transform .35s var(--ch-spring)}
-.ch-tip.show{opacity:1;transform:translate(-50%,-100%) translateY(-8px)}
+  opacity:0;transform:translate(-50%,-100%) translateY(-2px) scale(.92);transition:opacity .14s ease-out,transform .26s var(--ch-ease)}
+.ch-tip.show .ch-tip-in{opacity:1;transform:translate(-50%,-100%) translateY(-6px)}
 .ch-tip b{font-weight:700;font-size:13.5px}
 .ch-tip small{font-size:12px;font-weight:500;color:var(--fg-2)}
 .ch-empty{display:grid;place-items:center;min-height:96px;color:var(--fg-3);font-size:14px;text-align:center}
 .ch-empty.spot{color:color-mix(in srgb,var(--spot-fg,#fff) 70%,transparent)}
-.ch-draw{stroke-dasharray:1 1;animation:ch-draw 1.25s var(--ch-ease) both}
-.ch-area{transform-box:fill-box;transform-origin:50% 100%;animation:ch-rise 1.1s var(--ch-ease) .2s both}
-.ch-pop{transform-box:fill-box;transform-origin:center;animation:ch-pop .6s var(--ch-spring) both;animation-delay:var(--d,0ms)}
-.ch-halo{transform-box:fill-box;transform-origin:center;animation:ch-pulse 1.6s var(--ch-ease) both;animation-delay:var(--d,1200ms)}
+.ch-draw{stroke-dasharray:1 1;animation:ch-draw 1.1s var(--ch-ease) both}
+.ch-area{animation:ch-fade .9s var(--ch-ease) .15s both}
+.ch-pop{transform-box:fill-box;transform-origin:center;animation:ch-pop .5s var(--ch-ease) both;animation-delay:var(--d,0ms)}
+.ch-halo{transform-box:fill-box;transform-origin:center;animation:ch-pulse 1.4s var(--ch-ease) both;animation-delay:var(--d,1100ms)}
 .ch-fade{animation:ch-fade .5s var(--ch-ease) both;animation-delay:var(--d,0ms)}
-.ch-bar{transform-box:fill-box;transform-origin:50% 100%;animation:ch-grow .75s var(--ch-ease) both;animation-delay:calc(var(--i,0) * 28ms);transition:fill .25s ease-out,opacity .2s ease-out}
+.ch-bar{transform-box:fill-box;transform-origin:50% 100%;animation:ch-grow .7s var(--ch-ease) both;animation-delay:calc(var(--i,0) * 28ms)}
 .ch-seg{animation:ch-seg .9s var(--ch-ease) both;transition:opacity .15s}
 .ch-ring{transition:stroke-dashoffset 1.2s var(--ch-ease)}
+.ch-lyr{transition:opacity .22s ease-out}
+.ch-lyr.ch-hide{opacity:0}
+.ch-off{display:none}
 .ch-noanim .ch-draw,.ch-noanim .ch-area,.ch-noanim .ch-pop,.ch-noanim .ch-fade,.ch-noanim .ch-bar,.ch-noanim .ch-seg{animation:none}
 .ch-noanim .ch-halo{display:none}
 .ch-noanim .ch-ring{transition:none}
 @keyframes ch-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes ch-rise{from{opacity:0;transform:scaleY(.4)}to{opacity:1;transform:none}}
-@keyframes ch-pop{0%{transform:scale(.2);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes ch-pop{0%{transform:scale(.3);opacity:0}100%{transform:none;opacity:1}}
 @keyframes ch-pulse{0%{transform:scale(.6);opacity:.55}100%{transform:scale(2.4);opacity:0}}
 @keyframes ch-fade{from{opacity:0}to{opacity:1}}
 @keyframes ch-grow{from{transform:scaleY(0)}to{transform:none}}
 @keyframes ch-seg{from{stroke-dasharray:0 100}}
+.ch-cols{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;opacity:0;transition:opacity .2s ease-out;--ch-st:24ms}
+.ch-cols.show{opacity:1;transition-duration:.12s}
+.ch-col{position:absolute;overflow:hidden}
+.ch-col>i{position:absolute;left:0;right:0;top:0;bottom:0;display:block;border-radius:var(--ch-r,6px) var(--ch-r,6px) 1px 1px;background:var(--ch-bar);
+  transform:translate3d(0,101%,0);transition:transform .3s var(--ch-ease-ios)}
+.ch-cols.show .ch-col>i{transform:none;transition:transform .62s var(--ch-ease);transition-delay:calc(var(--i,0) * var(--ch-st))}
+.ch-col.hi>i,.ch-cols.sel .ch-col.on>i{background:var(--ch-bar-hi)}
+.ch-cols.sel .ch-col.hi:not(.on)>i{background:var(--ch-bar)}
+.ch-col.zero>i{background:var(--ch-bar-0)}
+.ch-still .ch-col>i,.ch-cols.ch-still{transition:none!important}
+.ch-cur{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;visibility:hidden}
+.ch-cur.show{visibility:visible}
+.ch-guide{position:absolute;left:-.5px;top:0;width:0;border-left:1px dashed var(--ch-guide);will-change:transform}
+.ch-dot{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:var(--ch-dot);box-shadow:0 0 0 var(--ch-dot-ring,3px) var(--ch-ring),0 0 0 calc(var(--ch-dot-ring,3px) + 6px) var(--ch-halo);will-change:transform}
 .ch-hb{display:flex;flex-direction:column;gap:12px}
 .ch-hb-row{display:grid;grid-template-columns:minmax(0,6.2rem) minmax(0,1fr) 2.4rem;gap:12px;align-items:center}
 .ch-hb-l{font-size:14px;font-weight:550;color:var(--fg);letter-spacing:-.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-hb-v{font-size:13.5px;font-weight:600;color:var(--fg-2);text-align:right;font-variant-numeric:tabular-nums}
-.ch-hb-track{position:relative;height:8px;border-radius:999px;background:var(--fill)}
-.ch-hb-fill{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:999px;clip-path:inset(0 100% 0 0 round 999px);transition:clip-path 1.2s var(--ch-ease);transition-delay:calc(120ms + var(--i,0) * 80ms)}
-.ch-hb-fill.on{clip-path:inset(0 0 0 0 round 999px)}
+.ch-hb-track{position:relative;height:8px;border-radius:999px;background:var(--fill);overflow:hidden}
+.ch-hb-fill{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:999px;transform-origin:0 50%;transform:scaleX(0);transition:transform 1s var(--ch-ease);transition-delay:calc(120ms + var(--i,0) * 70ms)}
+.ch-hb-fill.on{transform:none}
 .ch-noanim .ch-hb-fill{transition:none}
 .ch-donut{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}
 .ch-donut .ch-svg{width:min(100%,160px);flex:0 0 auto;margin:0 auto}
@@ -64,7 +84,7 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
 .ch-leg i{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
 .ch-leg b{flex:1;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-leg span{color:var(--fg-2);font-variant-numeric:tabular-nums;font-size:13px}
-@media (prefers-reduced-motion:reduce){.ch-draw,.ch-area,.ch-pop,.ch-fade,.ch-bar,.ch-seg{animation:none!important}.ch-halo{display:none}.ch-tip,.ch-hb-fill,.ch-ring{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.ch-draw,.ch-area,.ch-pop,.ch-fade,.ch-bar,.ch-seg{animation:none!important}.ch-halo{display:none}.ch-tip-in,.ch-hb-fill,.ch-ring,.ch-lyr,.ch-cols,.ch-col>i{transition:none!important}}
 `;
     document.head.appendChild(st);
   })();
@@ -128,21 +148,24 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
     return wrap;
   }
 
-  /** capsula di vetro che segue il dito (x, y in coordinate del viewBox; la capsula sta SOPRA y) */
+  /** capsula (fondo pieno, niente vetro dentro le card) che segue il dito. x, y in coordinate del viewBox; la capsula sta SOPRA y.
+   *  Si sposta SOLO con transform (niente left/top): nessun ricalcolo del layout mentre si scorre. k = scala px/viewBox (facoltativa). */
   function makeTip(wrap, svgEl, W) {
-    const t = div('ch-tip');
+    const t = div('ch-tip'), inner = div('ch-tip-in');
+    t.append(inner);
     wrap.append(t);
+    let lastHtml = '', hw = 0;
     const onDoc = e => { if (!wrap.isConnected) { document.removeEventListener('pointerdown', onDoc, true); return; } if (!wrap.contains(e.target)) t.classList.remove('show'); };
     document.addEventListener('pointerdown', onDoc, true);
     return {
       el: t,
-      show(x, y, html) {
-        t.innerHTML = html;
+      show(x, y, html, k) {
+        if (html !== lastHtml) { inner.innerHTML = html; lastHtml = html; hw = inner.offsetWidth / 2; }
+        k = k || (svgEl.getBoundingClientRect().width / W) || 1;
+        const w = W * k;
+        const px = Math.min(Math.max(x * k, hw + 2), w - hw - 2);
+        t.style.transform = `translate3d(${px.toFixed(1)}px,${(y * k).toFixed(1)}px,0)`;
         t.classList.add('show');
-        const k = svgEl.getBoundingClientRect().width / W || 1;
-        const w = wrap.clientWidth, hw = t.offsetWidth / 2;
-        t.style.left = Math.min(Math.max(x * k, hw + 2), w - hw - 2) + 'px';
-        t.style.top = (y * k) + 'px';
       },
       hide() { t.classList.remove('show'); }
     };
@@ -219,10 +242,13 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
       const step = labelStep(n, slot, Math.max(26, Math.max(...data.map(d => String(d.label || '').length)) * 6.3 + 10));
       const bars = [], vals = [];
       const hOf = d => d.value > 0 ? Math.max(4, plotH * d.value / max) : 3;
+      // mini: UNA sola animazione per tutto il gruppo (meno elementi animati insieme)
+      const host = mini ? s('g', { class: 'ch-bar' }) : svg;
+      if (mini) svg.append(host);
       data.forEach((d, i) => {
         const cx = slot * i + slot / 2, h = hOf(d);
-        const p = s('rect', { x: (cx - bw / 2).toFixed(1), y: (top + plotH - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1), rx: Math.min(r, h / 2).toFixed(1), class: 'ch-bar' }, `--i:${i}`);
-        svg.append(p); bars.push(p);
+        const p = s('rect', { x: (cx - bw / 2).toFixed(1), y: (top + plotH - h).toFixed(1), width: bw.toFixed(1), height: h.toFixed(1), rx: Math.min(r, h / 2).toFixed(1), class: mini ? null : 'ch-bar' }, mini ? null : `--i:${i}`);
+        host.append(p); bars.push(p);
         if (!mini) {
           const t = s('text', { x: cx, y: top + plotH - h - 7, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 650, class: 'ch-fade' }, `fill:${C.label};--d:450ms`);
           t.textContent = d.value > 0 ? fmtV(d.value) : '';
@@ -272,15 +298,20 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
   }
 
   // ============================================================ AREA
-  /** Linea liscia con area sfumata, punto finale con alone, scrub al tocco.
+  /** Linea liscia con area sfumata, punto finale con alone, scrub al tocco. Facoltativo: modo "colonne".
    *  data: [{x:Date|number, y:number, label?, xl?}]
-   *  opts: {height, smooth, scrub, onScrub(point|null,i), tone:'spot', dark (= spot), format, unit, zero, axis, xFormat, animate, dots, tipValue} */
+   *  opts: {height, smooth, scrub, onScrub(point|null,i), tone:'spot', dark (= spot), format, unit, zero, axis, xFormat, animate, dots, tipValue,
+   *         mode:'line'|'bar' (se presente il grafico sa anche fare le colonne e si può cambiare con il controllo restituito)}
+   *  Ritorna {setMode(m, animate), mode}: passaggio animato (le colonne salgono dal basso, la linea si ridisegna).
+   *  Lo scrub non tocca l'SVG: sposta con transform solo guida, punto e capsula (strati HTML sopra il grafico). */
   function area(el, data, opts) {
     opts = opts || {};
-    if (!el) return;
+    const ctl = { mode: opts.mode === 'bar' ? 'bar' : 'line', setMode() { } };
+    if (!el) return ctl;
     data = (data || []).filter(d => d && d.y != null && isFinite(d.y));
     const spot = opts.tone === 'spot' || !!opts.dark;
-    if (!data.length) return empty(el, opts.emptyText, spot ? 'spot' : '');
+    if (!data.length) { empty(el, opts.emptyText, spot ? 'spot' : ''); return ctl; }
+    const canBar = opts.mode != null;
     const scrub = opts.scrub !== false;
     const fmtV = makeFormat(opts, 1);
     const H = opts.height || 190, axis = opts.axis !== false;
@@ -290,6 +321,13 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
     const xFmt = opts.xFormat || dShort;
     const labelOf = d => d.label || (timeBased ? new Date(d.x).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : String(d.x));
     const C = palette(spot);
+    let painter = null;   // funzioni del disegno corrente (cambiano a ogni ridisegno per resize)
+    ctl.setMode = (m, animate) => {
+      m = m === 'bar' && canBar ? 'bar' : 'line';
+      if (m === ctl.mode) return;
+      ctl.mode = m;
+      if (painter) painter(m, animate !== false && !isReduced());
+    };
     mount(el, opts, (wrap, W) => {
       const padL = 6, padR = 12, padT = scrub ? 30 : 12, padB = axis ? 24 : 8;
       const pw = W - padL - padR, ph = H - padT - padB, n = data.length;
@@ -304,6 +342,10 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
       else X = i => padL + (n === 1 ? pw / 2 : pw * i / (n - 1));
       const pts = data.map((d, i) => ({ x: X(i), y: Y(d.y) }));
       const baseY = padT + ph;
+      // colonne: una per punto, distanza uguale, base a ZERO (barre oneste)
+      const slot = pw / n, bw = Math.max(3, Math.min(slot * .6, 24));
+      const bx = i => padL + slot * (i + .5);
+      const bTop = Math.max(...ys) > 0 ? Math.max(...ys) * 1.08 : 1;
       const svg = s('svg', { class: 'ch-svg', viewBox: `0 0 ${W} ${H}`, role: 'img' });
       const defs = s('defs'); svg.append(defs);
       const areaFill = grad(defs, { x1: 0, y1: 0, x2: 0, y2: 1 }, [['0%', C.fill, C.top, C.top == null ? 'ch-areafill' : null], ['100%', C.fill, 0]]);
@@ -311,79 +353,168 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
       // griglia quasi invisibile (tratteggio a metà) + linea di base
       svg.append(s('line', { x1: padL, x2: W - padR, y1: padT + ph / 2, y2: padT + ph / 2 }, `stroke:${C.grid};stroke-width:1;stroke-dasharray:2 5`));
       svg.append(s('line', { x1: padL, x2: W - padR, y1: baseY + .5, y2: baseY + .5 }, `stroke:${C.grid};stroke-width:1`));
+      let midTick = null;
       if (axis) {
         const cnt = n === 1 ? 1 : (n < 4 ? 2 : 3);
         for (let k = 0; k < cnt; k++) {
           const f = cnt === 1 ? .5 : k / (cnt - 1);
           const i = Math.round((n - 1) * f);
-          const last = k === cnt - 1;
-          const tx = s('text', { x: cnt === 1 ? W / 2 : (k === 0 ? padL : last ? W - padR : pts[i].x), y: H - 5, 'text-anchor': cnt === 1 ? 'middle' : (k === 0 ? 'start' : last ? 'end' : 'middle'), 'font-size': 11, 'font-weight': last ? 600 : 500 }, `fill:${last ? C.axisNow : C.axis}`);
+          const last = k === cnt - 1, middle = cnt === 3 && k === 1;
+          const lx = () => cnt === 1 ? W / 2 : (k === 0 ? padL : last ? W - padR : (ctl.mode === 'bar' ? bx(i) : pts[i].x));
+          const tx = s('text', { x: lx(), y: H - 5, 'text-anchor': cnt === 1 ? 'middle' : (k === 0 ? 'start' : last ? 'end' : 'middle'), 'font-size': 11, 'font-weight': last ? 600 : 500 }, `fill:${last ? C.axisNow : C.axis}`);
           tx.textContent = data[i].xl || (timeBased ? xFmt(data[i].x) : String(data[i].x));
           svg.append(tx);
+          if (middle) midTick = { el: tx, at: lx };
         }
       }
+      // ---- strato LINEA
       const smooth = opts.smooth !== false;
       const dPath = n === 1 ? '' : (smooth ? smoothD(pts) : pts.map((q, i) => (i ? 'L' : 'M') + q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(''));
-      const lineG = s('g');
+      const lineG = s('g', { class: 'ch-lyr' });
       if (n > 1) {
         lineG.append(s('path', { d: dPath + `L${pts[n - 1].x.toFixed(1)},${baseY}L${pts[0].x.toFixed(1)},${baseY}Z`, class: 'ch-area' }, `fill:${areaFill}`));
         lineG.append(s('path', { d: dPath, pathLength: 1, class: 'ch-draw', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, `stroke:${lineFill};stroke-width:2.75`));
       }
-      svg.append(lineG);
-      // punti intermedi (solo se pochi e ben distanziati)
+      // punti intermedi (solo se pochi e ben distanziati): compaiono insieme, una sola animazione
       const dots = opts.dots !== false && n > 2 && n <= 24 && pw / (n - 1) >= 16;
-      if (dots) pts.slice(0, -1).forEach((q, i) => svg.append(spot
-        ? s('circle', { cx: q.x, cy: q.y, r: 2.4, class: 'ch-pop' }, `fill:${C.mid};--d:${Math.round(200 + 900 * i / (n - 1))}ms`)
-        : s('circle', { cx: q.x, cy: q.y, r: 2.6, class: 'ch-pop' }, `fill:${C.mid};stroke:${C.line1};stroke-width:1.6;--d:${Math.round(200 + 900 * i / (n - 1))}ms`)));
+      if (dots) {
+        const dg = s('g', { class: 'ch-fade' }, '--d:700ms');
+        pts.slice(0, -1).forEach(q => dg.append(spot
+          ? s('circle', { cx: q.x, cy: q.y, r: 2.4 }, `fill:${C.mid}`)
+          : s('circle', { cx: q.x, cy: q.y, r: 2.6 }, `fill:${C.mid};stroke:${C.line1};stroke-width:1.6`)));
+        lineG.append(dg);
+      }
       // punto finale: alone fisso + un'onda all'arrivo
-      const L = pts[n - 1], dEnd = n > 1 ? 1150 : 150;
-      const endG = s('g');
+      const L = pts[n - 1], dEnd = n > 1 ? 1000 : 150;
+      const endG = s('g', { class: 'ch-lyr' });
       endG.append(s('circle', { cx: L.x, cy: L.y, r: 11, class: 'ch-pop' }, `fill:${C.dot};fill-opacity:.16;--d:${dEnd}ms`));
       endG.append(s('circle', { cx: L.x, cy: L.y, r: 7, class: 'ch-halo' }, `fill:${C.dot};--d:${dEnd + 150}ms`));
       endG.append(s('circle', { cx: L.x, cy: L.y, r: 5, class: 'ch-pop' }, `fill:${C.dot};stroke:${C.ring};stroke-width:${spot ? 0 : 2.5};--d:${dEnd}ms`));
-      svg.append(endG);
+      lineG.append(endG);
+      svg.append(lineG);
+
+      // ---- strato COLONNE (HTML sopra l'SVG: crescono con transform, sul compositore)
+      let cols = null, colEls = [];
+      if (canBar) {
+        cols = div('ch-cols');
+        cols.style.cssText = spot
+          ? `--ch-bar:${spotA(34)};--ch-bar-hi:${SPOT};--ch-bar-0:${spotA(18)};--ch-st:${Math.min(26, 360 / n).toFixed(1)}ms`
+          : `--ch-bar:var(--fill-strong);--ch-bar-hi:linear-gradient(to top, var(--accent), rgb(var(--accent-light-rgb)));--ch-bar-0:var(--sep);--ch-st:${Math.min(26, 360 / n).toFixed(1)}ms`;
+        cols.style.setProperty('--ch-r', Math.min(bw / 2, 6).toFixed(1) + 'px');
+        const pct = (v, of) => (v / of * 100).toFixed(3) + '%';
+        data.forEach((d, i) => {
+          const v = Math.max(0, d.y), hh = v > 0 ? Math.max(3, ph * v / bTop) : 2;
+          const c = div('ch-col' + (i === n - 1 ? ' hi' : '') + (v > 0 ? '' : ' zero'));
+          c.style.cssText = `left:${pct(bx(i) - bw / 2, W)};width:${pct(bw, W)};top:${pct(baseY - hh, H)};height:${pct(hh, H)};--i:${i}`;
+          c.append(document.createElement('i'));
+          cols.append(c); colEls.push(c);
+        });
+        if (wrap.classList.contains('ch-noanim')) cols.classList.add('ch-still');
+        wrap.append(cols);
+      }
+
+      // cambio modo: lo strato che esce sfuma, quello che entra si anima (la linea si ridisegna, le colonne salgono)
+      let hideT = 0;
+      function apply(m, anim) {
+        clearTimeout(hideT);
+        if (midTick) midTick.el.setAttribute('x', midTick.at());
+        if (!cols) return;
+        if (anim) cols.classList.remove('ch-still');
+        if (m === 'bar') {
+          lineG.classList.add('ch-hide');
+          cols.classList.remove('ch-off');
+          if (anim) { void cols.offsetWidth; requestAnimationFrame(() => cols.classList.add('show')); } else cols.classList.add('show');
+          hideT = setTimeout(() => lineG.classList.add('ch-off'), anim ? 240 : 0);
+          if (!anim) lineG.classList.add('ch-off');
+        } else {
+          cols.classList.remove('show');
+          if (anim) wrap.classList.remove('ch-noanim');
+          lineG.classList.remove('ch-off', 'ch-hide');
+          // la linea si ridisegna da capo (area che sfuma, tratto con stroke-dashoffset, punto finale)
+          if (anim) lineG.querySelectorAll('.ch-draw,.ch-area,.ch-pop,.ch-halo,.ch-fade').forEach(e => {
+            if (e.getAnimations) e.getAnimations().forEach(a => { try { a.currentTime = 0; a.play(); } catch (x) { /* */ } });
+          });
+          if (!anim) cols.classList.add('ch-off');
+          else hideT = setTimeout(() => cols.classList.add('ch-off'), 320);
+        }
+      }
+      painter = apply;
+      if (canBar) {
+        if (ctl.mode === 'bar') { lineG.classList.add('ch-hide', 'ch-off'); }
+        else cols.classList.add('ch-off');
+        if (ctl.mode === 'bar') {
+          if (wrap.classList.contains('ch-noanim')) cols.classList.add('show');
+          else requestAnimationFrame(() => requestAnimationFrame(() => cols.classList.add('show')));
+        }
+      }
 
       if (scrub) {
-        const guide = s('line', { y1: padT - 4, y2: baseY, visibility: 'hidden' }, `stroke:${C.guide};stroke-width:1;stroke-dasharray:3 3`);
-        const dot = s('circle', { r: 6, visibility: 'hidden' }, `fill:${C.dot};stroke:${C.ring};stroke-width:${spot ? 0 : 3}`);
-        const dotHalo = s('circle', { r: 13, visibility: 'hidden' }, `fill:${C.dot};fill-opacity:.18`);
-        svg.append(guide, dotHalo, dot);
+        // cursore HTML: guida + punto, spostati con transform (l'SVG non si ridisegna)
+        const cur = div('ch-cur');
+        cur.style.cssText = `--ch-guide:${C.guide};--ch-dot:${C.dot};--ch-ring:${spot ? 'transparent' : C.ring};--ch-dot-ring:${spot ? '0px' : '3px'};--ch-halo:color-mix(in srgb, ${C.dot} 18%, transparent)`;
+        const guide = div('ch-guide'), dot = div('ch-dot');
+        cur.append(guide, dot);
+        wrap.append(cur);
         const tip = makeTip(wrap, svg, W);
         const hit = s('rect', { x: 0, y: 0, width: W, height: H, fill: 'transparent' });
-        let down = false, cur = -1;
-        const near = e => {
-          const r = svg.getBoundingClientRect();
-          const px = (e.clientX - r.left) * (W / (r.width || W));
+        let down = false, curI = -1, k = 1, left = 0, raf = 0, lastE = null, measured = false;
+        const measure = () => { measured = true; const r = svg.getBoundingClientRect(); k = (r.width || W) / W; left = r.left; guide.style.top = ((padT - 4) * k).toFixed(1) + 'px'; guide.style.height = ((baseY - padT + 4) * k).toFixed(1) + 'px'; };
+        const pick = px => {
+          if (ctl.mode === 'bar') return Math.max(0, Math.min(n - 1, Math.floor((px - padL) / slot)));
           let bi = 0, bd = Infinity;
-          pts.forEach((q, i) => { const dd = Math.abs(q.x - px); if (dd < bd) { bd = dd; bi = i; } });
-          if (bi === cur) return;
-          cur = bi;
-          const q = pts[bi];
-          [guide].forEach(g => { g.setAttribute('x1', q.x); g.setAttribute('x2', q.x); g.setAttribute('visibility', 'visible'); });
-          [dot, dotHalo].forEach(c => { c.setAttribute('cx', q.x); c.setAttribute('cy', q.y); c.setAttribute('visibility', 'visible'); });
-          endG.style.opacity = bi === n - 1 ? '0' : '.35';
+          for (let i = 0; i < n; i++) { const dd = Math.abs(pts[i].x - px); if (dd < bd) { bd = dd; bi = i; } }
+          return bi;
+        };
+        const apply1 = () => {
+          raf = 0;
+          const e = lastE; if (!e) return;
+          const bi = pick((e.clientX - left) / k);
+          if (bi === curI) return;
+          const prev = curI;
+          curI = bi;
+          const bar = ctl.mode === 'bar';
+          if (bar) {
+            if (prev >= 0 && colEls[prev]) colEls[prev].classList.remove('on');
+            colEls[bi].classList.add('on'); cols.classList.add('sel');
+            cur.classList.remove('show');
+          } else {
+            const q = pts[bi];
+            guide.style.transform = `translate3d(${(q.x * k).toFixed(1)}px,0,0)`;
+            dot.style.transform = `translate3d(${(q.x * k).toFixed(1)}px,${(q.y * k).toFixed(1)}px,0)`;
+            cur.classList.add('show');
+            endG.style.opacity = bi === n - 1 ? '0' : '.35';
+          }
           const html = opts.tipValue === false ? `<small style="color:var(--fg)">${esc(labelOf(data[bi]))}</small>` : `<b>${esc(fmtV(data[bi].y))}</b><small>${esc(labelOf(data[bi]))}</small>`;
-          tip.show(q.x, padT - 4, html);
+          tip.show(bar ? bx(bi) : pts[bi].x, padT - 4, html, k);
           if (opts.onScrub) opts.onScrub(data[bi], bi);
           if (navigator.vibrate && e.pointerType === 'touch') { try { navigator.vibrate(4); } catch (x) { /* */ } }
         };
+        const near = e => { if (!measured) measure(); lastE = { clientX: e.clientX, pointerType: e.pointerType }; if (!raf) raf = requestAnimationFrame(apply1); };
         const end = () => {
-          if (cur < 0) return;
-          cur = -1; tip.hide();
-          [guide, dot, dotHalo].forEach(x => x.setAttribute('visibility', 'hidden'));
+          cancelAnimationFrame(raf); raf = 0;
+          if (curI < 0) return;
+          if (colEls[curI]) colEls[curI].classList.remove('on');
+          if (cols) cols.classList.remove('sel');
+          curI = -1; tip.hide();
+          cur.classList.remove('show');
           endG.style.opacity = '';
           if (opts.onScrub) opts.onScrub(null, -1);
         };
-        hit.addEventListener('pointerdown', e => { down = true; try { hit.setPointerCapture(e.pointerId); } catch (x) { /* */ } near(e); });
+        hit.addEventListener('pointerdown', e => { down = true; measure(); try { hit.setPointerCapture(e.pointerId); } catch (x) { /* */ } near(e); });
+        hit.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') measure(); });
         hit.addEventListener('pointermove', e => { if (down || e.pointerType === 'mouse') near(e); });
         const up = e => { down = false; if (e.pointerType !== 'mouse') end(); };
         hit.addEventListener('pointerup', up);
         hit.addEventListener('pointercancel', up);
         hit.addEventListener('pointerleave', e => { if (!down && e.pointerType === 'mouse') end(); });
         svg.append(hit);
+        // cambiando modo mentre si legge un valore: si riparte puliti
+        const prevPainter = painter;
+        painter = (m, anim) => { end(); prevPainter(m, anim); };
       }
       wrap.prepend(svg);
     });
+    return ctl;
   }
 
   // ============================================================ SPARK
@@ -580,17 +711,20 @@ html[data-theme="dark"] .ch-wrap{--ch-area-top:.38}
       }
       const tip = makeTip(wrap, svg, W);
       const OP = [0, .3, .52, .76, 1];
+      // una colonna (settimana) = un gruppo animato: 12 animazioni invece di ~80
+      const cols = [];
+      for (let w = 0; w < weeks; w++) { const g = s('g', { class: 'ch-fade' }, `--d:${w * 30}ms`); cols.push(g); svg.append(g); }
       cells.forEach(c => {
         const x = ox + left + c.w * (cs + gap), y = top + c.r * (cs + gap);
         const lvl = !c.v ? 0 : (c.v / max > .75 ? 4 : c.v / max > .5 ? 3 : c.v / max > .25 ? 2 : 1);
         const isToday = +c.d === +today;
-        const rect = s('rect', { x, y, width: cs, height: cs, rx: Math.max(3, cs * .3), class: 'ch-fade' },
-          (lvl ? `fill:var(--accent);fill-opacity:${OP[lvl]}` : 'fill:var(--fill)') + (isToday ? ';stroke:var(--accent);stroke-width:1.6' : '') + `;--d:${c.w * 22}ms`);
+        const rect = s('rect', { x, y, width: cs, height: cs, rx: Math.max(3, cs * .3) },
+          (lvl ? `fill:var(--accent);fill-opacity:${OP[lvl]}` : 'fill:var(--fill)') + (isToday ? ';stroke:var(--accent);stroke-width:1.6' : ''));
         const show = () => tip.show(x + cs / 2, y - 2, `<b>${c.v ? esc(fmtV(c.v)) : 'Riposo'}</b><small>${esc(c.d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }))}</small>`);
         rect.addEventListener('pointerenter', show);
         rect.addEventListener('pointerdown', show);
         rect.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') tip.hide(); });
-        svg.append(rect);
+        cols[c.w].append(rect);
       });
       wrap.append(svg);
     });

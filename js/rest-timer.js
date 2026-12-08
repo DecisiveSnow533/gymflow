@@ -9,7 +9,7 @@
   const R_B = 92, C_B = 2 * Math.PI * R_B;      // anello grande (viewBox 200)
   let st = null;                                 // {end,total,label}
   let root, pill, full, els = {};
-  let tickId = null, rafId = 0, doneTimer = null, finished = false, expanded = false, audioCtx = null, lastSec = -1;
+  let tickId = null, doneTimer = null, finished = false, expanded = false, audioCtx = null, lastSec = -1;
   let seq = 0, webShown = false;                 // seq: cambi locali (scarta risposte restGet vecchie)
 
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -54,7 +54,7 @@
     persist(); lastSec = -1;
     if (fresh) { clearTimeout(doneTimer); finished = false; els.bSub.textContent = 'Recupero'; show(); startTick(); }
     setLabels();
-    tick();
+    tick(); syncRings();
   }
   function onNativeAction(ev) {
     const a = ev && ev.action;
@@ -62,7 +62,7 @@
     if ((a === 'add' || a === 'sub') && ev.end) {
       if (!st) { reconcile(); return; }
       st.end = Number(ev.end); if (ev.total) st.total = Number(ev.total);
-      persist(); lastSec = -1; glide(); tick();
+      persist(); lastSec = -1; tick(); syncRings(450);
     }
   }
   function onNativeDone() {
@@ -161,7 +161,7 @@
     };
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && expanded) setExpanded(false); });
     document.addEventListener('visibilitychange', () => {
-      if (st) { tick(); startFrames(); }
+      if (st) { tick(); syncRings(); }
       if (gn()) { if (!document.hidden) reconcile(); return; }
       if (document.hidden) webNotify(); else webClose();
     });
@@ -189,6 +189,7 @@
   function setExpanded(v) {
     expanded = !!v && (!!st || finished);
     root.classList.toggle('expanded', expanded);
+    if (st) syncRings();   // l'anello grande si anima solo mentre il pannello è aperto
   }
 
   function show() {
@@ -204,30 +205,37 @@
     document.body.classList.remove('rt-on');
   }
 
-  function paintRing(ms) {
-    const frac = st ? Math.max(0, Math.min(1, ms / (st.total * 1000))) : 0;
-    if (els.fg) els.fg.style.strokeDashoffset = (C_S * (1 - frac)).toFixed(2);
-    if (els.bFg) els.bFg.style.strokeDashoffset = (C_B * (1 - frac)).toFixed(2);
+  // Anelli che si svuotano: UNA animazione lineare (Web Animations) dal valore attuale fino a vuoto, niente JS a ogni
+  // fotogramma. Si risincronizza solo quando serve (avvio, ±15 s, ritorno in primo piano, apertura del pannello).
+  // L'anello grande si anima solo col pannello aperto. glideMs: l'anello scivola al nuovo valore invece di saltare.
+  const anims = { s: null, b: null };
+  function syncRings(glideMs) {
+    const ms = st ? st.end - Date.now() : 0;
+    [['s', els.fg, C_S, true], ['b', els.bFg, C_B, expanded]].forEach(([k, e, C, on]) => {
+      if (!e) return;
+      let cur = NaN;
+      if (anims[k]) {
+        if (glideMs) { try { cur = parseFloat(getComputedStyle(e).strokeDashoffset); } catch (er) { } }
+        anims[k].cancel(); anims[k] = null;
+      }
+      if (!st || !on) return;
+      const tot = st.total * 1000, from = C * (1 - Math.max(0, Math.min(1, ms / tot)));
+      if (!e.animate || ms <= 0) { e.style.strokeDashoffset = from.toFixed(2); return; }
+      let kf = [{ strokeDashoffset: from }, { strokeDashoffset: C }];
+      if (glideMs && !isNaN(cur) && ms > glideMs * 1.5) {
+        const mid = C * (1 - Math.max(0, (ms - glideMs) / tot));
+        kf = [{ strokeDashoffset: cur, offset: 0, easing: 'cubic-bezier(.16,1,.3,1)' }, { strokeDashoffset: mid, offset: glideMs / ms }, { strokeDashoffset: C, offset: 1 }];
+      }
+      try { anims[k] = e.animate(kf, { duration: ms, easing: 'linear', fill: 'forwards' }); } catch (er) { e.style.strokeDashoffset = from.toFixed(2); }
+    });
   }
-  // l'anello si svuota a ogni fotogramma (fluido), solo mentre la pagina è visibile; il testo lo aggiorna tick()
-  function frame() {
-    rafId = 0;
-    if (!st || document.hidden) return;
-    paintRing(st.end - Date.now());
-    rafId = requestAnimationFrame(frame);
-  }
-  function startFrames() { if (!rafId && st && !document.hidden && window.requestAnimationFrame) rafId = requestAnimationFrame(frame); }
-  function stopFrames() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
-  /** ±15 s: l'anello scivola al nuovo valore invece di saltare */
-  function glide() {
-    if (!root) return;
-    root.classList.remove('glide'); void root.offsetWidth; root.classList.add('glide');
-    clearTimeout(glide.t); glide.t = setTimeout(() => root && root.classList.remove('glide'), 500);
+  function clearRings(full) {
+    ['s', 'b'].forEach(k => { if (anims[k]) { anims[k].cancel(); anims[k] = null; } });
+    if (full) { if (els.fg) els.fg.style.strokeDashoffset = '0'; if (els.bFg) els.bFg.style.strokeDashoffset = '0'; }
   }
 
   function paint(ms) {
     const sec = Math.ceil(ms / 1000);
-    paintRing(ms);
     if (sec !== lastSec) {
       lastSec = sec;
       const t = mmss(sec);
@@ -248,8 +256,8 @@
     paint(ms);
   }
 
-  function startTick() { stopTick(); tickId = setInterval(tick, 250); startFrames(); }
-  function stopTick() { if (tickId) { clearInterval(tickId); tickId = null; } stopFrames(); }
+  function startTick() { stopTick(); tickId = setInterval(tick, 250); syncRings(); }
+  function stopTick() { if (tickId) { clearInterval(tickId); tickId = null; } clearRings(false); }
 
   function adjust(sec) {
     if (!st) return;
@@ -257,7 +265,7 @@
     const ms = st.end - Date.now();
     if (ms <= 0) { finish('adjust'); return; }
     st.total = Math.max(st.total, Math.ceil(ms / 1000));
-    persist(); lastSec = -1; glide(); tick();
+    persist(); lastSec = -1; tick(); syncRings(450);
     nativeStart();
     if (document.hidden) webNotify();
     if (window.App && App.haptic) App.haptic(8);
@@ -269,7 +277,7 @@
     stopTick(); st = null; persist();
     finished = true; lastSec = -1;
     els.time.textContent = 'Via!'; els.bTime.textContent = 'Via!'; els.bSub.textContent = 'Recupero finito';
-    if (els.fg) els.fg.style.strokeDashoffset = '0'; if (els.bFg) els.bFg.style.strokeDashoffset = '0';
+    clearRings(true);
     show();
     const s = settings(), g = gn();
     if (g) {

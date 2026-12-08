@@ -94,9 +94,13 @@
     const go = () => { App.haptic && App.haptic(8); App.navigate('workout', { routineId: r.id }); };
 
     el.append(
-      h('div', { class: 'spot-eyebrow pn-kicker' }, ic(resuming ? 'activity' : 'calendar', 15),
-        h('span', {}, resuming ? 'In corso' : (doneRow ? 'Poi · ' : 'Prossimo · ') + whenText(next.date))),
-      h('h2', { class: 'spot-title pn-title' }, r.name || 'Allenamento'),
+      h('div', { class: 'pn-head' },
+        h('div', { class: 'pn-head-t' },
+          h('div', { class: 'spot-eyebrow pn-kicker' }, ic(resuming ? 'activity' : 'calendar', 15),
+            h('span', {}, resuming ? 'In corso' : (doneRow ? 'Poi · ' : 'Prossimo · ') + whenText(next.date))),
+          h('h2', { class: 'spot-title pn-title' }, r.name || 'Allenamento')),
+        // icona della scheda (al posto del vecchio colore): cerchio chiaro semitrasparente, senza vetro
+        h('span', { class: 'pn-ric', 'aria-hidden': 'true', html: App.routineIcon ? App.routineIcon(r, 24) : App.icon('dumbbell', 24) })),
       names.length ? h('p', { class: 'spot-sub pn-ex' }, names.join(' · ') + (more === 1 ? ' e un altro' : more > 1 ? ` e altri ${more}` : '')) : h('p', { class: 'spot-sub pn-ex' }, 'Nessun esercizio: aggiungine uno alla scheda.'),
       h('div', { class: 'spot-chips' },
         doneChip,
@@ -224,7 +228,7 @@
       }
       bigN.textContent = String(val);
       bigL.textContent = (val === 1 ? 'allenamento' : 'allenamenti') + ' a settimana';
-      if (pop && !reducedMotion() && bigN.animate) { try { bigN.animate([{ transform: 'scale(.82)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' }); } catch (e) { } }
+      if (pop && !reducedMotion() && bigN.animate) { try { bigN.animate([{ transform: 'scale(.82)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.16,1,.3,1)' }); } catch (e) { } }
     }
     paint(false);
     const body = h('div', { class: 'plan-sheet pn-sheet' },

@@ -237,6 +237,7 @@
           s.schedule = sch;
         }
       }
+      if (!quick && st.remind && plan.routines.length) s.settings.notify = true;   // promemoria chiesti qui: interruttore del Profilo acceso
       s.settings.onboarded = true;
       Store.save('change');
       if (quick) { App.navigate('home'); return; }

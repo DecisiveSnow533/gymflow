@@ -48,6 +48,7 @@
   function check() {
     try {
       const now = new Date();
+      if (Store.state.settings.notify === false) return;   // promemoria spenti dall'utente
       const e = Store.entryOn(now);
       if (!e || !e.alarm || !e.routineId) return;
       const routine = routineOf(e.routineId); if (!routine) return;

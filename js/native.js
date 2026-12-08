@@ -78,7 +78,7 @@
       const ids = [0, 1, 2, 3, 4, 5, 6].map(d => ({ id: ALARM_BASE + d }));
       for (let i = 0; i < HORIZON; i++) ids.push({ id: ONCE_BASE + i });
       await LN.cancel({ notifications: ids });
-      if (perm !== 'granted') return;
+      if (perm !== 'granted' || Store.state.settings.notify === false) return;   // spenti dall'utente: restano cancellati
       const S = Store.state, routines = S.routines || [], list = [];
       const today = new Date(); today.setHours(0, 0, 0, 0);
       // giorni della settimana toccati da un'eccezione "solo quel giorno" nelle prossime 5 settimane: per questi niente ripetizione

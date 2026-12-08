@@ -1,8 +1,9 @@
 /* GymFlow — vista Progressi · stile v8 "Liquid" (5.0, prefisso prog-).
    Si appoggia ai componenti di core.css (.page-head .spot .spot-chip .tile .list .section-head .big-num .delta .segmented .empty);
    qui solo composizione, ritmo e i pochi pezzi propri. Solo token: neutri + accento (+ indaco nei gradienti).
-   Livelli: contenuto pieno (card, liste, tessere) · UNA Spotlight · vetro solo su ciò che galleggia (barra delle sezioni incollata,
-   selettori dentro la Spotlight, capsula dello scrub). */
+   Livelli: contenuto pieno (card, liste, tessere) · UNA Spotlight · vetro solo su ciò che galleggia davvero (la capsula delle
+   sezioni quando resta incollata in alto). v5.1: dentro le card e la Spotlight niente backdrop-filter (fondi semitrasparenti),
+   si animano solo transform e opacità, niente molle su elementi grandi. */
 
 /* ---------- testata e barra delle sezioni ---------- */
 .prog-head { margin-bottom: 16px; }
@@ -13,20 +14,20 @@
 }
 .prog-tabs { width: 100%; }
 .prog-tabs > button { min-height: 38px; }
-/* incollata in alto la barra si fonde con la #topbar: un'unica fascia di materiale (come la barra di navigazione di iOS
-   con il controllo segmentato), che parte dove la topbar sfuma. La capsula resta piena: niente vetro sopra vetro. */
+.prog-sentinel { height: 1px; margin-bottom: -1px; pointer-events: none; }
+/* incollata in alto (sotto la #topbar, niente vetro sopra vetro) la capsula delle sezioni diventa un piccolo flottante di vetro.
+   Il vetro è su una capsula piccola (non su una fascia a tutta larghezza con maschera): costa poco mentre si scorre.
+   Compare con la sola opacità; quando non serve è nascosto (visibility) così il browser non calcola lo sfocato. */
 .prog-bar::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  left: calc(-1 * var(--gutter) - var(--safe-l)); right: calc(-1 * var(--gutter) - var(--safe-r));
-  top: -10px; bottom: -16px;
-  background: linear-gradient(to bottom, var(--glass-bg-strong) 0%, var(--glass-bg) 72%, transparent 100%);
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  border-radius: var(--r-pill, 999px);
+  background: var(--glass-bg-strong);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 70%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 70%, transparent 100%);
-  opacity: 0; transition: opacity .3s ease-out;
+  box-shadow: var(--glass-box);
+  opacity: 0; visibility: hidden; transition: opacity .2s ease-out, visibility 0s linear .2s;
 }
-.prog-bar.stuck::before { opacity: 1; }
-html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-image: none; mask-image: none; bottom: -8px; box-shadow: inset 0 -1px 0 var(--sep); }
+.prog-bar.stuck::before { opacity: 1; visibility: visible; transition: opacity .2s ease-out, visibility 0s; }
+html[data-glass="off"] .prog-bar::before { background: var(--bg-elev); box-shadow: var(--card-shadow); }
 
 /* ---------- corpo e comparsa a cascata quando si cambia sezione ---------- */
 .prog-body { min-width: 0; }
@@ -37,7 +38,7 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-i
   .prog-body.prog-enter > *:nth-child(3) { animation-delay: .1s; }
   .prog-body.prog-enter > *:nth-child(n+4) { animation-delay: .14s; }
 }
-@keyframes prog-rise { from { opacity: 0; transform: translate3d(0, 12px, 0); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes prog-rise { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: none; } }
 
 .prog-i { display: inline-flex; flex: none; }
 .prog-sect { min-width: 0; }
@@ -57,37 +58,68 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-i
 
 /* ---------- Spotlight con grafico (Panoramica e dettaglio esercizio) ---------- */
 .prog-spot { padding: 20px 20px 16px; }
+/* il riflesso .spot::after di core sborda a destra: con overflow hidden la card diventa scorrevole (un focus o un tocco
+   la spostano di lato). clip ritaglia allo stesso modo senza creare un contenitore scorrevole. */
+@supports (overflow: clip) { .prog-spot { overflow: clip; } }
 .prog-spot-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 12px; min-height: 30px; }
 .prog-spot-eb { flex: 1 1 auto; min-width: 0; }
 .prog-spot-eb > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prog-spot-ic { display: inline-flex; }
 .prog-spot-ic svg { width: 15px; height: 15px; }
-.prog-spot-num { margin-top: 10px; min-height: 50px; white-space: nowrap; color: var(--spot-fg); text-shadow: 0 1px 18px rgba(0, 0, 0, .08); }
+.prog-spot-num { margin-top: 10px; min-height: 50px; white-space: nowrap; color: var(--spot-fg); }
 .prog-spot-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 30px; margin-top: 10px; }
 .prog-spot-meta .spot-sub { font-size: 14px; }
 .prog-dchip { min-height: 26px; padding: 0 10px; gap: 4px; }
 .prog-dchip svg { width: 13px; height: 13px; stroke-width: 2.2; }
-.prog-cnt { flex: none; }
 .prog-spot-chart { margin: 4px -6px 0; min-height: 120px; }
-.prog-spot .ch-tip { background: var(--glass-bg-strong); }
 
-/* selettore a capsula di vetro dentro la Spotlight: pollice bianco che scivola con una piccola molla */
+/* controllo linea / colonne: due icone, pollice che scivola (solo transform). Fondo semitrasparente, niente vetro. */
+.prog-cs {
+  --i: 0;
+  position: relative; isolation: isolate; flex: none;
+  display: inline-flex; padding: 3px; border-radius: 999px;
+  background: var(--fill);
+}
+.prog-cs::before {
+  content: ""; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px;
+  width: calc((100% - 6px) / 2);
+  border-radius: 999px;
+  background: var(--seg-active); box-shadow: var(--shadow-thumb);
+  transform: translate3d(calc(var(--i) * 100%), 0, 0);
+  transition: transform .4s var(--ease-ios);
+}
+.prog-cs > button {
+  position: relative; display: grid; place-items: center;
+  width: 38px; height: 30px; border-radius: 999px;
+  color: var(--fg-2);
+  transition: color .2s ease-out, transform .35s var(--spring);
+}
+.prog-cs > button::after { content: ""; position: absolute; inset: -7px -1px; }   /* area di tocco ≥ 44px */
+.prog-cs > button:active { transform: scale(.9); }
+.prog-cs > button.active { color: var(--fg); }
+.prog-cs > button svg { display: block; }
+.prog-cs.on-spot { background: color-mix(in srgb, var(--spot-fg) 16%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--spot-fg) 22%, transparent); }
+.prog-cs.on-spot::before { background: var(--spot-fg); box-shadow: 0 4px 10px -4px rgba(0, 0, 0, .3); }
+.prog-cs.on-spot > button { color: color-mix(in srgb, var(--spot-fg) 82%, transparent); }
+.prog-cs.on-spot > button.active { color: var(--accent); }
+
+/* selettore a capsula dentro la Spotlight: pollice bianco che scivola (solo transform, niente vetro) */
 .prog-sseg {
   --n: 3; --i: 0;
   position: relative; isolation: isolate;
   display: flex; padding: 3px; border-radius: 999px;
   background: color-mix(in srgb, var(--spot-fg) 14%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--spot-fg) 28%, transparent), inset 0 0 0 .5px color-mix(in srgb, var(--spot-fg) 18%, transparent);
 }
 .prog-sseg::before {
   content: ""; position: absolute; z-index: -1; top: 3px; bottom: 3px;
-  left: calc(3px + var(--i) * (100% - 6px) / var(--n));
+  left: 3px;
   width: calc((100% - 6px) / var(--n));
   border-radius: 999px;
   background: var(--spot-fg);
   box-shadow: 0 6px 14px -6px rgba(0, 0, 0, .35), inset 0 -1px 0 rgba(0, 0, 0, .06);
-  transition: left .55s var(--spring-soft);
+  transform: translate3d(calc(var(--i) * 100%), 0, 0);
+  transition: transform .45s var(--ease-ios);
 }
 .prog-sseg > button {
   flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 10px;
@@ -124,7 +156,9 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-i
 .prog-spark-sm { flex: none; width: 52px; height: 28px; }
 .prog-srow-title { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; }
 .prog-srow-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.prog-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+/* icona della scheda accanto al nome (v5.1: al posto del pallino colore) */
+.prog-ricon { flex: none; display: inline-flex; color: var(--accent-text); }
+.prog-ricon svg { display: block; }
 .prog-val { color: var(--fg); font-weight: 650; letter-spacing: -.02em; }
 .list .list-item.tap { cursor: pointer; }
 .list .list-item.tap:active { background: var(--fill); transition-duration: 0s; }
@@ -209,7 +243,9 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-i
 .prog-rec-val { margin-top: auto; padding-top: 6px; max-width: 100%; overflow-wrap: anywhere; font-size: 18px; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .prog-rec-sub { max-width: 100%; overflow-wrap: anywhere; font-size: 11.5px; }
 .prog-hrow { align-items: center; gap: 12px; padding-top: 12px; padding-bottom: 12px; }
-.prog-hsub { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg-2); white-space: nowrap; overflow: hidden; }
+.prog-hsub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--fg-2); white-space: nowrap; overflow: hidden; }
+.prog-hsub-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.prog-hsub .prog-tag { margin-left: 2px; }
 .prog-sets { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; margin-top: 6px; }
 .prog-set { padding: 3px 9px; border-radius: 999px; background: var(--fill); color: var(--fg); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .prog-set.warm { background: transparent; color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--sep); }
@@ -244,6 +280,7 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-i
   .prog-mlist { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 700px) {
+  .prog-bar { width: fit-content; }
   .prog-tabs { width: auto; display: inline-flex; min-width: 380px; }
   .prog-empty-actions { flex-direction: row; }
   .prog-spot { padding: 24px 24px 18px; }
@@ -255,7 +292,6 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-i
 }
 @media (min-width: 900px) and (min-height: 501px) {
   .prog-bar { top: calc(var(--safe-t) + 14px); }
-  .prog-bar::before { top: calc(-14px - var(--safe-t)); -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
 }
 @media (max-height: 500px) {
   .prog-head { margin-bottom: 10px; }
@@ -269,5 +305,5 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg); -webkit-mask-i
 }
 @media (prefers-reduced-motion: reduce) {
   .prog-body.prog-enter > * { animation: none; }
-  .prog-sseg::before, .prog-tabs::after { transition: none; }
+  .prog-sseg::before, .prog-cs::before, .prog-bar::before { transition: none; }
 }

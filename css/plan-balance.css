@@ -1,7 +1,7 @@
 /* ==========================================================================
    GymFlow — Piano: "Piano rispettato" e "Serie per muscolo" (js/plan-balance.js). Prefisso pb-.
-   STILE v8 "LIQUID": colonne settimanali a gradiente; barre arrotondate in scala di opacità dell'accento
-   (più serie = barra più intensa). La fascia consigliata 10–20 è un tratto più marcato del track.
+   STILE v8 "LIQUID" + regole v5.1: colonne settimanali a gradiente (crescono con transform: scaleY);
+   ciambella segmentata in toni dell'accento a opacità diverse (si disegna con stroke-dashoffset), legenda con percentuali.
    ========================================================================== */
 .pb-card { display: flex; flex-direction: column; min-width: 0; padding: 18px 20px; }
 .pb-sub { font-size: 13.5px; line-height: 1.35; color: var(--fg-2); }
@@ -16,42 +16,51 @@
   position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--f, 0) * 100%); min-height: 0;
   border-radius: inherit;
   background: linear-gradient(0deg, var(--accent), rgb(var(--accent-light-rgb)));
-  transform-origin: bottom; transition: transform .9s var(--spring-soft) calc(.1s + var(--i, 0) * 70ms);
+  transform-origin: bottom; transition: transform .9s var(--ease) calc(.1s + var(--i, 0) * 70ms);
 }
 .pb-bar:last-child > i { background: var(--grad); }
 .pb-bars.pb-pre .pb-bar > i { transform: scaleY(0); transition: none; }
 .pb-adh-v { padding-top: 0; margin-top: 0; }
 .pb-adh .tile-value small { margin-left: 1px; }
 
-/* ---------- Serie per muscolo ---------- */
-.pb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
-.pb-leg { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--fg-2); white-space: nowrap; }
-.pb-leg-band { display: inline-block; width: 16px; height: 8px; border-radius: 999px; background: var(--fill-strong); }
-.pb-plot { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
-.pb-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) 26px; align-items: center; column-gap: 12px; }
-.pb-l { font-size: 14.5px; font-weight: 550; letter-spacing: -.015em; line-height: 1.2; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pb-v { font-size: 15px; font-weight: 650; letter-spacing: -.02em; color: var(--fg); text-align: right; }
-.pb-row.low .pb-v { color: var(--fg-2); }
-.pb-track { position: relative; display: block; height: 12px; border-radius: 999px; background: var(--fill); }
-.pb-band { position: absolute; top: 0; bottom: 0; left: calc(var(--lo) * 100%); width: calc((var(--hi) - var(--lo)) * 100%); background: var(--fill); }
-.pb-fill {
-  position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit;
-  background: linear-gradient(90deg, rgba(var(--accent-rgb), calc(var(--a, 1) * .7)), rgba(var(--accent-rgb), var(--a, 1)));
-  clip-path: inset(0 0 0 0 round 999px);
-  transition: clip-path 1.1s var(--ease) calc(.1s + var(--i, 0) * 60ms);
-}
-.pb-pre .pb-fill { clip-path: inset(0 100% 0 0 round 999px); transition: none; }
-.pb-foot { display: flex; flex-direction: column; gap: 6px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--sep); font-size: 13.5px; line-height: 1.4; color: var(--fg-2); }
-.pb-foot-r { display: flex; gap: 8px; }
-.pb-foot-k { flex: none; font-weight: 600; color: var(--fg); }
+/* ---------- Serie per muscolo: ciambella + legenda ---------- */
+.pb-mus { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 22px; }
+.pb-donut { position: relative; width: 132px; height: 132px; }
+.pb-donut-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pb-donut-track { fill: none; stroke: var(--fill); stroke-width: 14; }
+.pb-seg { fill: none; stroke-width: 14; stroke: rgba(var(--accent-rgb), var(--a, 1)); transition: stroke-dashoffset .9s var(--ease) calc(.05s + var(--i, 0) * 90ms); }
+.pb-seg.other { stroke: var(--fill-strong); }
+.pb-pre .pb-seg { transition: none; }
+.pb-donut-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; }
+.pb-donut-n { font-size: 28px; font-weight: 700; letter-spacing: -.05em; line-height: 1; color: var(--fg); }
+.pb-donut-l { font-size: 11.5px; font-weight: 550; line-height: 1.1; color: var(--fg-2); }
+.pb-legend { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.pb-lg { display: flex; align-items: center; gap: 10px; min-width: 0; transition: opacity .5s var(--ease) calc(.15s + var(--i, 0) * 60ms), transform .5s var(--ease) calc(.15s + var(--i, 0) * 60ms); }
+.pb-pre .pb-lg { opacity: 0; transform: translate3d(8px, 0, 0); transition: none; }
+.pb-sw { flex: none; width: 10px; height: 10px; border-radius: 50%; background: rgba(var(--accent-rgb), var(--a, 1)); }
+.pb-lg.other .pb-sw { background: var(--fill-strong); }
+.pb-lg-n { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 550; letter-spacing: -.015em; line-height: 1.2; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-lg-p { flex: none; font-size: 14.5px; font-weight: 650; letter-spacing: -.02em; color: var(--fg); }
+.pb-lg:nth-child(n+4) .pb-lg-p { color: var(--fg-2); }
+/* sul fondo scuro i toni più tenui sparirebbero: la scala parte più in alto */
+html[data-theme="dark"] .pb-seg:not(.other) { stroke: rgba(var(--accent-rgb), calc(.3 + var(--a, 1) * .7)); }
+html[data-theme="dark"] .pb-lg:not(.other) .pb-sw { background: rgba(var(--accent-rgb), calc(.3 + var(--a, 1) * .7)); }
 
 @media (max-width: 380px) {
   .pb-card { padding-inline: 16px; }
-  .pb-row { grid-template-columns: 82px minmax(0, 1fr) 24px; column-gap: 10px; }
-  .pb-l { font-size: 14px; }
+  .pb-mus { column-gap: 16px; }
+  .pb-donut { width: 116px; height: 116px; }
+  .pb-donut-n { font-size: 25px; }
+  .pb-lg-n, .pb-lg-p { font-size: 14px; }
   .pb-bars { gap: 4px; }
 }
+@media (min-width: 640px) {
+  .pb-mus { column-gap: 32px; }
+  .pb-donut { width: 148px; height: 148px; }
+  .pb-legend { max-width: 340px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .pb-fill { transition: none !important; clip-path: none !important; }
+  .pb-seg, .pb-lg { transition: none !important; }
+  .pb-pre .pb-lg { opacity: 1; transform: none; }
   .pb-bar > i { transition: none !important; transform: none !important; }
 }

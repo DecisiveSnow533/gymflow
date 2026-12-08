@@ -1,7 +1,9 @@
 /* GymFlow — vista Profilo v5.0 "Liquid" (prefisso set-).
    Ispirazione: Account / Impostazioni di iOS 26. Contenuto solido (card e liste del core), neutri + accento;
    il gradiente del marchio (--grad) solo nell'avatar, nel marchio e nei pallini dei colori.
-   Niente vetro qui: è riservato agli elementi flottanti (tab bar, topbar, fogli, avvisi). */
+   Niente vetro qui: è riservato agli elementi flottanti (tab bar, topbar, fogli, avvisi).
+   v5.1 (fluidità): transizioni e animazioni SOLO su transform/opacity (e stroke-dashoffset delle spunte);
+   i cambi di colore/ombra degli stati sono istantanei, niente molle su ingressi. */
 
 /* ==========================================================================
    Ritmo generale
@@ -35,7 +37,6 @@
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   left: 50%; top: -70px; width: 280px; height: 200px; transform: translateX(-50%);
   background: radial-gradient(closest-side, rgba(var(--accent-rgb), .16), transparent);
-  transition: background .5s ease-out;
 }
 .set-id-top { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; min-width: 0; }
 .set-avatar {
@@ -45,15 +46,15 @@
   color: var(--accent-fg);
   font-size: 32px; font-weight: 650; letter-spacing: -.03em; line-height: 1;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 .5px rgba(255, 255, 255, .18), 0 14px 30px -14px rgba(var(--accent-rgb), .8);
-  transition: transform .45s var(--spring), box-shadow .3s ease-out;
+  transition: transform .45s var(--spring);
   -webkit-tap-highlight-color: transparent;
 }
 .set-avatar:active { transform: scale(.92); transition-duration: .12s; }
 .set-avatar-t { display: grid; place-items: center; }
 .set-avatar-t svg { width: 34px; height: 34px; }
 @media (prefers-reduced-motion: no-preference) {
-  .set-avatar-t { animation: set-pop .5s var(--spring) both; }
-  @keyframes set-pop { from { opacity: 0; transform: scale(.6); } }
+  .set-avatar-t { animation: set-pop .45s var(--ease) both; }
+  @keyframes set-pop { from { opacity: 0; transform: scale(.7); } }
 }
 .set-id-main { min-width: 0; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .set-name-row { display: inline-flex; align-items: center; justify-content: center; gap: 2px; max-width: 100%; min-width: 0; }
@@ -63,7 +64,6 @@
   border: 0; border-radius: 8px; background: transparent;
   font: inherit; font-size: 24px; font-weight: 700; letter-spacing: -.035em; line-height: 1.1;
   color: var(--fg); text-align: center; text-overflow: ellipsis;
-  transition: box-shadow .25s var(--ease), background-color .2s ease-out;
 }
 .set-name::placeholder { color: var(--fg-3); font-weight: 650; }
 .set-name:focus { outline: none; background: var(--fill); box-shadow: 0 0 0 4px var(--fill); }
@@ -71,7 +71,7 @@
   flex: none; display: grid; place-items: center;
   width: 36px; height: 36px; margin: 0 -10px 0 0; border-radius: 50%;
   color: var(--fg-3);
-  transition: transform .45s var(--spring), background-color .2s ease-out, color .2s;
+  transition: transform .4s var(--spring), opacity .2s ease-out;
 }
 .set-name-edit::before { content: ""; position: absolute; inset: -4px; }
 .set-name-edit { position: relative; }
@@ -99,7 +99,7 @@ html[data-theme="dark"] .set-stat { background: var(--fill); }
 .set-block + .collapsible { position: relative; }
 .set-head { display: flex; align-items: center; gap: 12px; min-height: 24px; margin-bottom: 10px; }
 .set-head .li-title { flex: 1; min-width: 0; }
-.set-head-val { flex: none; font-size: 15px; color: var(--fg-2); transition: color .2s; }
+.set-head-val { flex: none; font-size: 15px; color: var(--fg-2); }
 
 /* ---- tema: tre mini-telefoni, etichetta e spunta tonda (come Aspetto di iOS) ---- */
 .set-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 2px; }
@@ -112,27 +112,25 @@ html[data-theme="dark"] .set-stat { background: var(--fill); }
 .set-theme-prev {
   position: relative; display: block; width: 70px; aspect-ratio: 9 / 16; border-radius: 15px;
   box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .45);
-  transition: transform .5s var(--spring);
 }
 /* anello di selezione staccato dal telefono */
 .set-theme-prev::after {
   content: ""; position: absolute; inset: -5px; border-radius: 20px; pointer-events: none;
   box-shadow: 0 0 0 2px var(--accent); opacity: 0; transform: scale(.94);
-  transition: opacity .2s ease-out, transform .5s var(--spring), box-shadow .3s;
+  transition: opacity .2s ease-out, transform .4s var(--ease);
 }
 .set-theme.active .set-theme-prev::after { opacity: 1; transform: none; }
-.set-theme-l { font-size: 13.5px; font-weight: 500; letter-spacing: -.01em; color: var(--fg-2); margin-top: 4px; transition: color .2s ease-out; }
+.set-theme-l { font-size: 13.5px; font-weight: 500; letter-spacing: -.01em; color: var(--fg-2); margin-top: 4px; }
 .set-theme.active .set-theme-l { color: var(--fg); font-weight: 600; }
 .set-radio {
   display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px var(--fg-3); color: var(--accent-fg);
-  transition: background-color .2s ease-out, box-shadow .2s ease-out, transform .5s var(--spring);
 }
 .set-radio svg { width: 13px; height: 13px; stroke-width: 2.8; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .3s var(--ease); }
 .set-theme.active .set-radio { background: var(--accent); box-shadow: none; }
 .set-theme.active .set-radio svg { stroke-dashoffset: 0; transition-delay: .06s; }
 @media (prefers-reduced-motion: no-preference) {
-  .set-theme.active .set-radio { animation: set-tick .45s var(--spring); }
+  .set-theme.active .set-radio { animation: set-tick .35s var(--spring); }
   @keyframes set-tick { from { transform: scale(.7); } }
 }
 
@@ -188,7 +186,7 @@ html[data-theme="dark"] .set-stat { background: var(--fill); }
 .set-dot::after {
   content: ""; position: absolute; inset: -5px; border-radius: 50%; pointer-events: none;
   box-shadow: 0 0 0 2px var(--c); opacity: 0; transform: scale(.75);
-  transition: opacity .2s ease-out, transform .5s var(--spring);
+  transition: opacity .2s ease-out, transform .4s var(--ease);
 }
 .set-dot:active { transform: scale(.86); transition-duration: .12s; }
 .set-dot.active::after { opacity: 1; transform: none; }
@@ -224,7 +222,7 @@ html[data-theme="dark"] .set-dot.is-graphite { --c: #F4F5F8 !important; --c2: #F
   min-height: 74px; padding: 10px 4px 8px; border-radius: var(--radius-sm);
   background: var(--bg-elev-2); color: var(--fg-2);
   -webkit-tap-highlight-color: transparent;
-  transition: transform .45s var(--spring), background-color .2s ease-out, color .2s ease-out;
+  transition: transform .4s var(--spring);
 }
 html[data-theme="dark"] .set-tile { background: var(--fill); }
 .set-tile::after {
@@ -239,7 +237,6 @@ html[data-theme="dark"] .set-tile { background: var(--fill); }
 .set-shape {
   width: 30px; height: 26px; margin-top: 4px;
   border: 2.5px solid currentColor; border-right: 0; border-bottom: 0;
-  transition: border-color .2s;
 }
 .set-tile.active .set-shape { border-color: var(--accent); }
 .set-shape.r-sm { border-top-left-radius: 4px; }
@@ -291,7 +288,7 @@ html[data-theme="dark"] .set-tile { background: var(--fill); }
   background: var(--fill); color: var(--fg);
   font-size: 16px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
-  transition: transform .45s var(--spring), background-color .2s ease-out, color .2s ease-out;
+  transition: transform .4s var(--spring);
 }
 .set-rest-opt:active { transform: scale(.94); transition-duration: .12s; }
 .set-rest-opt.active {

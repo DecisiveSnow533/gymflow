@@ -4,7 +4,9 @@
    - Scheda identità: avatar tondo col gradiente del marchio e l'iniziale, nome modificabile, "In GymFlow da…",
      tre numeri (allenamenti, record, ore) che salgono con App.countUp.
    - Liste raggruppate: Aspetto (mini-telefoni del tema, pallini dei colori, Personalizza) · Allenamento · Dati · Info.
-   - Aggiornamenti mirati (array di sync): nessun re-render completo, lo scroll resta dov'è e il cambio tema è fluido. */
+   - Aggiornamenti mirati (array di sync): nessun re-render completo, lo scroll resta dov'è e il cambio tema è fluido.
+   - v5.1: "Notifiche" è un interruttore (settings.notify): accendendo chiede il permesso se serve; se il telefono le blocca
+     avvisa e torna spento. */
 (function () {
   const { h, icon } = App;
   const S = () => Store.state.settings;
@@ -245,26 +247,67 @@
       return el;
     }
 
-    // notifiche: la riga si ridisegna da sola quando cambia il permesso
-    const notifSlot = h('div', { class: 'set-notif-slot' });
-    const notifHint = h('p', { class: 'hint set-note hidden' }, 'Le notifiche sono bloccate: riattivale dalle impostazioni del sito nel browser.');
+    // notifiche (v5.1): interruttore. Acceso = settings.notify !== false E permesso concesso (o API assente: avvisi in app).
+    // Accendendo: permesso 'default' → lo si chiede; 'denied' → avviso e l'interruttore torna spento.
+    const isNativeApp = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+    const notifPerm = () => ('Notification' in window) ? Notification.permission : 'unsupported';
+    const notifInput = h('input', { type: 'checkbox', 'aria-label': 'Notifiche' });
+    const notifSw = { input: notifInput, el: h('label', { class: 'switch' }, notifInput, h('span')) };
+    const notifRow = switchRow('bell', 'Notifiche', notifSw, ' ');
+    const notifIco = notifRow.querySelector('.li-icon'), notifSub = notifRow.querySelector('.li-sub');
+    const notifHint = h('p', { class: 'hint set-note hidden' });
+    let notifBusy = false, lastBell = '';
     function renderNotif() {
-      const supported = 'Notification' in window;
-      const perm = supported ? Notification.permission : 'unsupported';
-      let trailing;
-      if (perm === 'default') trailing = h('button', {
-        class: 'btn tinted sm', type: 'button', onClick: async e => {
-          e.stopPropagation();
-          try { await Notification.requestPermission(); } catch (err) { }
-          renderNotif();
-          if (Notification.permission === 'granted') App.toast('Promemoria attivati', { kind: 'success' });
-        }
-      }, 'Abilita');
-      else trailing = h('span', { class: 'set-val' }, perm === 'granted' ? 'Attive' : perm === 'denied' ? 'Bloccate' : 'Non disponibili');
-      notifSlot.replaceChildren(row({ icon: perm === 'denied' ? 'bell-off' : 'bell', title: 'Notifiche', sub: perm === 'granted' ? 'Promemoria degli allenamenti' : null, trailing }));
+      const perm = notifPerm(), want = S().notify !== false;
+      const on = want && (perm === 'granted' || perm === 'unsupported');
+      notifInput.checked = on;
+      notifSub.textContent = perm === 'denied' ? 'Bloccate dal telefono'
+        : on ? (perm === 'unsupported' ? 'Promemoria con l’app aperta' : 'Promemoria degli allenamenti')
+        : 'Spente';
+      const bell = on ? 'bell' : 'bell-off';
+      if (bell !== lastBell) { lastBell = bell; notifIco.innerHTML = icon(bell, 18); }
+      notifHint.textContent = isNativeApp() ? 'Per riceverle consenti le notifiche di GymFlow dalle impostazioni del telefono.'
+        : 'Per riceverle consenti le notifiche di questo sito dalle impostazioni del browser.';
       notifHint.classList.toggle('hidden', perm !== 'denied');
     }
+    const blocked = () => App.toast('Notifiche bloccate: sbloccale dalle impostazioni del telefono', { kind: 'error', ms: 3600 });
+    notifInput.addEventListener('change', async () => {
+      if (notifBusy) { renderNotif(); return; }
+      if (!notifInput.checked) { App.haptic(8); set({ notify: false }); renderNotif(); return; }
+      const perm = notifPerm();
+      if (perm === 'granted' || perm === 'unsupported') {
+        App.haptic(10); set({ notify: true }); renderNotif();
+        if (perm === 'granted') App.toast('Promemoria attivati', { kind: 'success' });
+        return;
+      }
+      if (perm === 'denied') { notifInput.checked = false; renderNotif(); blocked(); return; }
+      // 'default': si chiede il permesso (l'interruttore resta acceso mentre il sistema chiede)
+      notifBusy = true;
+      let p = 'default';
+      try {
+        p = await new Promise(res => {
+          let done = false; const fin = v => { if (!done) { done = true; res(v || Notification.permission); } };
+          const r = Notification.requestPermission(fin);
+          if (r && typeof r.then === 'function') r.then(fin, () => fin(Notification.permission));
+        });
+      } catch (e) { p = notifPerm(); }
+      notifBusy = false;
+      if (p === 'granted') { set({ notify: true }); App.toast('Promemoria attivati', { kind: 'success' }); }
+      else if (p === 'denied') blocked();
+      else App.toast('Notifiche non consentite');
+      renderNotif();
+    });
     renderNotif();
+    // il permesso può cambiare fuori dall'app (impostazioni del telefono/browser): si riallinea al ritorno
+    const onVis = () => { if (!document.hidden && !notifBusy) renderNotif(); };
+    document.addEventListener('visibilitychange', onVis);
+    let permStatus = null;
+    try {
+      if (navigator.permissions && navigator.permissions.query && !isNativeApp()) {
+        navigator.permissions.query({ name: 'notifications' }).then(st => { permStatus = st; st.onchange = () => { if (!notifBusy) renderNotif(); }; }).catch(() => { });
+      }
+    } catch (e) { }
+    syncs.push(() => { if (!notifBusy) renderNotif(); });
 
     const training = h('div', { class: 'list' },
       row({ icon: 'scale', title: 'Unità di peso', trailing: unitSeg }),
@@ -272,7 +315,7 @@
       restRow('repeat', 'restExercise', 'Recupero tra gli esercizi', 'Pausa dopo l’ultima serie, prima dell’esercizio successivo.'),
       switchRow('vibrate', 'Vibrazione', haptics),
       switchRow('volume', 'Suono a fine recupero', sound),
-      notifSlot);
+      notifRow);
     const restNote = h('p', { class: 'set-note' }, 'Il timer di recupero parte da solo quando completi una serie.');
 
     // ---------- Dati ----------
@@ -372,7 +415,7 @@
     sync();
 
     const unsub = Store.on((st, reason) => { if (reason === 'change' || reason === 'import' || reason === 'reset' || reason === 'session') sync(); });
-    return () => { unsub(); clearTimeout(nameTimer); clearTimeout(colorT); };
+    return () => { unsub(); clearTimeout(nameTimer); clearTimeout(colorT); document.removeEventListener('visibilitychange', onVis); if (permStatus) permStatus.onchange = null; };
   }
 
   App.registerView('settings', { render });

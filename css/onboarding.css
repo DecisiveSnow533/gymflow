@@ -1,7 +1,9 @@
 /* GymFlow — guida iniziale "welcome" v5.0 "Liquid" (prefisso ob-).
    Come la schermata "Novità" delle app Apple: marchio, titolo grande con "GymFlow" nel gradiente del sito,
    tre punti di forza con icone in cerchi tenui che entrano a cascata, un solo pulsante primario in basso.
-   Schermo intero (niente tab bar), contenuto solido, l'atmosfera di core.css fa da sfondo. Il benvenuto sta in 360×640. */
+   Schermo intero (niente tab bar), contenuto solido, l'atmosfera di core.css fa da sfondo. Il benvenuto sta in 360×640.
+   v5.1 (fluidità): si anima SOLO transform/opacity (niente sfocature, niente width), niente molle negli ingressi,
+   al massimo ~10 elementi animati insieme; il palco non usa mask-image (la sfumatura in basso è un velo sopra il piè pagina). */
 
 /* ---------- schermo intero: niente tab bar / sidebar / barra live ---------- */
 .screen[data-view="welcome"] { padding: 0; max-width: none; }
@@ -23,18 +25,26 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 12px;
   border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: -.015em; color: var(--fg-2);
   -webkit-tap-highlight-color: transparent;
-  transition: transform .45s var(--spring), background-color .2s ease-out, color .2s;
+  transition: transform .4s var(--spring);
 }
 .ob-back { justify-self: start; margin-left: -10px; padding-left: 6px; color: var(--fg); }
 .ob-back .icon { display: inline-flex; }
 .ob-skip { justify-self: end; margin-right: -12px; }
 .ob-back:active, .ob-skip:active { background: var(--fill); transform: scale(.94); transition-duration: .12s; }
 @media (hover: hover) { .ob-back:hover, .ob-skip:hover { background: var(--fill); color: var(--fg); } }
-/* avanzamento: il passo attivo è una capsula lunga, gli altri puntini */
+/* avanzamento: il passo attivo è una capsula lunga, gli altri puntini. Larghezze fisse: la capsula accento (::after)
+   si allarga con scaleX, il puntino colorato dei passi fatti sfuma con opacity (niente transizioni di width/colore) */
 .ob-dots { display: flex; gap: 6px; align-items: center; }
-.ob-dot { width: 6px; height: 6px; border-radius: 3px; background: var(--fill-strong); transition: width .55s var(--spring-soft), background-color .3s ease-out; }
-.ob-dot.past { background: rgba(var(--accent-rgb), .45); }
-.ob-dot.on { width: 22px; background: var(--accent); }
+.ob-dot { position: relative; width: 6px; height: 6px; border-radius: 3px; background: var(--fill-strong); }
+.ob-dot::before, .ob-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; }
+.ob-dot::before { background: rgba(var(--accent-rgb), .45); transition: opacity .3s ease-out; }
+.ob-dot.past::before { opacity: 1; }
+.ob-dot.on { width: 22px; background: transparent; }
+.ob-dot.on::after { opacity: 1; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .ob-dot.on::after { animation: ob-dot .45s var(--ease) both; }
+  @keyframes ob-dot { from { opacity: .4; transform: scaleX(.3); } }
+}
 
 /* ---------- palco (scorre solo se serve, con sfumatura in basso) ---------- */
 .ob-stage {
@@ -42,21 +52,21 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(100%, auto);
   overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   margin: 0 calc(-1 * var(--ob-pad)); padding: 0 var(--ob-pad) 16px;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
-  mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
 }
 .ob-panel { grid-area: 1 / 1; min-width: 0; padding-top: 10px; display: flex; flex-direction: column; }
 .ob-panel.out { pointer-events: none; }
 
 /* ---------- piè pagina: un solo pulsante primario + secondario ---------- */
-.ob-foot { flex: none; display: flex; flex-direction: column; align-items: stretch; padding-top: 8px; }
+.ob-foot { position: relative; flex: none; display: flex; flex-direction: column; align-items: stretch; padding-top: 8px; }
+/* velo sfumato sopra il piè pagina: il contenuto che scorre sotto svanisce (al posto di mask-image sul palco) */
+.ob-foot::before { content: ""; position: absolute; left: calc(-1 * var(--ob-pad)); right: calc(-1 * var(--ob-pad)); bottom: 100%; height: 18px; pointer-events: none; background: linear-gradient(rgba(0, 0, 0, 0), var(--bg)); }
 .ob-cta { min-height: 54px; font-size: 17px; }
 .ob-cta .icon { display: inline-flex; transition: transform .45s var(--ease); }
 @media (hover: hover) { .ob-cta:hover .icon { transform: translateX(3px); } }
 .ob-link {
   align-self: center; min-height: 44px; margin-top: 2px; padding: 0 20px; border-radius: 999px;
   font-size: 15px; font-weight: 600; letter-spacing: -.012em; color: var(--accent-text);
-  transition: transform .45s var(--spring), background-color .2s ease-out;
+  transition: transform .4s var(--spring);
 }
 .ob-link:active { background: var(--fill); transform: scale(.95); transition-duration: .12s; }
 @media (hover: hover) { .ob-link:hover { background: var(--fill); } }
@@ -110,7 +120,7 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 16px 0 8px;
   border-radius: var(--r-pill);
   background: var(--bg-elev); box-shadow: var(--card-shadow);
-  cursor: text; transition: box-shadow .3s var(--ease);
+  cursor: text;
 }
 .ob-namefield:focus-within { box-shadow: var(--card-shadow), 0 0 0 2px rgba(var(--accent-rgb), .7), 0 0 0 6px rgba(var(--accent-rgb), .12); }
 .ob-namefield-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--fill); color: var(--fg-2); }
@@ -126,7 +136,7 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
 /* ==========================================================================
    Passi 2–4 — opzioni, giorni, orario
    ========================================================================== */
-.ob-circle { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--fill); color: var(--fg-2); transition: background-color .25s ease-out, color .25s ease-out; }
+.ob-circle { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--fill); color: var(--fg-2); }
 .ob-circle .icon { display: inline-flex; }
 .ob-opt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ob-opt-t { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 16px; font-weight: 600; letter-spacing: -.02em; line-height: 1.3; }
@@ -138,13 +148,13 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 12px 16px;
   text-align: left; border-radius: var(--radius); background: var(--bg-elev); box-shadow: var(--card-shadow);
   -webkit-tap-highlight-color: transparent;
-  transition: transform .45s var(--spring), box-shadow .3s ease-out;
+  transition: transform .4s var(--ease);   /* elemento largo: niente molla */
 }
 .ob-opt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--accent); opacity: 0; transition: opacity .2s ease-out; }
 .ob-opt:active { transform: scale(.975); transition-duration: .12s; }
 .ob-opt.on::after { opacity: 1; }
 .ob-opt.on .ob-circle { background: var(--accent-soft); color: var(--accent-text); }
-.ob-radio { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--fg-3); color: var(--accent-fg); transition: background-color .2s ease-out, box-shadow .2s ease-out, transform .45s var(--spring); }
+.ob-radio { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--fg-3); color: var(--accent-fg); }
 .ob-radio svg { width: 14px; height: 14px; stroke-width: 2.8; stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .3s var(--ease); }
 .ob-opt.on .ob-radio { background: var(--accent); box-shadow: none; }
 .ob-opt.on .ob-radio svg { stroke-dashoffset: 0; transition-delay: .06s; }
@@ -160,7 +170,7 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   position: relative; justify-self: center; width: 100%; max-width: 44px; aspect-ratio: 1; border-radius: 50%;
   font-size: 15px; font-weight: 650; background: var(--fill); color: var(--fg-2);
   -webkit-tap-highlight-color: transparent;
-  transition: transform .45s var(--spring), background-color .2s ease-out, color .2s ease-out, box-shadow .25s;
+  transition: transform .4s var(--spring);
 }
 .ob-wd::before { content: ""; position: absolute; inset: -4px -1px; }   /* area di tocco >= 44px */
 .ob-wd:active { transform: scale(.88); transition-duration: .12s; }
@@ -209,42 +219,41 @@ body[data-view="welcome"] #app { padding-left: var(--safe-l); }
   .ob-panel.in-back { animation: ob-in-l .55s var(--ease) both; }
   .ob-panel.out-fwd { animation: ob-out-l .24s var(--ease-in) both; }
   .ob-panel.out-back { animation: ob-out-r .24s var(--ease-in) both; }
-  @keyframes ob-in-r { from { opacity: 0; transform: translateX(36px); filter: blur(4px); } }
-  @keyframes ob-in-l { from { opacity: 0; transform: translateX(-36px); filter: blur(4px); } }
-  @keyframes ob-out-l { to { opacity: 0; transform: translateX(-28px); } }
-  @keyframes ob-out-r { to { opacity: 0; transform: translateX(28px); } }
-  /* le opzioni dei passi entrano a cascata */
-  .ob-panel:is(.in-fwd, .in-back) .ob-opts > *, .ob-panel:is(.in-fwd, .in-back) .ob-card { animation: ob-rise .6s var(--ease) both; }
+  @keyframes ob-in-r { from { opacity: 0; transform: translate3d(36px, 0, 0); } }
+  @keyframes ob-in-l { from { opacity: 0; transform: translate3d(-36px, 0, 0); } }
+  @keyframes ob-out-l { to { opacity: 0; transform: translate3d(-28px, 0, 0); } }
+  @keyframes ob-out-r { to { opacity: 0; transform: translate3d(28px, 0, 0); } }
+  /* le opzioni dei passi entrano a cascata (solo le prime 6: le altre arrivano col pannello) */
+  .ob-panel:is(.in-fwd, .in-back) .ob-opts > :nth-child(-n+6), .ob-panel:is(.in-fwd, .in-back) .ob-card { animation: ob-rise .5s var(--ease) both; }
   .ob-panel .ob-opts > :nth-child(2), .ob-panel .ob-card + .ob-card { animation-delay: .04s; }
   .ob-panel .ob-opts > :nth-child(3) { animation-delay: .08s; }
   .ob-panel .ob-opts > :nth-child(4) { animation-delay: .12s; }
   .ob-panel .ob-opts > :nth-child(n+5) { animation-delay: .16s; }
 
-  /* apertura del benvenuto: marchio, titolo parola per parola, punti di forza a cascata, campo, pulsanti */
-  .ob-logo { animation: ob-logo .9s var(--spring) both; }
-  .ob-word { animation: ob-word 1s calc(.16s + var(--w, 0) * .08s) var(--ease) both; }
-  .ob-feat { animation: ob-rise .9s calc(.5s + var(--d, 0) * .1s) var(--ease) both; }
-  .ob-feat-ic { animation: ob-ic .7s calc(.56s + var(--d, 0) * .1s) var(--spring) both; }
-  .ob-namefield { animation: ob-rise .9s .82s var(--ease) both; }
-  .ob-root:has(.in-first) .ob-foot { animation: ob-rise .9s .9s var(--ease) both; }
-  .ob-root:has(.in-first) .ob-top { animation: ob-fade .8s .9s ease-out both; }
-  @keyframes ob-logo { from { opacity: 0; transform: scale(.6) translateY(10px); } }
-  @keyframes ob-word { from { opacity: 0; filter: blur(10px); transform: translateY(.4em); } }
-  @keyframes ob-rise { from { opacity: 0; transform: translateY(16px); filter: blur(3px); } }
-  @keyframes ob-ic { from { transform: scale(.5); } }
+  /* apertura del benvenuto: marchio, titolo parola per parola (sale e appare, senza sfocatura), punti di forza a cascata,
+     campo, pulsanti. In tutto 10 elementi, mai tutti insieme. */
+  .ob-logo { animation: ob-logo .7s var(--ease) both; }
+  .ob-word { animation: ob-word .7s calc(.14s + var(--w, 0) * .08s) var(--ease) both; }
+  .ob-feat { animation: ob-rise .7s calc(.42s + var(--d, 0) * .08s) var(--ease) both; }
+  .ob-namefield { animation: ob-rise .7s .66s var(--ease) both; }
+  .ob-root:has(.in-first) .ob-foot { animation: ob-rise .7s .74s var(--ease) both; }
+  .ob-root:has(.in-first) .ob-top { animation: ob-fade .6s .74s ease-out both; }
+  @keyframes ob-logo { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.8); } }
+  @keyframes ob-word { from { opacity: 0; transform: translate3d(0, .45em, 0); } }
+  @keyframes ob-rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
   @keyframes ob-fade { from { opacity: 0; } }
   /* il benvenuto riaperto con "Indietro" non ripete l'apertura */
-  .ob-panel:not(.in-first) :is(.ob-logo, .ob-word, .ob-feat, .ob-feat-ic, .ob-namefield) { animation: none; }
+  .ob-panel:not(.in-first) :is(.ob-logo, .ob-word, .ob-feat, .ob-namefield) { animation: none; }
 
   /* conferma */
-  .ob-check { animation: ob-pop .7s var(--spring) both; }
+  .ob-check { animation: ob-pop .6s var(--ease) both; }
   .ob-check svg { stroke-dasharray: 24; stroke-dashoffset: 24; animation: ob-draw .5s .3s var(--ease) forwards; }
   .ob-check svg * { stroke-dasharray: inherit; stroke-dashoffset: inherit; }
   .ob-done .ob-title { animation: ob-rise .8s .2s var(--ease) both; }
   .ob-done .ob-sub { animation: ob-rise .8s .3s var(--ease) both; }
   .ob-sums { animation: ob-rise .8s .42s var(--ease) both; }
   .ob-done-root .ob-foot { animation: ob-rise .8s .5s var(--ease) both; }
-  @keyframes ob-pop { from { opacity: 0; transform: scale(.5); } }
+  @keyframes ob-pop { from { opacity: 0; transform: scale(.7); } }
   @keyframes ob-draw { to { stroke-dashoffset: 0; } }
 }
 
