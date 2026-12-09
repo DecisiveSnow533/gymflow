@@ -82,7 +82,7 @@
   function notify(msg, routine) {
     try {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
-      const opts = { body: msg.body, tag: 'gymflow-alarm', icon: 'icons/icon.svg', badge: 'icons/icon.svg', data: { routineId: routine.id }, vibrate: [200, 100, 200] };
+      const opts = { body: msg.body, tag: 'gymflow-alarm', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { routineId: routine.id }, vibrate: [200, 100, 200] };
       const plain = () => { try { new Notification(msg.title, opts); } catch (e) { } };
       if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
         navigator.serviceWorker.getRegistration().then(reg => { if (reg && reg.showNotification) reg.showNotification(msg.title, opts); else plain(); }).catch(plain);

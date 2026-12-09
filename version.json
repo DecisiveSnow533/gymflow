@@ -1,14 +1,7 @@
 {
-  "version": "5.1.0",
+  "version": "5.1.1",
   "notes": [
-    "Animazioni più fluide e leggere su tutto il telefono",
-    "La barra in basso non esce più dal suo spazio",
-    "Schede con icone da scegliere al posto dei colori",
-    "Notifiche: ora le accendi e le spegni con un interruttore",
-    "Piano: nuova Settimana tipo compatta e muscoli allenati in percentuale",
-    "Progressi: scegli se vedere i grafici a linea o a colonne",
-    "Esercizi a tempo: conto alla rovescia con play, pausa e vibrazione",
-    "Elimina serie: il rosso resta solo dietro la riga",
-    "Toccando un campo non compare più la barra Copia/Taglia"
+    "Nuova icona dell'app: quadrata, nitida e senza bordi neri",
+    "Icona più coerente con lo stile blu dell'app, anche sul launcher Android"
   ]
 }
