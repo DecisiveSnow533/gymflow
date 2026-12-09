@@ -263,8 +263,8 @@ html[data-theme="dark"] .set-tile { background: var(--fill); }
 
 /* marchio: l'icona dell'app */
 .set-mark {
-  display: block; width: 36px; height: 36px; border-radius: 23%; overflow: hidden;
-  box-shadow: 0 8px 18px -10px rgba(29, 78, 216, .6);
+  display: block; width: 36px; height: 36px; border-radius: 23%; overflow: hidden; background: var(--mark-bg);
+  box-shadow: 0 8px 18px -10px rgba(var(--accent-rgb), .65);
 }
 .set-mark .gf-mark { display: block; width: 100%; height: 100%; }
 .set-mark.lg { width: 64px; height: 64px; }

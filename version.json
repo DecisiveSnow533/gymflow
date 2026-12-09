@@ -1,7 +1,11 @@
 {
-  "version": "5.1.2",
+  "version": "5.2.0",
   "notes": [
-    "La nuova icona ora è ovunque: apertura dell'app, benvenuto, aggiornamenti e Profilo",
-    "Animazione di apertura più pulita con la nuova icona"
+    "Nuovi Rank dei muscoli: da Ferro a Leggenda, con la classifica dei tuoi muscoli",
+    "I punti premiano serie pesanti, costanza e record",
+    "A fine allenamento vedi quali muscoli salgono di rank",
+    "Il marchio dell'app ora prende il colore che scegli",
+    "Cambio pagina più pulito: niente più pagine sovrapposte",
+    "Barra in basso: la selezione non esce più dal bordo"
   ]
 }

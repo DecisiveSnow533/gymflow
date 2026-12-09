@@ -1238,6 +1238,18 @@
       h('div', { class: 'wk-hero-stats' }, sDur.el, sVol.el, sSets.el),
       chips.length ? h('div', { class: 'spot-chips' }, chips) : null));
 
+    // ---------- rank (5.2): muscoli che salgono di rank con questo allenamento (solo se ce ne sono)
+    const ups = window.GF_RANKS && Store.state.sessions.some(x => x.id === s.id) ? GF_RANKS.rankUps(s.id) : [];
+    if (ups.length) {
+      root.append(h('h2', { class: 'section-title' }, 'Rank saliti'));
+      root.append(h('div', { class: 'list rk-ups wk-ranks stagger' }, ups.slice(0, 6).map((u, i) =>
+        h('div', { class: 'list-item', style: '--i:' + i },
+          h('span', { class: 'rk-badge rk-up-badge', 'aria-hidden': 'true', style: '--i:' + i, html: GF_RANKS.badge(u.to, 34) }),
+          h('span', { class: 'li-main' },
+            h('span', { class: 'li-title' }, u.label + ' sale a ' + u.to.name),
+            h('span', { class: 'li-sub' }, 'Prima ' + u.from.name + ' · ' + fmt.num(Math.floor(u.to.points), 0) + ' punti'))))));
+    }
+
     // ---------- record con medaglia
     if (data.prList.length) {
       root.append(h('h2', { class: 'section-title' }, 'Record'));

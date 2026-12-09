@@ -138,6 +138,8 @@
       if (name === 'home' || !views[name]) return false;
       // allenamento / riepilogo: come le frecce nella schermata, si torna alla pagina da cui si era arrivati
       if (name === 'workout') { goBack('home'); return true; }
+      // rank: si torna ai Progressi da cui si arriva
+      if (name === 'ranks') { goBack('progress'); return true; }
       popNext = true;
       navigate('home');
       return true;
@@ -280,10 +282,10 @@
   function markTabs() {
     $$('#tabbar .tab').forEach(a => {
       const id = a.dataset.tab;
-      a.classList.toggle('active', id === currentName);
+      a.classList.toggle('active', id === tabOf(currentName));
     });
     // l'indicatore (lente di vetro) scivola sotto la tab attiva; mentre si sposta si allunga come una goccia (.moving)
-    const idx = TABS.findIndex(t => t.id === currentName), nav = $('#tabbar');
+    const idx = TABS.findIndex(t => t.id === tabOf(currentName)), nav = $('#tabbar');
     if (nav) {
       if (idx >= 0 && lensIdx >= 0 && idx !== lensIdx) {
         nav.classList.remove('moving'); void nav.offsetWidth; nav.classList.add('moving');
@@ -294,8 +296,10 @@
     }
   }
   let lensIdx = -1, lensTimer = 0;
+  /** scheda della tab bar a cui appartiene una pagina (le pagine interne accendono la loro scheda) */
+  function tabOf(name) { return name === 'ranks' ? 'progress' : name; }
   // html.scrolled quando la pagina è scorsa: le viste possono compattare le intestazioni di vetro.
-  // html.scroll-down mentre si scorre verso il basso (oltre 140px): la tab bar si fa più piccola, come in iOS 26.
+  // html.scroll-down mentre si scorre verso il basso (oltre 140px): la barra dell'allenamento in corso si abbassa un poco.
   // #topbar: barra di vetro in alto con il titolo della pagina, compare quando il titolo grande esce dallo schermo.
   let topbarEl = null, topTitle = null;
   function buildTopbar() {
@@ -338,7 +342,11 @@
     if (reduceMotion() || !('IntersectionObserver' in window)) return;
     root.classList.add('motion');
     rvObs = new IntersectionObserver(es => es.forEach(e => {
-      if (e.isIntersecting) { e.target.classList.add('in'); rvObs.unobserve(e.target); }
+      if (e.isIntersecting) {
+        e.target.classList.add('in');
+        if (e.target.closest('.screen.entering')) e.target.classList.add('rv-skip');
+        rvObs.unobserve(e.target);
+      }
     }), { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
     const scan = node => {
       if (!node || node.nodeType !== 1) return;
@@ -406,6 +414,8 @@
     if (isFull(next) && !isFull(prev)) return 'up';
     if (isFull(prev) && !isFull(next)) return 'down';
     if (tabIdx(prev) >= 0 && tabIdx(next) >= 0) return tabIdx(next) > tabIdx(prev) ? 'fwd' : 'back';
+    if (next === 'ranks') return 'fwd';                    // rank: si apre "in avanti" dai Progressi
+    if (prev === 'ranks') return 'back';
     return 'fade';
   }
   let firstRoute = true;
@@ -443,7 +453,7 @@
       old.style.top = (-window.scrollY) + 'px';          // resta visivamente dov'era anche se la pagina era scrollata
       // le pagine che arretrano (pannello che sale/scende) si rimpiccioliscono verso il centro dello SCHERMO, non della pagina
       old.style.transformOrigin = '50% ' + Math.round(window.scrollY + window.innerHeight / 2) + 'px';
-      setTimeout(() => old.remove(), kind === 'pop' ? 480 : kind === 'up' || kind === 'down' ? 640 : 420);
+      setTimeout(() => old.remove(), kind === 'pop' ? 480 : kind === 'up' || kind === 'down' ? 640 : 180);
     } else root.innerHTML = '';
     // la nuova pagina entra (.entering) con i figli a cascata; a fine ingresso diventa 'no-rise' (animazioni spente:
     // togliendo 'entering' non ripartono, la pagina non "si ricarica")
@@ -457,6 +467,12 @@
     }
     document.body.dataset.view = currentName; markTabs(); updateLive(); window.scrollTo(0, 0);
     document.documentElement.classList.remove('scroll-down'); bindTopbar(screen);
+    // cambiando pagina si muove solo la pagina intera: le liste a cascata e le rivelazioni già sullo schermo non ripartono
+    if (manual) {
+      screen.querySelectorAll('.stagger').forEach(s => s.classList.add('st-skip'));
+      const vh = window.innerHeight;
+      screen.querySelectorAll('.rv:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < vh) el.classList.add('in', 'rv-skip'); });
+    }
   }
   // animazione di apertura (#launch in index.html): resta almeno 0,95 s dall'avvio, poi si dissolve e viene rimossa
   function hideLaunch() {
@@ -467,7 +483,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
-    VERSION: '5.1.2',
+    VERSION: '5.2.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

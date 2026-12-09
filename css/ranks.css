@@ -1,0 +1,153 @@
+/* GymFlow — Rank dei muscoli (prefisso rk-) · stile v8 "Liquid" + regole v5.1.
+   Colori dei livelli (--tc / --tc2, dal livello) SOLO nei badge e in piccoli accenti (barrette, filo del podio).
+   Movimento: solo transform/opacity, una volta all'ingresso; niente vetro (card solide). */
+
+/* ---------- badge (SVG da GF_RANKS.badge) ---------- */
+.rk-badge, .gf-rank-badge { display: inline-block; flex: none; line-height: 0; }
+.gf-rank-badge { overflow: visible; }
+
+/* ---------- testata con "‹ Progressi" ---------- */
+.rk-head { margin-bottom: 18px; }
+.rk-back {
+  display: inline-flex; align-items: center; gap: 2px; align-self: flex-start;
+  min-height: 44px; margin: -6px 0 -8px -10px; padding: 0 10px 0 4px; border-radius: var(--r-pill, 999px);
+  font-size: 16px; font-weight: 600; letter-spacing: -.015em; color: var(--accent-text);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .45s var(--spring), opacity .2s ease-out;
+}
+.rk-back .rk-i svg { width: 20px; height: 20px; display: block; }
+.rk-back:active { transform: scale(.94); opacity: .7; transition-duration: .12s; }
+.rk-i { display: inline-flex; line-height: 0; }
+
+.rk-body { display: flex; flex-direction: column; }
+.rk-sect { margin-top: 0; }
+.rk-sect-sub { font-size: 14px; font-weight: 500; color: var(--fg-2); }
+
+/* ---------- Spotlight: Rank atleta ---------- */
+.rk-hero { padding: 22px 22px 20px; }
+.rk-hero-top { display: flex; align-items: center; gap: 18px; }
+.rk-hero-badge { position: relative; z-index: 0; }
+.rk-hero-badge::before {
+  content: ""; position: absolute; z-index: -1; inset: -16px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0));
+}
+.rk-hero-text { min-width: 0; display: flex; flex-direction: column; }
+.rk-hero-name { margin-top: 4px; font-size: 32px; }
+.rk-hero-line { margin-top: 6px; font-size: 22px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.rk-hero-line small { font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: color-mix(in srgb, var(--spot-fg) 76%, transparent); }
+.rk-hero-prog { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.rk-hero-next { font-size: 14px; font-weight: 500; }
+
+/* ---------- barra di avanzamento (si riempie con scaleX) ---------- */
+.rk-bar { position: relative; display: block; height: 6px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.rk-bar-fill {
+  display: block; height: 100%; width: 100%; border-radius: inherit;
+  transform-origin: left center; transform: scaleX(0);
+  background: linear-gradient(90deg, var(--tc, var(--accent)), var(--tc2, var(--accent-2)));
+  transition: transform 1.1s var(--ease);
+}
+.rk-bar.on-spot { height: 8px; background: color-mix(in srgb, var(--spot-fg) 22%, transparent); }
+.rk-bar.on-spot .rk-bar-fill { background: var(--spot-fg); }
+.rk-bar.sm { width: 56px; height: 5px; }
+
+/* ---------- filtro ---------- */
+.rk-seg { margin: 0 0 14px; }
+
+/* ---------- podio ---------- */
+.rk-podium {
+  display: grid; grid-template-columns: 1fr 1.12fr 1fr; align-items: end; gap: 8px;
+  padding: 20px 12px 12px; border-radius: var(--radius);
+  background: var(--bg-elev); box-shadow: var(--card-shadow);
+}
+.rk-pod { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.rk-pod-badge { margin-bottom: 8px; }
+.rk-pod-name { max-width: 100%; font-size: 15px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-pod-1 .rk-pod-name { font-size: 16.5px; }
+.rk-pod-rank { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--fg-2); white-space: nowrap; }
+.rk-pod-step {
+  position: relative; width: 100%; margin-top: 10px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px;
+  padding-top: 10px; border-radius: 14px 14px 10px 10px;
+  background: var(--bg-elev-2);
+  transform-origin: 50% 100%;
+}
+/* filo del colore del livello in cima al gradino (piccolo accento) */
+.rk-pod-step::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--tc), var(--tc2)); }
+.rk-pod-1 .rk-pod-step { height: 92px; }
+.rk-pod-2 .rk-pod-step { height: 74px; }
+.rk-pod-3 .rk-pod-step { height: 60px; }
+.rk-pod-pos { font-size: 22px; font-weight: 750; letter-spacing: -.04em; line-height: 1.1; }
+.rk-pod-1 .rk-pod-pos { font-size: 28px; }
+.rk-pod-pts { font-size: 12.5px; font-weight: 600; color: var(--fg-2); }
+.rk-pod-empty { visibility: hidden; }
+
+/* ---------- righe dalla 4ª in giù ---------- */
+.rk-list { margin-top: 12px; }
+.rk-row { gap: 12px; }
+.rk-pos { flex: none; width: 20px; text-align: center; font-size: 15px; font-weight: 650; color: var(--fg-3); }
+.rk-row-sub b { font-weight: 650; color: var(--fg); }
+.rk-row-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.rk-row-next { font-size: 12px; font-weight: 600; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.rk-idle { margin: 12px 4px 0; font-size: 13.5px; line-height: 1.45; color: var(--fg-2); }
+.rk-idle b { font-weight: 600; color: var(--fg); }
+.rk-none { display: flex; align-items: center; gap: 10px; color: var(--fg-2); font-size: 15px; }
+
+/* ---------- livelli ---------- */
+.rk-ladder-card { padding: 16px 12px 14px; }
+.rk-ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 4px; }
+.rk-step { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px 8px; border-radius: 16px; text-align: center; min-width: 0; }
+.rk-step .rk-badge { margin-bottom: 3px; }
+.rk-step-name { font-size: 12.5px; font-weight: 650; letter-spacing: -.01em; color: var(--fg); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-step-min { font-size: 11.5px; font-weight: 600; color: var(--fg-3); }
+.rk-step.todo .rk-badge { opacity: .38; }
+.rk-step.todo .rk-step-name { color: var(--fg-2); }
+.rk-step.here { background: var(--accent-soft); }
+.rk-step.here .rk-step-name { color: var(--accent-text); }
+.rk-step.here .rk-step-min { color: var(--accent-text); opacity: .8; }
+.rk-ladder-note { margin: 10px 6px 0; font-size: 13px; line-height: 1.4; color: var(--fg-2); text-align: center; }
+
+/* ---------- come funziona / amici ---------- */
+.rk-foot { margin: 10px 4px 0; font-size: 13px; line-height: 1.45; color: var(--fg-3); }
+.rk-friends { display: flex; align-items: center; gap: 12px; margin-top: var(--gap-section, 28px); padding: 14px 16px; }
+.rk-friends .li-icon { color: var(--fg-2); }
+.rk-friends-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 13.5px; line-height: 1.35; color: var(--fg-2); }
+.rk-friends-text b { font-size: 15px; font-weight: 600; color: var(--fg); }
+
+.rk-empty-actions { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+/* ---------- card compatta (Progressi) e rank-up (riepilogo): stili condivisi, prefisso rk- ---------- */
+.rk-mini { display: flex; align-items: center; gap: 12px; padding: 16px 14px 16px 18px; }
+.rk-mini-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rk-mini-lab { font-size: 13px; font-weight: 600; color: var(--fg-2); }
+.rk-mini-name { font-size: 20px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
+.rk-mini-sub { font-size: 13px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.rk-mini-top { flex: none; display: flex; align-items: center; }
+.rk-mini-top .rk-badge + .rk-badge { margin-left: -6px; }
+.rk-mini-chev { flex: none; color: var(--fg-3); display: inline-flex; }
+.rk-mini-chev svg { width: 18px; height: 18px; }
+
+.rk-ups .list-item { gap: 12px; }
+.rk-up-badge { width: 36px; display: grid; place-items: center; }
+
+/* ---------- movimento (una volta all'ingresso; solo transform/opacity) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .rk-hero-badge { animation: rk-pop .7s var(--ease) .12s backwards; }
+  .rk-pod-badge { animation: rk-pop .6s var(--ease) backwards; animation-delay: calc((4 - var(--d, 1)) * 110ms + 140ms); }
+  .rk-pod-step { animation: rk-grow .7s var(--ease) backwards; animation-delay: calc((4 - var(--d, 1)) * 110ms + 60ms); }
+  .rk-board.rk-swap { animation: rk-swap .4s var(--ease) both; }
+  .rk-row.rk-still { animation: none; }
+  .rk-up-badge { animation: rk-pop .6s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 90ms + 220ms); }
+}
+@keyframes rk-pop { from { opacity: 0; transform: scale(.55) translateY(6px); } 70% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes rk-grow { from { opacity: 0; transform: scaleY(.2); } to { opacity: 1; transform: none; } }
+@keyframes rk-swap { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rk-bar-fill { transition: none; } }
+
+/* telefoni piccoli */
+@media (max-width: 370px) {
+  .rk-hero-top { gap: 14px; }
+  .rk-hero-name { font-size: 28px; }
+  .rk-podium { gap: 6px; padding: 18px 8px 10px; }
+  .rk-pod-name { font-size: 14px; }
+  .rk-bar.sm { width: 44px; }
+}

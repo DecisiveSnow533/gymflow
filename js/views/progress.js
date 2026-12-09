@@ -537,8 +537,93 @@
     return { el, draw };
   }
 
-  // ---------- costanza: anello delle settimane attive + calendario delle ultime 12 settimane ----------
+  // ---------- rank (5.2): card compatta col Rank atleta e i 3 muscoli più forti; il tocco apre #/ranks ----------
+  function buildRank() {
+    const RK = window.GF_RANKS;
+    if (!RK) return null;
+    const top = RK.list(), o = RK.overall();
+    if (!top.length) return null;
+    const left = o.nextName ? Math.max(1, Math.ceil(o.nextAt - o.points)) : 0;
+    const b = (r, s) => h('span', { class: 'rk-badge', 'aria-hidden': 'true', html: RK.badge(r, s) });
+    const card = h('div', { class: 'card rk-mini prog-rank', 'aria-label': 'Rank atleta ' + o.name + '. Apri la classifica dei muscoli' },
+      b(o, 48),
+      h('div', { class: 'rk-mini-main' },
+        h('span', { class: 'rk-mini-lab' }, 'Rank atleta'),
+        h('span', { class: 'rk-mini-name' }, o.name),
+        h('span', { class: 'rk-mini-sub' }, left ? left + ' pt per ' + o.nextName : 'Livello massimo')),
+      h('div', { class: 'rk-mini-top', title: 'I tuoi muscoli più forti' }, top.slice(0, 3).map(m => b(m.rank, 26))),
+      h('span', { class: 'rk-mini-chev', html: App.icon('chevron-right', 18) }));
+    tappable(card, () => App.navigate('ranks'));
+    return sect('Rank', sectSub('I tuoi muscoli'), card);
+  }
+
+  // ---------- costanza (5.2): serie di settimane + barre dei giorni allenati per settimana con la linea dell'obiettivo ----------
+  // (la versione precedente ad anello + calendario a quadratini resta qui sotto: CONS_STYLE = 'heat' per tornare indietro)
+  const CONS_STYLE = 'heat';
   function buildConsistency(animate) {
+    if (CONS_STYLE === 'heat') return buildConsistencyHeat(animate);
+    const all = sessions();
+    const WEEKS = 12;
+    const thisMon = Store.startOfWeek();
+    const first = new Date(thisMon); first.setDate(first.getDate() - (WEEKS - 1) * 7);
+    const daysBy = {}, allWeeks = new Set();
+    all.forEach(s => {
+      const wk = +Store.startOfWeek(new Date(s.date));
+      allWeeks.add(wk);
+      if (wk < +first) return;
+      (daysBy[wk] || (daysBy[wk] = new Set())).add(Store.dayKey(s.date));
+    });
+    // obiettivo = giorni con una scheda nel piano della settimana (almeno 1)
+    const sch = Store.state.schedule || {};
+    const goal = Math.max(1, Object.keys(sch).filter(k => sch[k] && sch[k].routineId).length || 3);
+    const weeks = [];
+    for (let i = 0; i < WEEKS; i++) {
+      const d = new Date(first); d.setDate(d.getDate() + i * 7);
+      weeks.push({ d, n: daysBy[+d] ? daysBy[+d].size : 0, cur: i === WEEKS - 1 });
+    }
+    let streak = 0;
+    const c = new Date(thisMon);
+    if (!allWeeks.has(+c)) c.setDate(c.getDate() - 7);
+    while (allWeeks.has(+c)) { streak++; c.setDate(c.getDate() - 7); }
+    const active = weeks.filter(w => w.n > 0).length;
+    const totDays = weeks.reduce((t, w) => t + w.n, 0);
+    const hit = weeks.filter(w => !w.cur && w.n >= goal).length;
+    const now = weeks[WEEKS - 1].n;
+    const max = Math.max(goal + 1, ...weeks.map(w => w.n));
+    const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+
+    const bars = weeks.map((w, i) => {
+      const lvl = w.n === 0 ? 'zero' : w.n >= goal ? 'hit' : 'part';
+      const label = (w.cur ? 'Questa settimana' : 'Settimana del ' + w.d.getDate() + ' ' + MESI[w.d.getMonth()]) + ': ' + w.n + (w.n === 1 ? ' giorno' : ' giorni');
+      const showM = i === 0 || w.d.getMonth() !== weeks[i - 1].d.getMonth();
+      return h('div', { class: 'cw-col' + (w.cur ? ' cur' : ''), role: 'img', 'aria-label': label },
+        h('div', { class: 'cw-track' },
+          h('div', { class: 'cw-bar ' + lvl + (animate ? ' grow' : ''), style: { '--h': (w.n === 0 ? 0 : w.n / max).toFixed(3), '--i': i } },
+            w.n > 0 ? h('span', { class: 'cw-n num' }, String(w.n)) : null)),
+        h('div', { class: 'cw-m' }, showM ? MESI[w.d.getMonth()] : ''));
+    });
+    const streakNum = h('span', { class: 'cw-big num' }, '0');
+    const card = h('div', { class: 'card pad cw' },
+      h('div', { class: 'cw-head' },
+        h('div', { class: 'cw-streak' },
+          h('span', { class: 'cw-flame', html: App.icon('flame', 20) }),
+          h('div', {}, streakNum, h('div', { class: 'cw-cap' }, streak === 1 ? 'settimana di fila' : 'settimane di fila'))),
+        h('div', { class: 'cw-now' + (now >= goal ? ' done' : '') },
+          h('div', { class: 'cw-now-v num' }, now + '/' + goal),
+          h('div', { class: 'cw-cap' }, 'questa settimana'))),
+      h('div', { class: 'cw-chart', style: { '--goal': (goal / max).toFixed(3) } },
+        h('div', { class: 'cw-goal', 'aria-hidden': 'true' }, h('span', {}, 'obiettivo ' + goal)),
+        h('div', { class: 'cw-cols' }, bars)),
+      h('div', { class: 'cw-stats' },
+        h('div', {}, h('b', { class: 'num' }, String(active) + '/' + WEEKS), h('span', {}, 'settimane attive')),
+        h('div', {}, h('b', { class: 'num' }, String(hit)), h('span', {}, hit === 1 ? 'obiettivo centrato' : 'obiettivi centrati')),
+        h('div', {}, h('b', { class: 'num' }, String(totDays)), h('span', {}, 'giorni in 12 sett.'))));
+    if (animate) App.countUp(streakNum, streak, { dur: 800 }); else streakNum.textContent = String(streak);
+    return sect('Costanza', sectSub('Ultime 12 settimane'), card);
+  }
+
+  // versione precedente (anello + calendario delle ultime 12 settimane)
+  function buildConsistencyHeat(animate) {
     const all = sessions();
     const WEEKS = 12;
     const thisMon = Store.startOfWeek();
@@ -587,7 +672,7 @@
     const hero = buildHero(st), stats = buildStats(st), muscles = buildMuscles();
     box.append(hero.el, stats.el);
     if (all.length < 3) box.append(h('p', { class: 'hint prog-hint' }, 'Completa qualche altro allenamento e i grafici prenderanno forma.'));
-    box.append(buildRecords(), muscles.el, buildConsistency(animate), buildWeight(animate));
+    box.append(...[buildRecords(), buildRank(), muscles.el, buildConsistency(animate), buildWeight(animate)].filter(Boolean));
     st.onPeriod = () => { stats.update(st.A, true); muscles.draw(st.A, st.period); };
     hero.update(animate);
     stats.update(st.A, animate);

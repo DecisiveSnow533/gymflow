@@ -88,7 +88,7 @@
     function panelFor(step) { return [pWelcome, pDays, pProgram, pWhen][step](); }
 
     // marchio: manubrio bianco su quadrato col gradiente del sito (.ob-logo)
-    const MARK = '<img class="gf-mark" src="icons/icon-256.png" alt="" draggable="false">';
+    const MARK = '<img class="gf-mark" src="icons/mark-glyph.png" alt="" draggable="false">';
 
     // tre punti di forza, stile "Novità" di Apple: icona in cerchio tenue, titolo, una riga
     const feat = (ico, t, s, i) => h('div', { class: 'ob-feat', style: { '--d': i } },

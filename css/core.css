@@ -53,6 +53,8 @@
   --accent-fg: #FFFFFF;
   --accent-text: #1D4ED8;
   --grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  /* marchio dell'app nelle schermate (avvio, benvenuto, Profilo, aggiornamenti): segue il colore scelto */
+  --mark-bg: radial-gradient(120% 95% at 0% 0%, rgba(255, 255, 255, .34), transparent 58%), linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   /* significato (solo in piccolo) — in chiaro versioni scure leggibili */
   --success: #1E8E3E;
   --danger: #D70015;
@@ -308,7 +310,7 @@ html, body, #app, #view { overflow-x: clip; max-width: 100%; }
 }
 body[data-view="home"]     { --amb-tx: -9%; --amb-ty: -2%; --amb-s: 1.05; }
 body[data-view="plan"]     { --amb-tx: 5%;  --amb-ty: -4%; --amb-s: .95; }
-body[data-view="progress"] { --amb-tx: 13%; --amb-ty: 0%;  --amb-s: 1.1; }
+body[data-view="progress"], body[data-view="ranks"] { --amb-tx: 13%; --amb-ty: 0%;  --amb-s: 1.1; }
 body[data-view="settings"] { --amb-tx: -3%; --amb-ty: -6%; --amb-s: .9; }
 body[data-view="workout"]  { --amb-tx: 0%;  --amb-ty: -8%; --amb-s: .9; }
 body[data-view="welcome"]  { --amb-tx: 0%;  --amb-ty: 4%;  --amb-s: 1.25; }
@@ -808,11 +810,8 @@ html[data-glass="off"] .note::before, html[data-glass="off"] .sheet::before { di
     box-shadow: var(--glass-box);
     transform-origin: 50% 100%;
     overflow: hidden; isolation: isolate;
-    will-change: transform;
-    transition: opacity .25s ease-out, transform .45s var(--ease), background-color .35s ease-out;
+    transition: opacity .25s ease-out, background-color .35s ease-out;
   }
-  /* scorrendo verso il basso la capsula si fa più piccola (come iOS 26), risalendo torna grande */
-  html.scroll-down .tabbar { transform: translateY(4px) scale(.94); }
   /* bordo luce speculare */
   .tabbar::after {
     content: ""; position: absolute; inset: 0; z-index: 4; border-radius: inherit; padding: 1px; pointer-events: none;
@@ -829,17 +828,13 @@ html[data-glass="off"] .note::before, html[data-glass="off"] .sheet::before { di
     background: var(--lens-bg);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 .5px rgba(var(--accent-rgb), .12);
     transform: translateX(calc(var(--i, 0) * 100%));
-    transform-origin: center;
-    scale: 1 1;
-    will-change: transform;
-    transition: transform .5s var(--ease-ios), scale .4s var(--ease), background-color .3s ease-out, box-shadow .3s ease-out, opacity .2s;
+    transition: transform .42s var(--ease-ios), background-color .3s ease-out, box-shadow .3s ease-out, opacity .2s;
   }
   html[data-theme="dark"] .tabbar::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 .5px rgba(255, 255, 255, .08); }
   .tabbar.moving::before {
-    scale: 1.06 .94;
     background: var(--lens-move);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .5), 0 8px 18px -6px rgba(0, 0, 0, .22);
-    transition: transform .5s var(--ease-ios), scale .16s ease-out, background-color .16s ease-out, box-shadow .16s ease-out;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .5);
+    transition: transform .42s var(--ease-ios), background-color .16s ease-out, box-shadow .16s ease-out;
   }
   .tabbar.no-active::before { opacity: 0; }
   html[data-glass="off"] .tabbar::after { display: none; }
@@ -1028,7 +1023,7 @@ html[data-theme="dark"] .sheet .input { background: var(--bg-elev-2); }
 /* ==========================================================================
    10) MOVIMENTO
    Transizioni di pagina TUTTE "a mano" (app.js aggiunge .leaving / .entering + .dir-*):
-   - cambio scheda (fwd/back): asse condiviso, la vecchia scivola via e sfuma, la nuova arriva dall'altro lato togliendo la sfocatura;
+   - cambio scheda (fwd/back/fade): prima la vecchia sparisce in 0,12 s, poi entra la nuova (0,32 s): mai due pagine sovrapposte;
    - allenamento/guida (up/down): pannello iOS che sale mentre la pagina sotto arretra e si scurisce;
    - tasto Indietro (pop): la pagina scorre via a destra, quella sotto rientra da sinistra;
    - ingresso a cascata dei figli diretti di .screen (prima apertura e a ogni cambio pagina);
@@ -1051,24 +1046,25 @@ html[data-theme="dark"] .sheet .input { background: var(--bg-elev-2); }
   #view > .screen > *:nth-child(4) { animation-delay: .135s; }
   #view > .screen > *:nth-child(5) { animation-delay: .18s; }
   #view > .screen > *:nth-child(n+6) { animation-delay: .22s; }
-  #view > .screen.entering > * { animation-name: gf-rise-soft !important; animation-duration: .6s !important; }
-  #view > .screen.entering.dir-up > *, #view > .screen.entering.dir-pop > *, #view > .screen.entering.dir-down > * { animation: none !important; }
+  /* cambiando pagina si muove UNA sola superficie (la pagina intera): niente cascata dei figli, liste e rivelazioni già visibili */
+  #view > .screen.entering > *, #view > .screen.entering .stagger.st-skip > *, #view .stagger.st-skip > * { animation: none !important; }
+  html.motion #view .rv.in.rv-skip { animation: none !important; }
   @keyframes gf-rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
   @keyframes gf-rise-soft { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
 
   /* cambio scheda */
-  #view > .screen.leaving.dir-fwd  { animation: gf-g-l .26s var(--ease-in) both !important; }
-  #view > .screen.leaving.dir-back { animation: gf-g-r .26s var(--ease-in) both !important; }
-  #view > .screen.leaving.dir-fade { animation: gf-g-f .22s var(--ease-in) both !important; }
-  #view > .screen.entering.dir-fwd  { animation: gf-e-r .6s var(--ease) .06s both !important; }
-  #view > .screen.entering.dir-back { animation: gf-e-l .6s var(--ease) .06s both !important; }
-  #view > .screen.entering.dir-fade { animation: gf-e-f .55s var(--ease) .06s both !important; }
-  @keyframes gf-g-l { to { opacity: 0; transform: translate3d(-40px, 0, 0) scale(.985); } }
-  @keyframes gf-g-r { to { opacity: 0; transform: translate3d(40px, 0, 0) scale(.985); } }
-  @keyframes gf-g-f { to { opacity: 0; transform: scale(.985); } }
-  @keyframes gf-e-r { from { opacity: 0; transform: translate3d(48px, 0, 0); } to { opacity: 1; transform: none; } }
-  @keyframes gf-e-l { from { opacity: 0; transform: translate3d(-48px, 0, 0); } to { opacity: 1; transform: none; } }
-  @keyframes gf-e-f { from { opacity: 0; transform: translate3d(0, 14px, 0) scale(.99); } to { opacity: 1; transform: none; } }
+  #view > .screen.leaving.dir-fwd  { animation: gf-g-l .12s cubic-bezier(.4, 0, 1, 1) both !important; }
+  #view > .screen.leaving.dir-back { animation: gf-g-r .12s cubic-bezier(.4, 0, 1, 1) both !important; }
+  #view > .screen.leaving.dir-fade { animation: gf-g-f .12s cubic-bezier(.4, 0, 1, 1) both !important; }
+  #view > .screen.entering.dir-fwd  { animation: gf-e-r .32s var(--ease) .11s both !important; }
+  #view > .screen.entering.dir-back { animation: gf-e-l .32s var(--ease) .11s both !important; }
+  #view > .screen.entering.dir-fade { animation: gf-e-f .3s var(--ease) .11s both !important; }
+  @keyframes gf-g-l { to { opacity: 0; transform: translate3d(-20px, 0, 0); } }
+  @keyframes gf-g-r { to { opacity: 0; transform: translate3d(20px, 0, 0); } }
+  @keyframes gf-g-f { to { opacity: 0; } }
+  @keyframes gf-e-r { from { opacity: 0; transform: translate3d(24px, 0, 0); } to { opacity: 1; transform: none; } }
+  @keyframes gf-e-l { from { opacity: 0; transform: translate3d(-24px, 0, 0); } to { opacity: 1; transform: none; } }
+  @keyframes gf-e-f { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
 
   /* pannello a tutto schermo (allenamento, guida): sale con la curva iOS, la pagina sotto arretra */
   #view > .screen.leaving.dir-up { animation: gf-g-dim .6s var(--ease-ios) both !important; }
@@ -1179,3 +1175,6 @@ html[data-ime="on"] .wk-root.wk-active, html.kb-vv .wk-root.wk-active { padding-
   .note, .note.hide { transition: opacity .2s; transform: translate(-50%, 0); }
   html.scroll-down .tabbar { transform: none; }
 }
+
+/* marchio: con accenti molto chiari (Grafite in scuro) il manubrio diventa scuro per restare leggibile */
+html[data-accent-light] .gf-mark { filter: invert(1); }

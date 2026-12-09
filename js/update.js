@@ -25,7 +25,7 @@
   }
 
   // ---------- pop-up: foglio di vetro pulito (stile "Novità" di Apple) ----------
-  const MARK = '<img class="gf-mark" src="icons/icon-256.png" alt="" draggable="false">';
+  const MARK = '<img class="gf-mark" src="icons/mark-glyph.png" alt="" draggable="false">';
   function showUpdate(o) {
     if (open) return open;
     const h = App.h, root = App.$('#overlay-root');

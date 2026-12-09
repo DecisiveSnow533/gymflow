@@ -122,6 +122,7 @@
     root.style.setProperty('--accent-rgb', rgb.join(', '));
     root.style.setProperty('--accent-soft', 'rgba(' + rgb.join(',') + ',' + (theme === 'dark' ? '.18' : '.12') + ')');
     root.style.setProperty('--accent-fg', fg);
+    root.toggleAttribute('data-accent-light', fg === '#000000');
     root.style.setProperty('--accent-text', toHex(txt));
     // v5.0: secondo colore del marchio (indaco del sito) e tinta chiara, SOLO per gradienti e riflessi
     const two = accentTwo(s.accent, rgb, theme);
