@@ -278,6 +278,66 @@
     TABS.forEach(t => nav.append(h('a', { class: 'tab', 'data-tab': t.id, href: '#/' + t.id, 'aria-label': t.label, title: t.label },
       h('span', { class: 'tab-icon', html: icon(t.icon, 26) }), h('span', { class: 'tab-label' }, t.label))));
     markTabs();
+    setupTabDrag(nav);
+  }
+  /* Tieni premuto sulla capsula (o scorri di lato): la lente si ingrandisce e la trascini sulle altre schede;
+     lasciando il dito si apre la scheda sotto la lente. Solo nella capsula del telefono (non nella barra laterale). */
+  function setupTabDrag(nav) {
+    if (!nav || nav._drag) return; nav._drag = true;
+    const capsule = () => !window.matchMedia || matchMedia('(max-width: 899px), (max-height: 500px)').matches;
+    const PAD = 6, GROW = 1.1;   // GROW = scale della lente in css/core.css (.tabbar.dragging::before)
+    let timer = 0, down = null, drag = false, hover = -1, eatClick = false;
+    const tabs = () => $$('#tabbar .tab');
+    function place(x) {
+      const r = nav.getBoundingClientRect(), w = (nav.clientWidth - PAD * 2) / TABS.length;
+      // la lente ingrandita (scale 1.1) resta tutta dentro la capsula: ai lati si ferma qualche pixel prima del bordo curvo
+      const inset = w * (GROW - 1) / 2 + 3;
+      const lx = Math.max(inset, Math.min(w * (TABS.length - 1) - inset, x - r.left - PAD - w / 2));
+      nav.style.setProperty('--lx', lx.toFixed(1) + 'px');
+      const i = Math.max(0, Math.min(TABS.length - 1, Math.round(lx / w)));
+      if (i !== hover) {
+        hover = i;
+        tabs().forEach((a, k) => a.classList.toggle('hover', k === i));
+        if (drag) haptic(5);
+      }
+    }
+    function start() {
+      if (!down || drag) return;
+      drag = true; eatClick = true;
+      try { nav.setPointerCapture(down.id); } catch (e) { }
+      hover = -1; place(down.x);
+      // la lente arriva sotto il dito con un breve scivolamento, poi lo segue senza ritardo
+      nav.classList.add('dragging', 'grab'); setTimeout(() => nav.classList.remove('grab'), 220);
+      haptic(10);
+    }
+    function end(e, cancel) {
+      clearTimeout(timer);
+      if (!down || (e && e.pointerId !== down.id)) return;
+      const was = drag; down = null; drag = false;
+      if (!was) return;
+      nav.classList.remove('dragging');
+      tabs().forEach(a => a.classList.remove('hover'));
+      const t = TABS[hover];
+      if (!cancel && t && t.id !== tabOf(currentName)) navigate(t.id);
+      setTimeout(() => { eatClick = false; }, 400);
+    }
+    nav.addEventListener('pointerdown', e => {
+      if (!capsule() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY }; drag = false;
+      clearTimeout(timer); timer = setTimeout(start, 260);
+    });
+    nav.addEventListener('pointermove', e => {
+      if (!down || e.pointerId !== down.id) return;
+      if (drag) { place(e.clientX); return; }
+      if (Math.abs(e.clientY - down.y) > 14) { clearTimeout(timer); down = null; }                  // gesto verticale: niente
+      else if (Math.abs(e.clientX - down.x) > 10) { clearTimeout(timer); start(); place(e.clientX); }  // scorrendo di lato parte subito
+    });
+    nav.addEventListener('pointerup', e => end(e));
+    nav.addEventListener('pointercancel', e => end(e, true));
+    nav.addEventListener('lostpointercapture', e => { if (drag) end(e); });
+    // dopo un trascinamento il "click" del dito che si alza non deve aprire un'altra scheda
+    nav.addEventListener('click', e => { if (eatClick) { e.preventDefault(); e.stopPropagation(); eatClick = false; } }, true);
+    nav.addEventListener('contextmenu', e => { if (capsule()) e.preventDefault(); });
   }
   function markTabs() {
     $$('#tabbar .tab').forEach(a => {
@@ -483,7 +543,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
-    VERSION: '5.2.1',
+    VERSION: '5.2.2',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

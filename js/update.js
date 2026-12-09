@@ -39,7 +39,7 @@
         setTimeout(() => close(false), 600);
       }
     }, h('span', { html: ico('download') }), h('span', {}, 'Aggiorna ora'));
-    const card = h('div', { class: 'upd-card glass-strong', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title', 'aria-describedby': 'upd-text' },
+    const card = h('div', { class: 'upd-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title', 'aria-describedby': 'upd-text' },
       h('div', { class: 'upd-handle', 'aria-hidden': 'true' }),
       h('div', { class: 'upd-hero' },
         h('div', { class: 'upd-logo', html: MARK }),
@@ -64,6 +64,27 @@
       open = null;
     }
     document.addEventListener('keydown', onKey);
+    // tocco sul velo scuro = "Più tardi"; trascinando il foglio verso il basso (dalla maniglia o dalla testata) si chiude
+    backdrop.addEventListener('click', e => { if (e.target === backdrop) close(true); });
+    (function swipe() {
+      let y0 = null, dy = 0, id = null;
+      const grab = e => {
+        if (closed || !e.target.closest('.upd-handle, .upd-hero') || card.scrollTop > 0) return;
+        if (window.matchMedia && matchMedia('(min-width: 700px) and (min-height: 501px), (max-height: 500px)').matches) return;
+        y0 = e.clientY; dy = 0; id = e.pointerId; card.classList.add('dragging');
+        try { card.setPointerCapture(id); } catch (err) { }
+      };
+      const move = e => { if (y0 === null || e.pointerId !== id) return; dy = Math.max(0, e.clientY - y0); card.style.transform = 'translate3d(0,' + dy + 'px,0)'; };
+      const end = e => {
+        if (y0 === null || (e && e.pointerId !== id)) return;
+        y0 = null; card.classList.remove('dragging'); card.style.transform = '';
+        if (dy > 90) close(true);
+      };
+      card.addEventListener('pointerdown', grab);
+      card.addEventListener('pointermove', move);
+      card.addEventListener('pointerup', end);
+      card.addEventListener('pointercancel', end);
+    })();
     root.append(backdrop);
     requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('open')));
     setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { } }, 450);

@@ -1,6 +1,9 @@
 /* GymFlow - sagoma fronte/retro con i muscoli evidenziati (stile v8 "Liquid": scala di opacità dell'accento)
-   window.BodyMap = { compute(entries, onlyExId), card(entries, opts), svg(levels), tone(level) -> intensità 0..1, GROUPS }
-   Le regioni sono <path class="bm-m" data-muscle="..."> (strato d'accento sopra la sagoma) con il livello 0..1 in --t (css/bodymap.css). */
+   window.BodyMap = { compute(entries, onlyExId), card(entries, opts), svg(levels, opts), tone(level) -> intensità 0..1, GROUPS }
+   Le regioni sono <path class="bm-m" data-muscle="..."> (strato d'accento sopra la sagoma) con il livello 0..1 in --t (css/bodymap.css).
+   Opzione (5.2.2, usata dalla pagina Rank): svg(levels, { fill: muscleId => '#hex' | {color, color2} | null, label })
+   = ogni muscolo pieno del SUO colore (oggetto = gradiente dall'alto in basso), al posto dell'opacità dell'accento.
+   Senza opts tutto resta come prima (Progressi). */
 (function () {
   'use strict';
 
@@ -93,22 +96,36 @@
 
   /* Due strati per figura: la sagoma neutra (SVG fermo) e sopra uno SVG con i soli muscoli in accento (fill-opacity = --t).
      Si accende animando SOLO l'opacità dello strato (sul compositore): niente transizioni di colore su decine di tracciati. */
-  function figure(kind, levels) {
+  function figure(kind, levels, paint) {
     const front = kind === 'front';
-    let base = '', ov = '';
+    let base = '', ov = '', defs = '';
+    const grads = {};
+    // paint (opzione fill): colore pieno per muscolo; i gradienti {color, color2} diventano <linearGradient> (uno per coppia di colori)
+    const fillOf = g => {
+      const f = paint && paint[g];
+      if (!f) return '';
+      if (typeof f === 'string') return f;
+      const k = f.color + f.color2;
+      if (!grads[k]) {
+        grads[k] = paint.id + kind[0] + Object.keys(grads).length;
+        defs += '<linearGradient id="' + grads[k] + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + f.color + '"/><stop offset="1" stop-color="' + f.color2 + '"/></linearGradient>';
+      }
+      return 'url(#' + grads[k] + ')';
+    };
     (front ? FRONT : BACK).forEach(r => {
       const g = r[0];
       if (r[1] === 'm' && g) {
-        const t = tOf(levels && levels[g]);
+        const t = tOf(levels && levels[g]), f = fillOf(g);
         base += '<path d="' + r[2] + '" class="bm-mb"/>';
-        ov += '<path d="' + r[2] + '" class="bm-m' + (t ? ' on' : '') + '" data-muscle="' + g + '" style="--t:' + t + '"/>';
+        ov += '<path d="' + r[2] + '" class="bm-m' + (t || f ? ' on' : '') + '" data-muscle="' + g + '" style="' + (f ? 'fill:' + f + ';fill-opacity:1' : '--t:' + t) + '"/>';
       } else base += '<path d="' + r[2] + '" class="' + (r[1] === 'hair' ? 'bm-hair' : 'bm-n') + '"/>';
     });
     const vb = (front ? '0' : '724') + ' 0 724 1448';
     return '<div class="bm-stack"><svg class="bm-svg" viewBox="' + vb + '" aria-hidden="true" focusable="false">' +
       '<path class="bm-border" d="' + BORDER[kind] + '"/>' + base + '</svg>' +
-      '<svg class="bm-svg bm-ov" viewBox="' + vb + '" aria-hidden="true" focusable="false">' + ov + '</svg></div>';
+      '<svg class="bm-svg bm-ov" viewBox="' + vb + '" aria-hidden="true" focusable="false">' + (defs ? '<defs>' + defs + '</defs>' : '') + ov + '</svg></div>';
   }
+  let paintUid = 0;
 
   // livello 0..1 -> intensità visiva: 0 resta neutro, qualsiasi valore > 0 parte da ~30%
   function tOf(level) {
@@ -124,16 +141,22 @@
   }
 
   /* ---------------- BodyMap.svg ---------------- */
-  function svg(levels) {
+  function svg(levels, opts) {
     levels = levels || {};
+    opts = opts || {};
+    let paint = null;
+    if (typeof opts.fill === 'function') {
+      paint = { id: 'bmp' + (++paintUid) };
+      GROUPS.forEach(g => { const f = opts.fill(g); if (f) paint[g] = f; });
+    }
     const el = document.createElement('div');
-    el.className = 'bm-figs';
+    el.className = 'bm-figs' + (paint ? ' bm-paint' : '');
     el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', ariaFor(levels));
+    el.setAttribute('aria-label', opts.label || ariaFor(levels));
     el.innerHTML =
-      '<figure class="bm-fig">' + figure('front', levels) + '</figure>' +
-      '<figure class="bm-fig">' + figure('back', levels) + '</figure>';
-    if (Object.keys(levels).some(g => levels[g] > 0)) el.classList.add('lit');
+      '<figure class="bm-fig">' + figure('front', levels, paint) + '</figure>' +
+      '<figure class="bm-fig">' + figure('back', levels, paint) + '</figure>';
+    if (paint || Object.keys(levels).some(g => levels[g] > 0)) el.classList.add('lit');
     el.setLevels = function (lv) {
       lv = lv || {};
       let any = false;
@@ -206,5 +229,26 @@
     return root;
   }
 
-  window.BodyMap = { compute, card, svg, tone: tOf, GROUPS };
+  /** Tocco sui muscoli: il muscolo scelto si ingrandisce appena, gli altri si schiariscono; ritocco o tocco fuori = nessuno.
+      BodyMap.selectable(figs, onPick(muscolo | null)) -> { clear(), get() } */
+  function selectable(figs, onPick) {
+    let sel = null;
+    function set(g) {
+      sel = g || null;
+      figs.classList.toggle('bm-has-sel', !!sel);
+      figs.querySelectorAll('.bm-m').forEach(p => p.classList.toggle('bm-sel', !!sel && p.getAttribute('data-muscle') === sel));
+      if (onPick) onPick(sel);
+    }
+    figs.classList.add('bm-tap');
+    figs.addEventListener('click', e => {
+      const p = e.target.closest && e.target.closest('.bm-m');
+      const g = p && p.getAttribute('data-muscle');
+      if (!g || g === 'Cardio' || g === 'Corpo intero') { if (sel) set(null); return; }
+      if (window.App && App.haptic) App.haptic(6);
+      set(sel === g ? null : g);
+    });
+    return { clear: () => set(null), get: () => sel };
+  }
+
+  window.BodyMap = { compute, card, svg, selectable, tone: tOf, GROUPS };
 })();

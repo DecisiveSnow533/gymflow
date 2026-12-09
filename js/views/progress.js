@@ -498,7 +498,18 @@
     const scale = h('div', { class: 'bm-scale', 'aria-hidden': 'true' }, h('span', {}, 'Poco'), h('i', { class: 'bm-grad' }), h('span', {}, 'Molto'));
     const listEl = h('div', { class: 'prog-mlist' });
     const restEl = h('p', { class: 'prog-mrest' });
-    if (figs) box.append(figs, scale);
+    // tocco su un muscolo della sagoma: quante serie ha fatto nel periodo scelto
+    const pickEl = h('div', { class: 'prog-mpick', 'aria-live': 'polite', hidden: true });
+    let lastSets = {}, picker = null;
+    function showPick(g) {
+      if (!g) { pickEl.hidden = true; pickEl.replaceChildren(); return; }
+      const n = lastSets[g] || 0;
+      pickEl.hidden = false;
+      pickEl.replaceChildren(h('b', {}, g), h('span', { class: 'num' }, n ? n + (n === 1 ? ' serie' : ' serie') : 'nessuna serie'), h('small', {}, sub.textContent.toLowerCase()));
+      pickEl.classList.remove('prog-mpick-in'); if (!reduced()) { void pickEl.offsetWidth; pickEl.classList.add('prog-mpick-in'); }
+    }
+    if (figs && BodyMap.selectable) picker = BodyMap.selectable(figs, showPick);
+    if (figs) box.append(figs, pickEl, scale);
     box.append(listEl, restEl);
     let shown = false, pending = null;
     // i colori si accendono quando la card arriva nello schermo
@@ -513,6 +524,7 @@
       A.sessions.forEach(s => s.entries.forEach(e => entries.push(e)));
       listEl.replaceChildren(); restEl.textContent = '';
       if (!entries.length) {
+        lastSets = {}; if (picker && picker.get()) showPick(picker.get());
         if (figs) figs.setLevels({});
         listEl.append(h('p', { class: 'prog-note' }, 'Nessun allenamento in questo periodo. Prova con un intervallo più ampio.'));
         return;
@@ -525,6 +537,8 @@
         return;
       }
       const r = BodyMap.compute(entries);
+      lastSets = r.sets || {};
+      if (picker && picker.get()) showPick(picker.get());
       if (shown) figs.setLevels(r.levels); else pending = r.levels;
       const top = Object.keys(r.sets).filter(g => r.sets[g] > 0).sort((a, b) => r.sets[b] - r.sets[a]).slice(0, 6);
       listEl.append(...top.map((g, i) => h('div', { class: 'prog-mrow', style: '--i:' + String(i) },

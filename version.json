@@ -1,8 +1,11 @@
 {
-  "version": "5.2.1",
+  "version": "5.2.2",
   "notes": [
-    "Nuovo rank Legno per i muscoli non ancora classificati",
-    "Livelli: vedi i punti che servono per ogni gradino (III, II, I)",
-    "Costanza nella Home con la fiamma e le tacche nel tuo colore"
+    "Rank: la sagoma colora ogni muscolo con il suo rank, tocca un muscolo per vederlo",
+    "Livelli rifatti: un percorso con i gradini e quanto ti manca",
+    "Progressi: tocca un muscolo della sagoma per vedere le sue serie",
+    "Barra in basso: tieni premuto e trascina per cambiare scheda",
+    "Pop-up dell'aggiornamento più pulito, attaccato al fondo dello schermo",
+    "Piano: tolto il riquadro Rispettato"
   ]
 }

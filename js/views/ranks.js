@@ -1,4 +1,4 @@
-/* GymFlow — vista "ranks": Rank atleta (Spotlight), classifica dei muscoli (podio + righe), livelli, come funziona.
+/* GymFlow — vista "ranks": Rank atleta (Spotlight), classifica dei muscoli (podio + righe), mappa del corpo, livelli, come funziona.
    Stile v8 "Liquid" (prefisso rk-). Colori dei livelli SOLO dentro i badge e in piccoli accenti; il resto usa i token.
    Si apre da Progressi (#/ranks); la freccia torna indietro con App.goBack('progress'). */
 (function () {
@@ -96,27 +96,98 @@
       seg, body);
   }
 
-  // ---------- livelli: ogni livello con i punti di ciascun gradino (III → II → I), il tuo evidenziato ----------
+  // ---------- mappa dei rank: sagoma fronte/retro, ogni muscolo del colore del suo livello (Legno = non classificato) ----------
+  function bodyMap(all) {
+    const BM = window.BodyMap;
+    if (!BM || !BM.svg) return null;
+    const by = {};
+    all.forEach(m => { by[m.muscleId] = m; });
+    const entry = g => by[g] || { muscleId: g, label: g, points: 0, rank: R().rankFor(0) };
+    const figs = BM.svg({}, {
+      fill: g => (g === 'Cardio' || g === 'Corpo intero') ? null : { color: entry(g).rank.color, color2: entry(g).rank.color2 },
+      label: 'Mappa dei rank: ' + all.filter(m => m.muscleId !== 'Cardio').map(m => m.label + ' ' + m.rank.name).join(', ')
+    });
+    figs.classList.add('rk-figs');
+    const caps = figs.querySelectorAll('.bm-fig');
+    ['Fronte', 'Retro'].forEach((c, i) => { if (caps[i]) caps[i].append(h('figcaption', { class: 'bm-cap' }, c)); });
+
+    // toccando un muscolo: si ingrandisce appena, gli altri si schiariscono, e sotto compare il suo rank
+    const info = h('div', { class: 'rk-map-info', 'aria-live': 'polite', hidden: true });
+    BM.selectable(figs, g => {
+      if (!g) { info.hidden = true; info.replaceChildren(); return; }
+      const m = entry(g);
+      info.hidden = false;
+      info.replaceChildren(badgeEl(m.rank, 28, 'rk-map-badge'),
+        h('span', { class: 'rk-map-text' }, h('b', {}, m.label),
+          h('span', {}, m.rank.unranked ? m.rank.name + ' · non classificato' : m.rank.name + ' · ' + pts(m.points) + ' pt')));
+      info.classList.remove('rk-map-swap'); if (!reduced()) { void info.offsetWidth; info.classList.add('rk-map-swap'); }
+    });
+
+    return h('section', { class: 'rk-sect rv' },
+      h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Il tuo corpo'), h('span', { class: 'rk-sect-sub' }, 'Colore del rank')),
+      h('div', { class: 'card rk-map' }, figs, info));
+  }
+
+  // ---------- livelli: un percorso verticale. Il tuo livello è aperto con i tre gradini (III → II → I) e dove sei;
+  //            gli altri sono una riga sola (badge, nome, "da N punti"); toccandoli si aprono (uno alla volta) ----------
   function ladder(o) {
     const T = R().TIERS;
-    const rowsEl = T.map((t, i) => {
-      const r = R().rankFor(t.min), here = o.tier === i, done = o.tier > i;
+    let open = -1;
+    const items = [];
+
+    // tre segmenti (III, II, I): pieni se superati, il tuo riempito a metà, poi i punti di ciascun gradino
+    function stepsBody(i, state) {
+      const t = T[i], next = T[i + 1];
+      if (t.unranked) return h('p', { class: 'rk-lv-note' }, 'Sotto ' + fmt.num(next.min, 0) + ' punti un muscolo non ha ancora un rank. Allenalo per arrivare a ' + next.name + ' III.');
+      if (!next) return h('p', { class: 'rk-lv-note' }, state === 'here' ? 'Sei al livello più alto. Complimenti!' : 'Il livello più alto: niente gradini, solo la corona.');
       const st = R().steps(i);
-      const chips = t.unranked
-        ? [h('span', { class: 'rk-tier-note' }, 'Sotto ' + fmt.num(T[i + 1].min, 0) + ' punti · non classificato')]
-        : !T[i + 1] ? [h('span', { class: 'rk-tier-note' }, 'Da ' + fmt.num(t.min, 0) + ' punti')]
-        : st.map(s => h('span', { class: 'rk-chip num' + (here && o.div === s.div ? ' on' : '') + (done || (here && s.div > o.div) ? ' got' : '') },
-            h('b', {}, ['', 'I', 'II', 'III'][s.div]), fmt.num(s.at, 0)));
-      return h('div', { class: 'rk-tier' + (here ? ' here' : '') + (done ? ' done' : '') + (!here && !done ? ' todo' : ''), role: 'listitem', style: tierVars(r) },
-        badgeEl(r, 30, '', { plain: true }),
-        h('span', { class: 'rk-tier-main' },
-          h('span', { class: 'rk-tier-name' }, t.name, here ? h('span', { class: 'rk-tier-you' }, 'Tu') : null),
-          h('span', { class: 'rk-tier-steps' }, chips)));
-    });
+      const segs = h('div', { class: 'rk-lv-segs' }, st.map(s => {
+        const cur = state === 'here' && o.div === s.div;
+        const full = state === 'done' || (state === 'here' && s.div > o.div);
+        return h('div', { class: 'rk-lv-seg' + (cur ? ' on' : '') + (full ? ' got' : '') },
+          bar(full ? 1 : cur ? o.progress : 0, 'rk-lv-bar', cur),
+          h('span', { class: 'rk-lv-step num' }, h('b', {}, ['', 'I', 'II', 'III'][s.div]), h('span', {}, fmt.num(s.at, 0) + ' pt')));
+      }));
+      const foot = state === 'here' ? nextTxt(o)
+        : state === 'done' ? 'Superato: hai già ' + pts(o.points) + ' punti di media.'
+        : 'Ti mancano ' + fmt.num(Math.max(1, Math.ceil(t.min - o.points)), 0) + ' punti per arrivarci.';
+      return h('div', {}, segs, h('p', { class: 'rk-lv-note' }, foot));
+    }
+
+    function setOpen(i) {
+      open = i;
+      items.forEach((it, k) => {
+        const on = k === open;
+        it.el.classList.toggle('open', on);
+        it.btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (on && !it.body.firstChild) it.body.append(stepsBody(k, it.state));
+        it.body.hidden = !on;
+      });
+    }
+
+    const list = h('div', { class: 'card rk-path', role: 'list' }, T.map((t, i) => {
+      const state = o.tier === i ? 'here' : o.tier > i ? 'done' : 'todo';
+      const r = R().rankFor(t.min);
+      const sub = t.unranked ? 'Non classificato · 0–' + fmt.num(T[i + 1].min - 1, 0) + ' punti'
+        : !T[i + 1] ? 'Da ' + fmt.num(t.min, 0) + ' punti · livello massimo'
+        : 'Da ' + fmt.num(t.min, 0) + ' punti';
+      const body = h('div', { class: 'rk-lv-body', hidden: true });
+      const btn = h('button', { class: 'rk-lv-head', type: 'button', 'aria-expanded': 'false', onClick: () => { App.haptic && App.haptic(6); setOpen(open === i ? -1 : i); } },
+        h('span', { class: 'rk-lv-dot' }, badgeEl(r, 40, '', { plain: true })),
+        h('span', { class: 'rk-lv-main' },
+          h('span', { class: 'rk-lv-name' }, t.name, state === 'here' ? h('span', { class: 'rk-tier-you' }, 'Tu') : null,
+            state === 'done' ? h('span', { class: 'rk-lv-ok', title: 'Superato', html: App.icon('check', 12) }) : null),
+          h('span', { class: 'rk-lv-sub num' }, state === 'here' && !t.unranked && T[i + 1] ? o.name + ' · ' + pts(o.points) + ' punti' : sub)),
+        h('span', { class: 'rk-lv-chev', 'aria-hidden': 'true', html: App.icon('chevron-down', 18) }));
+      const el = h('div', { class: 'rk-lv ' + state + (i === 0 ? ' first' : '') + (i === T.length - 1 ? ' last' : ''), role: 'listitem', style: tierVars(r) }, btn, body);
+      items.push({ el, btn, body, state });
+      return el;
+    }));
+    setOpen(o.tier);   // all'inizio è aperto il tuo livello
     return h('section', { class: 'rk-sect rv' },
-      h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Livelli'), h('span', { class: 'rk-sect-sub' }, 'Punti per ogni gradino')),
-      h('div', { class: 'card rk-tiers', role: 'list' }, rowsEl),
-      h('p', { class: 'rk-ladder-note' }, 'Ogni livello ha tre gradini: si parte da III e si sale a II e poi a I. I numeri sono i punti che servono per arrivarci.'));
+      h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Livelli'), h('span', { class: 'rk-sect-sub' }, 'Tocca per i gradini')),
+      list,
+      h('p', { class: 'rk-ladder-note' }, 'Ogni livello ha tre gradini: III, poi II, poi I.'));
   }
 
   function howTo() {
@@ -153,7 +224,11 @@
         if (!R()) { body.append(h('div', { class: 'empty' }, 'Rank non disponibili.')); return; }
         const list = R().list(), o = R().overall();
         if (!list.length) { body.append(emptyState()); return; }
-        body.append(hero(o, list), board(R().list(null, true)), ladder(o), howTo(), friends());
+        const all = R().list(null, true);
+        body.append(hero(o, list), board(all));
+        const map = bodyMap(all);
+        if (map) body.append(map);
+        body.append(ladder(o), howTo(), friends());
       }
       draw();
       let raf = 0;

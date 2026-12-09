@@ -92,18 +92,7 @@
 .rk-idle b { font-weight: 600; color: var(--fg); }
 .rk-none { display: flex; align-items: center; gap: 10px; color: var(--fg-2); font-size: 15px; }
 
-/* ---------- livelli ---------- */
-.rk-ladder-card { padding: 16px 12px 14px; }
-.rk-ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 4px; }
-.rk-step { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px 8px; border-radius: 16px; text-align: center; min-width: 0; }
-.rk-step .rk-badge { margin-bottom: 3px; }
-.rk-step-name { font-size: 12.5px; font-weight: 650; letter-spacing: -.01em; color: var(--fg); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rk-step-min { font-size: 11.5px; font-weight: 600; color: var(--fg-3); }
-.rk-step.todo .rk-badge { opacity: .38; }
-.rk-step.todo .rk-step-name { color: var(--fg-2); }
-.rk-step.here { background: var(--accent-soft); }
-.rk-step.here .rk-step-name { color: var(--accent-text); }
-.rk-step.here .rk-step-min { color: var(--accent-text); opacity: .8; }
+/* ---------- livelli (nota sotto il percorso) ---------- */
 .rk-ladder-note { margin: 10px 6px 0; font-size: 13px; line-height: 1.4; color: var(--fg-2); text-align: center; }
 
 /* ---------- come funziona / amici ---------- */
@@ -152,23 +141,76 @@
   .rk-bar.sm { width: 44px; }
 }
 
-/* ---------- Livelli (5.2.1): un livello per riga con i punti di ogni gradino ---------- */
-.rk-tiers { padding: 4px 0; }
-.rk-tier { display: flex; align-items: center; gap: 12px; padding: 10px 16px; position: relative; }
-.rk-tier + .rk-tier::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; border-top: .5px solid var(--sep); }
-.rk-tier .rk-badge { flex: none; }
-.rk-tier-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.rk-tier-name { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; letter-spacing: -.02em; color: var(--fg); }
-.rk-tier-you { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; color: var(--accent-fg); background: var(--accent); }
-.rk-tier-steps { display: flex; flex-wrap: wrap; gap: 6px; }
-.rk-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--fg-2); background: var(--fill); }
-.rk-chip b { font-size: 11px; font-weight: 750; color: var(--fg-3); }
-.rk-chip.got { color: var(--fg); }
-.rk-chip.got b { color: var(--fg-2); }
-.rk-chip.on { color: var(--accent-fg); background: var(--accent); }
-.rk-chip.on b { color: inherit; opacity: .8; }
-.rk-tier-note { font-size: 12.5px; color: var(--fg-2); }
-.rk-tier.todo .rk-badge { opacity: .45; }
-.rk-tier.todo .rk-tier-name { color: var(--fg-2); }
-.rk-tier.here { background: var(--accent-soft); }
-.rk-tiers { overflow: hidden; }
+/* pillola "Tu" sul tuo livello */
+.rk-tier-you { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; letter-spacing: 0; color: var(--accent-fg); background: var(--accent); }
+
+/* ---------- Il tuo corpo (5.2.2): sagoma con ogni muscolo del colore del suo livello (BodyMap.svg con l'opzione fill) ---------- */
+.rk-map { padding: 18px 16px 14px; }
+.rk-map .bm-figs { margin: 2px auto 0; -webkit-tap-highlight-color: transparent; }
+.rk-map .bm-paint .bm-m { cursor: pointer; }
+/* muscolo toccato: contorno netto, gli altri si attenuano (cambio istantaneo, niente transizioni su decine di tracciati) */
+.rk-map-info[hidden] { display: none; }
+.rk-map-info {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; margin-top: 10px; padding: 6px 12px;
+  border-radius: var(--radius-sm); background: var(--bg-elev-2); color: var(--fg-2); font-size: 13.5px; font-weight: 500;
+}
+.rk-map-info .rk-i svg { width: 16px; height: 16px; display: block; }
+.rk-map-text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; font-variant-numeric: tabular-nums; }
+.rk-map-text b { font-size: 15px; font-weight: 650; letter-spacing: -.015em; color: var(--fg); }
+.rk-map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 12px; }
+.rk-map-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--fg-2); }
+.rk-map-key i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(180deg, var(--tc), var(--tc2)); box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .12); }
+
+/* ---------- Livelli (5.2.2): percorso verticale di badge uniti da un filo ---------- */
+.rk-path { padding: 6px 0; }
+.rk-lv { position: relative; }
+/* il filo: sopra e sotto il badge (non dietro: i badge attenuati sono trasparenti); acceso (accento) fin dove sei arrivato */
+.rk-lv::before, .rk-lv::after { content: ""; position: absolute; left: 35px; width: 2px; background: var(--fill-strong); }
+.rk-lv::before { top: 0; height: 5px; }
+.rk-lv::after { top: 54px; bottom: 0; }
+.rk-lv.first::before, .rk-lv.last::after { display: none; }
+.rk-lv.done::before, .rk-lv.done::after, .rk-lv.here::before { background: var(--accent); }
+.rk-lv-head {
+  position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 59px; padding: 6px 16px;
+  text-align: left; color: var(--fg); -webkit-tap-highlight-color: transparent;
+}
+.rk-lv-dot { position: relative; z-index: 1; flex: none; width: 40px; display: grid; place-items: center; }
+.rk-lv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rk-lv-name { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 650; letter-spacing: -.02em; }
+.rk-lv-sub { font-size: 13px; font-weight: 500; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-lv-ok { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--accent-fg); background: var(--accent); }
+.rk-lv-ok svg { width: 12px; height: 12px; stroke-width: 2.6; }
+.rk-lv-chev { flex: none; display: inline-flex; color: var(--fg-3); transition: transform .35s var(--ease); }
+.rk-lv-chev svg { width: 18px; height: 18px; }
+.rk-lv.open .rk-lv-chev { transform: rotate(180deg); }
+.rk-lv.todo .rk-lv-dot { opacity: .42; }
+.rk-lv.todo .rk-lv-name { color: var(--fg-2); }
+.rk-lv.here .rk-lv-name { font-size: 17px; }
+.rk-lv-head:active .rk-lv-main { opacity: .6; }
+
+/* gradini del livello aperto: riquadro a destra del filo */
+.rk-lv-body { margin: -2px 16px 8px 70px; padding: 12px 14px 10px; border-radius: var(--radius-sm); background: var(--bg-elev-2); }
+.rk-lv-body[hidden] { display: none; }
+.rk-lv-segs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rk-lv-seg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rk-lv-bar { height: 6px; }
+.rk-lv-bar .rk-bar-fill { background: var(--grad); }   /* accento: i colori chiari (Argento) sul grigio non si leggono */
+.rk-lv-step { display: flex; align-items: baseline; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--fg-3); white-space: nowrap; }
+.rk-lv-step b { font-size: 13px; font-weight: 750; }
+.rk-lv-seg.got .rk-lv-step { color: var(--fg-2); }
+.rk-lv-seg.on .rk-lv-step { color: var(--fg); }
+.rk-lv-seg.on .rk-lv-step b { color: var(--accent-text); }
+.rk-lv-note { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--fg-2); }
+.rk-lv-body > .rk-lv-note:first-child { margin-top: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rk-map-info.rk-map-swap > * { animation: rk-swap .3s var(--ease) both; }
+  .rk-lv.open .rk-lv-body { animation: rk-swap .35s var(--ease) both; }
+}
+@media (prefers-reduced-motion: reduce) { .rk-lv-chev { transition: none; } }
+@media (max-width: 370px) {
+  .rk-lv-head { gap: 12px; padding: 6px 14px; }
+  .rk-lv::before, .rk-lv::after { left: 33px; }
+  .rk-lv-body { margin-left: 66px; margin-right: 12px; padding: 10px 12px 9px; }
+  .rk-lv-step { font-size: 11.5px; gap: 4px; }
+}

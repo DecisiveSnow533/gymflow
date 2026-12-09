@@ -173,8 +173,9 @@
       root.append(weekCal());
       const spot = extra('PlanNext', 'card');
       if (spot) root.append(spot);
-      const goal = extra('PlanNext', 'goal', { animate: enter }), adh = extra('PlanBalance', 'adherence', { animate: enter });
-      if (goal || adh) root.append(section(enter, 'plan-sec-trend', sectionHead('Andamento'), h('div', { class: 'plan-duo' + (goal && adh ? '' : ' one') }, goal, adh)));
+      // Andamento: solo l'obiettivo della settimana (il riquadro "Rispettato" è stato tolto su richiesta dell'utente)
+      const goal = extra('PlanNext', 'goal', { animate: enter });
+      if (goal) root.append(section(enter, 'plan-sec-trend', sectionHead('Andamento'), h('div', { class: 'plan-duo one' }, goal)));
       root.append(routinesBlock(enter));
       root.append(weekTypeBlock(enter));
       const mus = extra('PlanBalance', 'muscles', { animate: enter });

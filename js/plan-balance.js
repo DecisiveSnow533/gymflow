@@ -143,34 +143,34 @@
     const pct = Math.round(done / tot * 100);
     const animate = opts.animate !== false && !reduced();
 
-    // una colonna per settimana (dalla più vecchia): altezza = fatti / previsti
+    // come prima della 5.0: un pallino per giorno previsto (pieno = fatto, vuoto = saltato), raggruppati per settimana
     const weeks = [];
     days.forEach(d => {
       const wk = Store.dayKey(Store.startOfWeek(d.date));
-      if (!weeks.length || weeks[weeks.length - 1].k !== wk) weeks.push({ k: wk, mon: Store.startOfWeek(d.date), items: [] });
+      if (!weeks.length || weeks[weeks.length - 1].k !== wk) weeks.push({ k: wk, items: [] });
       weeks[weeks.length - 1].items.push(d);
     });
-    const bars = h('div', { class: 'pb-bars' + (animate ? ' pb-pre' : ''), role: 'list', 'aria-label': 'Settimane, dalla più vecchia alla più recente' },
-      weeks.map((w, i) => {
-        const f = w.items.filter(x => x.done).length, n = w.items.length;
-        const miss = w.items.filter(x => !x.done).map(x => DAYS[x.date.getDay()]);
-        return h('div', {
-          class: 'pb-bar', role: 'listitem', style: `--i:${i};--f:${(f / n).toFixed(3)}`,
-          title: `Settimana del ${dm(w.mon)}: ${f} su ${n}` + (miss.length ? ` (saltati: ${list(miss)})` : ''),
-          'aria-label': `Settimana del ${dm(w.mon)}: ${f} su ${n} fatti`
-        }, h('i'));
-      }));
+    let n = 0;
+    const dots = h('div', { class: 'pb-dots' + (animate ? ' pb-pre' : ''), role: 'list', 'aria-label': 'Giorni previsti, dal più vecchio al più recente' },
+      weeks.map(w => h('div', { class: 'pb-wk', role: 'presentation' }, w.items.map(d => h('span', {
+        class: 'pb-dot' + (d.done ? ' on' : ''), role: 'listitem', style: '--i:' + (n++),
+        title: `${DAYS[d.date.getDay()]} ${dm(d.date)}${d.name ? ' · ' + d.name : ''}: ${d.done ? 'fatto' : 'saltato'}`,
+        'aria-label': `${DAYS[d.date.getDay()]} ${dm(d.date)}: ${d.done ? 'fatto' : 'saltato'}`
+      })))));
 
     const num = h('span', { class: 'num' }, String(pct));
-    if (animate) { num.textContent = '0'; whenVisible(bars, () => { bars.classList.remove('pb-pre'); App.countUp ? App.countUp(num, pct, { dur: 1000 }) : (num.textContent = String(pct)); }); }
+    if (animate) { num.textContent = '0'; whenVisible(dots, () => { dots.classList.remove('pb-pre'); App.countUp ? App.countUp(num, pct, { dur: 1000 }) : (num.textContent = String(pct)); }); }
     else if (lastPct != null && lastPct !== pct && App.countUp && !reduced()) App.countUp(num, pct, { from: lastPct, dur: 700 });
     lastPct = pct;
 
     return h('section', { class: 'tile pb-adh', 'aria-label': `Piano rispettato: ${done} su ${tot} allenamenti (${pct}%)` },
       h('div', { class: 'tile-label' }, ic('calendar-check', 16), h('span', {}, 'Rispettato')),
-      h('div', { class: 'pb-adh-vis' }, bars),
       h('div', { class: 'tile-value pb-adh-v' }, num, h('small', {}, '%')),
-      h('div', { class: 'tile-sub num', title: `dal ${dm(days[0].date)} a ieri` }, `${done} su ${tot} previsti`));
+      h('div', { class: 'tile-sub num', title: `dal ${dm(days[0].date)} a ieri` }, `${done} su ${tot} previsti`),
+      dots,
+      h('div', { class: 'pb-dots-leg', 'aria-hidden': 'true' },
+        h('span', {}, h('i', { class: 'pb-dot on' }), 'fatto'),
+        h('span', {}, h('i', { class: 'pb-dot' }), 'saltato')));
   }
 
   window.PlanBalance = { muscles, adherence };

@@ -344,3 +344,14 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg-elev); box-shado
   @keyframes cw-grow { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 @media (max-width: 360px) { .cw-cols { gap: 4px; } .cw-n { font-size: 10px; } .cw-big { font-size: 30px; } }
+
+/* tocco su un muscolo della sagoma: riga con nome e serie del periodo */
+.prog-mpick { display: flex; align-items: baseline; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--bg-elev-2); font-size: 14px; color: var(--fg-2); }
+.prog-mpick[hidden] { display: none; }
+.prog-mpick b { font-size: 15px; font-weight: 650; letter-spacing: -.015em; color: var(--fg); }
+.prog-mpick .num { font-weight: 650; color: var(--accent-text); }
+.prog-mpick small { font-size: 12.5px; color: var(--fg-3); }
+@media (prefers-reduced-motion: no-preference) {
+  .prog-mpick.prog-mpick-in > * { animation: prog-mpick .3s var(--ease) both; }
+  @keyframes prog-mpick { from { opacity: 0; transform: translate3d(0, 4px, 0); } }
+}

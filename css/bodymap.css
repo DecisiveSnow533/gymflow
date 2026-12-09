@@ -71,3 +71,21 @@ html[data-theme="dark"] .bm-card, html[data-theme="dark"] .bm-figs {
 @media (min-width: 700px) { .bm-card { padding: 22px 22px 20px; } }
 @media (max-height: 500px) { .bm-figs { max-width: 280px; } .bm-svg { max-height: 220px; } }
 @media (prefers-reduced-motion: reduce) { .bm-ov { transition: none; } .bm-figs.bm-re .bm-ov { animation: none; } }
+
+/* ---------- tocco sui muscoli (BodyMap.selectable) ----------
+   Il muscolo scelto "salta fuori": colore pieno, un po' più grande e un alone del colore del tema (niente contorni);
+   gli altri muscoli si spengono quasi del tutto, così si capisce subito cosa hai toccato. */
+.bm-tap { -webkit-tap-highlight-color: transparent; }
+.bm-tap .bm-m { cursor: pointer; transform-box: fill-box; transform-origin: center; }
+.bm-tap.bm-has-sel .bm-m:not(.bm-sel) { opacity: .16; }
+.bm-tap .bm-m.bm-sel {
+  fill-opacity: 1;
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 7px rgba(var(--accent-rgb), .9)) drop-shadow(0 3px 8px rgba(0, 0, 0, .22));
+}
+/* in Progressi il muscolo scelto prende l'accento pieno anche se allenato poco */
+.bm-tap:not(.bm-paint) .bm-m.bm-sel { fill: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .bm-tap .bm-m.bm-sel { animation: bm-pick .45s var(--spring, cubic-bezier(.34, 1.56, .64, 1)) both; }
+  @keyframes bm-pick { 0% { transform: scale(1); } 55% { transform: scale(1.16); } 100% { transform: scale(1.08); } }
+}
