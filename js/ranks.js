@@ -7,7 +7,9 @@
   'use strict';
 
   const TIERS = [
-    { id: 'ferro', name: 'Ferro', min: 0, color: '#A3A9B1', color2: '#4D535B' },
+    // Legno = non classificato: muscoli mai allenati o sotto i 10 punti (niente gradini)
+    { id: 'legno', name: 'Legno', min: 0, color: '#D6A574', color2: '#7A4B26', unranked: true },
+    { id: 'ferro', name: 'Ferro', min: 10, color: '#A3A9B1', color2: '#4D535B' },
     { id: 'bronzo', name: 'Bronzo', min: 40, color: '#E7A275', color2: '#8B4A26' },
     { id: 'argento', name: 'Argento', min: 120, color: '#E4E9EF', color2: '#7F8A97' },
     { id: 'oro', name: 'Oro', min: 280, color: '#FFDC7A', color2: '#C4850C' },
@@ -167,7 +169,8 @@
   function rankFor(points) {
     points = Math.max(0, +points || 0);
     const ti = tierIndex(points), t = TIERS[ti], next = TIERS[ti + 1];
-    const base = { tierId: t.id, tierName: t.name, tier: ti, points, color: t.color, color2: t.color2 };
+    const base = { tierId: t.id, tierName: t.name, tier: ti, points, color: t.color, color2: t.color2, unranked: !!t.unranked };
+    if (t.unranked) return Object.assign(base, { div: 0, name: t.name, min: t.min, nextName: next.name + ' III', nextAt: next.min, progress: Math.max(0, Math.min(1, (points - t.min) / (next.min - t.min))) });
     if (!next) return Object.assign(base, { div: 0, name: t.name, min: t.min, nextName: null, nextAt: null, progress: 1 });
     const step = (next.min - t.min) / 3;
     const d = Math.min(2, Math.floor((points - t.min) / step));   // 0,1,2 -> III, II, I
@@ -175,13 +178,20 @@
     const nextName = d === 2 ? next.name + (next.id === 'leggenda' ? '' : ' III') : t.name + ' ' + ROMAN[div - 1];
     return Object.assign(base, { div, name: t.name + ' ' + ROMAN[div], min: lo, nextName, nextAt: hi, progress: Math.max(0, Math.min(1, (points - lo) / (hi - lo))) });
   }
+  /** gradini di un livello: [{div, name, at}] (Legno e Leggenda: uno solo) */
+  function steps(ti) {
+    const t = TIERS[ti], next = TIERS[ti + 1];
+    if (t.unranked || !next) return [{ div: 0, name: t.name, at: t.min }];
+    const step = (next.min - t.min) / 3;
+    return [3, 2, 1].map((div, d) => ({ div, name: t.name + ' ' + ROMAN[div], at: Math.round(t.min + d * step) }));
+  }
   /** valore crescente per confrontare due rank (livello e divisione) */
   const order = r => r.tier * 3 + (r.div ? 3 - r.div : 0);
 
-  /** muscoli allenati dal più forte: [{muscleId, label, points, rank}] */
-  function list(state) {
+  /** muscoli allenati dal più forte: [{muscleId, label, points, rank}]. withIdle = anche quelli a zero (Legno; Cardio solo se allenato) */
+  function list(state, withIdle) {
     const pts = fresh(stateOf(state)).pts;
-    return MUSCLES.filter(m => pts[m] > 0)
+    return MUSCLES.filter(m => pts[m] > 0 || (withIdle && m !== 'Cardio'))
       .map(m => ({ muscleId: m, label: m, points: pts[m], rank: rankFor(pts[m]) }))
       .sort((a, b) => b.points - a.points || MUSCLES.indexOf(a.muscleId) - MUSCLES.indexOf(b.muscleId));
   }
@@ -234,6 +244,7 @@
     const small = size < 30;
     let center;
     if (opts && opts.plain && rank.div) center = '<path d="M24 20.5 29.6 28 24 35.5 18.4 28z" fill="#fff" stroke="rgba(0,0,0,.18)" stroke-width=".8" stroke-linejoin="round"/>';
+    else if (rank.tierId === 'legno') center = '<circle cx="24" cy="28" r="8.2" fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".9"/><circle cx="24" cy="28" r="4.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-opacity=".75"/><circle cx="24" cy="28" r="1.4" fill="#fff"/>';
     else if (!rank.div) center = '<path d="' + CROWN + '" fill="#fff" stroke="rgba(0,0,0,.22)" stroke-width=".8" stroke-linejoin="round"/>';
     else if (small) {
       // badge piccolo: la divisione diventa 1-3 tacche (più leggibili di un numero romano minuscolo)
@@ -255,5 +266,5 @@
       center + '</svg>';
   }
 
-  window.GF_RANKS = { TIERS, MUSCLES, BIG, AREA, scores, rankFor, list, overall, rankUps, badge, order };
+  window.GF_RANKS = { TIERS, MUSCLES, BIG, AREA, scores, rankFor, list, overall, rankUps, badge, order, steps };
 })();

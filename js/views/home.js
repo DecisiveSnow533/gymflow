@@ -371,14 +371,23 @@
     shown.week = s.count; shown.weekP = frac;
 
     // costanza: settimane di fila con almeno un allenamento
+    const TICKS = 8;
+    // fiamma piena come nel sito (forma di Lucide "flame", licenza ISC)
+    const FLAME = '<svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>';
     const streakTile = h('button', {
       class: 'tile tap home-tile home-streak' + rv, type: 'button', style: '--i:1',
       'aria-label': `Costanza: ${plural(s.streak, 'settimana', 'settimane')} di fila, ${plural(s.runN, 'allenamento', 'allenamenti')}. Apri i progressi`,
       onClick: () => App.navigate('progress')
     },
-      h('span', { class: 'tile-label' }, ic('flame', 16), 'Costanza'),
-      h('span', { class: 'tile-value' }, counter(s.streak, shown.streak), h('small', {}, s.streak === 1 ? 'settimana' : 'settimane')),
-      h('span', { class: 'tile-sub' }, s.streak ? `di fila · ${plural(s.runN, 'allenamento', 'allenamenti')}` : 'Allenati per iniziare'));
+      // come il widget del sito: fiamma in un quadratino del colore scelto, numero grande, tacche delle settimane di fila
+      h('span', { class: 'home-streak-top' },
+        h('span', { class: 'home-flame', 'aria-hidden': 'true' }, h('span', { class: 'home-flame-glow' }), h('span', { class: 'home-ic', html: FLAME })),
+        h('span', { class: 'home-streak-v' }, counter(s.streak, shown.streak),
+          h('small', {}, s.streak ? (s.streak === 1 ? 'settimana di fila' : 'settimane di fila') : 'Allenati per iniziare'))),
+      h('span', { class: 'home-ticks', 'aria-hidden': 'true' }, Array.from({ length: TICKS }, (_, i) => {
+        const lit = i >= TICKS - Math.min(s.streak, TICKS);
+        return h('i', { class: lit ? 'on' + (shown.streak == null && s.streak ? ' pop' : '') : '', style: lit ? { '--d': String(i - (TICKS - Math.min(s.streak, TICKS))) } : null });
+      })));
     shown.streak = s.streak;
 
     // volume della settimana, con la variazione rispetto alla scorsa allo stesso punto

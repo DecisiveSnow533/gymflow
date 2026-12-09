@@ -68,7 +68,7 @@
       badgeEl(m.rank, 34, 'rk-row-badge'),
       h('span', { class: 'li-main' },
         h('span', { class: 'li-title' }, m.label),
-        h('span', { class: 'li-sub rk-row-sub' }, h('b', {}, m.rank.name), ' · ' + pts(m.points) + ' pt')),
+        h('span', { class: 'li-sub rk-row-sub' }, h('b', {}, m.rank.name), m.rank.unranked ? ' · non classificato' : ' · ' + pts(m.points) + ' pt')),
       h('span', { class: 'rk-row-end' }, bar(m.rank.progress, 'sm', false),
         h('span', { class: 'rk-row-next' }, m.rank.nextName ? 'mancano ' + need(m.rank) : 'Max')))));
   }
@@ -80,7 +80,6 @@
     let cur = 'all';
     const seg = h('div', { class: 'segmented rk-seg', role: 'tablist', 'aria-label': 'Filtra i muscoli' });
     const body = h('div', { class: 'rk-board' });
-    const idle = R().MUSCLES.filter(m => m !== 'Cardio' && !all.some(x => x.muscleId === m));
     function draw(animate) {
       seg.replaceChildren(...FILTERS.map(([k, l], i) => h('button', { type: 'button', role: 'tab', class: cur === k ? 'active' : '', 'aria-selected': cur === k ? 'true' : 'false', onClick: () => { if (cur !== k) { cur = k; App.haptic && App.haptic(6); draw(true); } } }, l)));
       seg.style.setProperty('--i', String(FILTERS.findIndex(f => f[0] === cur)));
@@ -90,8 +89,6 @@
       if (!items.length) { body.append(h('div', { class: 'card pad rk-none' }, ic('info', 18), h('span', {}, 'Nessun muscolo allenato in questa zona.'))); return; }
       body.append(podium(items.slice(0, 3)));
       if (items.length > 3) body.append(rows(items.slice(3), 4));
-      const zero = cur === 'all' ? idle : idle.filter(m => AREA[cur].indexOf(m) >= 0);
-      if (zero.length) body.append(h('p', { class: 'rk-idle' }, h('b', {}, 'Ancora a zero: '), zero.join(', ') + '.'));
     }
     draw(false);
     return h('section', { class: 'rk-sect' },
@@ -99,20 +96,27 @@
       seg, body);
   }
 
-  // ---------- livelli: tutti gli 8 badge con la soglia ----------
+  // ---------- livelli: ogni livello con i punti di ciascun gradino (III → II → I), il tuo evidenziato ----------
   function ladder(o) {
     const T = R().TIERS;
-    const box = h('div', { class: 'rk-ladder', role: 'list' }, T.map((t, i) => {
+    const rowsEl = T.map((t, i) => {
       const r = R().rankFor(t.min), here = o.tier === i, done = o.tier > i;
-      return h('div', { class: 'rk-step' + (here ? ' here' : '') + (done ? ' done' : '') + (!here && !done ? ' todo' : ''), role: 'listitem', style: tierVars(r) },
+      const st = R().steps(i);
+      const chips = t.unranked
+        ? [h('span', { class: 'rk-tier-note' }, 'Sotto ' + fmt.num(T[i + 1].min, 0) + ' punti · non classificato')]
+        : !T[i + 1] ? [h('span', { class: 'rk-tier-note' }, 'Da ' + fmt.num(t.min, 0) + ' punti')]
+        : st.map(s => h('span', { class: 'rk-chip num' + (here && o.div === s.div ? ' on' : '') + (done || (here && s.div > o.div) ? ' got' : '') },
+            h('b', {}, ['', 'I', 'II', 'III'][s.div]), fmt.num(s.at, 0)));
+      return h('div', { class: 'rk-tier' + (here ? ' here' : '') + (done ? ' done' : '') + (!here && !done ? ' todo' : ''), role: 'listitem', style: tierVars(r) },
         badgeEl(r, 30, '', { plain: true }),
-        h('span', { class: 'rk-step-name' }, t.name),
-        h('span', { class: 'rk-step-min num' }, fmt.num(t.min, 0)));
-    }));
+        h('span', { class: 'rk-tier-main' },
+          h('span', { class: 'rk-tier-name' }, t.name, here ? h('span', { class: 'rk-tier-you' }, 'Tu') : null),
+          h('span', { class: 'rk-tier-steps' }, chips)));
+    });
     return h('section', { class: 'rk-sect rv' },
-      h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Livelli'), h('span', { class: 'rk-sect-sub' }, 'Punti per salire')),
-      h('div', { class: 'card rk-ladder-card' }, box,
-        h('p', { class: 'rk-ladder-note' }, 'Ogni livello ha tre gradini: III, II e I. Leggenda è l\'ultimo.')));
+      h('div', { class: 'section-head' }, h('h2', { class: 'section-title' }, 'Livelli'), h('span', { class: 'rk-sect-sub' }, 'Punti per ogni gradino')),
+      h('div', { class: 'card rk-tiers', role: 'list' }, rowsEl),
+      h('p', { class: 'rk-ladder-note' }, 'Ogni livello ha tre gradini: si parte da III e si sale a II e poi a I. I numeri sono i punti che servono per arrivarci.'));
   }
 
   function howTo() {
@@ -124,7 +128,7 @@
         row('flame', 'Più pesante, più punti', 'Vicino al tuo massimo la serie vale fino a 1,25.'),
         row('calendar', 'Premio costanza', '+2 a settimana per ogni muscolo allenato bene, +1 se anche la scorsa.'),
         row('trophy', '+3 per ogni record', 'Quando batti il tuo meglio in un esercizio.')),
-      h('p', { class: 'rk-foot' }, 'Il riscaldamento non conta. Il Rank atleta è la media dei muscoli allenati e dei grandi gruppi.'));
+      h('p', { class: 'rk-foot' }, 'Il riscaldamento non conta. Sotto i 10 punti un muscolo è Legno, cioè non classificato. Il Rank atleta è la media dei muscoli allenati e dei grandi gruppi.'));
   }
 
   function friends() {
@@ -149,7 +153,7 @@
         if (!R()) { body.append(h('div', { class: 'empty' }, 'Rank non disponibili.')); return; }
         const list = R().list(), o = R().overall();
         if (!list.length) { body.append(emptyState()); return; }
-        body.append(hero(o, list), board(list), ladder(o), howTo(), friends());
+        body.append(hero(o, list), board(R().list(null, true)), ladder(o), howTo(), friends());
       }
       draw();
       let raf = 0;

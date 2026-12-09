@@ -151,3 +151,24 @@
   .rk-pod-name { font-size: 14px; }
   .rk-bar.sm { width: 44px; }
 }
+
+/* ---------- Livelli (5.2.1): un livello per riga con i punti di ogni gradino ---------- */
+.rk-tiers { padding: 4px 0; }
+.rk-tier { display: flex; align-items: center; gap: 12px; padding: 10px 16px; position: relative; }
+.rk-tier + .rk-tier::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; border-top: .5px solid var(--sep); }
+.rk-tier .rk-badge { flex: none; }
+.rk-tier-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.rk-tier-name { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; letter-spacing: -.02em; color: var(--fg); }
+.rk-tier-you { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; color: var(--accent-fg); background: var(--accent); }
+.rk-tier-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.rk-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--fg-2); background: var(--fill); }
+.rk-chip b { font-size: 11px; font-weight: 750; color: var(--fg-3); }
+.rk-chip.got { color: var(--fg); }
+.rk-chip.got b { color: var(--fg-2); }
+.rk-chip.on { color: var(--accent-fg); background: var(--accent); }
+.rk-chip.on b { color: inherit; opacity: .8; }
+.rk-tier-note { font-size: 12.5px; color: var(--fg-2); }
+.rk-tier.todo .rk-badge { opacity: .45; }
+.rk-tier.todo .rk-tier-name { color: var(--fg-2); }
+.rk-tier.here { background: var(--accent-soft); }
+.rk-tiers { overflow: hidden; }

@@ -1,11 +1,8 @@
 {
-  "version": "5.2.0",
+  "version": "5.2.1",
   "notes": [
-    "Nuovi Rank dei muscoli: da Ferro a Leggenda, con la classifica dei tuoi muscoli",
-    "I punti premiano serie pesanti, costanza e record",
-    "A fine allenamento vedi quali muscoli salgono di rank",
-    "Il marchio dell'app ora prende il colore che scegli",
-    "Cambio pagina più pulito: niente più pagine sovrapposte",
-    "Barra in basso: la selezione non esce più dal bordo"
+    "Nuovo rank Legno per i muscoli non ancora classificati",
+    "Livelli: vedi i punti che servono per ogni gradino (III, II, I)",
+    "Costanza nella Home con la fiamma e le tacche nel tuo colore"
   ]
 }
