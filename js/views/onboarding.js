@@ -88,7 +88,7 @@
     function panelFor(step) { return [pWelcome, pDays, pProgram, pWhen][step](); }
 
     // marchio: manubrio bianco su quadrato col gradiente del sito (.ob-logo)
-    const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>';
+    const MARK = '<img class="gf-mark" src="icons/icon-256.png" alt="" draggable="false">';
 
     // tre punti di forza, stile "Novità" di Apple: icona in cerchio tenue, titolo, una riga
     const feat = (ico, t, s, i) => h('div', { class: 'ob-feat', style: { '--d': i } },

@@ -261,14 +261,12 @@ html[data-theme="dark"] .set-tile { background: var(--fill); }
 .set-upd.is-busy .li-icon svg { animation: set-spin 1s linear infinite; }
 @keyframes set-spin { to { transform: rotate(360deg); } }
 
-/* marchio: manubrio bianco su quadrato col gradiente */
+/* marchio: l'icona dell'app */
 .set-mark {
-  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 26%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 55%), var(--grad);
-  color: var(--accent-fg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 18px -10px rgba(var(--accent-rgb), .7);
+  display: block; width: 36px; height: 36px; border-radius: 23%; overflow: hidden;
+  box-shadow: 0 8px 18px -10px rgba(29, 78, 216, .6);
 }
-.set-mark svg { width: 100%; height: 100%; }
+.set-mark .gf-mark { display: block; width: 100%; height: 100%; }
 .set-mark.lg { width: 64px; height: 64px; }
 .set-foot { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 36px 24px 8px; }
 .set-foot .set-mark { margin-bottom: 8px; }

@@ -18,7 +18,7 @@
   const THEMES = [['light', 'Chiaro'], ['dark', 'Scuro'], ['auto', 'Auto']];
   const REST_OPTS = [0, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
   // marchio: manubrio bianco (sta su un quadrato col gradiente, vedi .set-mark)
-  const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>';
+  const MARK = '<img class="gf-mark" src="icons/icon-256.png" alt="" draggable="false">';
 
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
   function set(patch) { Object.assign(S(), patch); Store.save('change'); }

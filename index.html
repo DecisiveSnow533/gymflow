@@ -25,27 +25,19 @@
   <link rel="stylesheet" href="css/plan-balance.css">
 </head>
 <body>
-  <!-- animazione di apertura (stile v7): fondo del tema salvato, alone d'accento in alto, logo nel colore scelto che compare
-       con i pesi del manubrio uno dopo l'altro, poi dissolvenza morbida (la chiude App.start). Colori da localStorage 'gf-brand' (theme.js). -->
+  <!-- animazione di apertura (stile v7): fondo del tema salvato, alone d'accento in alto, icona dell'app che compare
+       con un piccolo rimbalzo, poi dissolvenza morbida (la chiude App.start). Colori da localStorage 'gf-brand' (theme.js). -->
   <style>
     #launch{--l-a:#1d4ed8;--l-a2:#4f46e5;--l-fg:#fff;--l-bg:#f5f5f7;--l-ink:#0b0b0f;--l-ink2:#6e6e73;position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:var(--l-bg);overflow:hidden;transition:opacity .45s cubic-bezier(.16,1,.3,1)}
     #launch::before{content:"";position:absolute;left:50%;top:-30%;width:150vmax;height:80vmax;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--l-a) 22%,transparent),transparent 72%);animation:l-glow 1s cubic-bezier(.16,1,.3,1) both}
     #launch.done{opacity:0;pointer-events:none}
     #launch.done .l-wrap{transform:translateY(-8px) scale(.97);filter:blur(2px)}
     .l-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;transition:transform .45s cubic-bezier(.16,1,.3,1),filter .45s}
-    .l-logo{width:84px;height:84px;border-radius:22px;filter:drop-shadow(0 14px 30px color-mix(in srgb,var(--l-a) 40%,transparent));animation:l-pop .7s cubic-bezier(.34,1.56,.64,1) both}
-    .l-logo svg{display:block;width:100%;height:100%}
-    .l-logo .l-bg{fill:url(#l-grad)}.l-logo .l-s1{stop-color:var(--l-a)}.l-logo .l-s2{stop-color:var(--l-a2)}
-    .l-logo g{fill:var(--l-fg)}
-    .l-logo g rect{transform-box:fill-box;transform-origin:center;animation:l-bar .5s cubic-bezier(.34,1.56,.64,1) both}
-    .l-logo g rect:nth-child(1),.l-logo g rect:nth-child(4){animation-delay:.3s}
-    .l-logo g rect:nth-child(2),.l-logo g rect:nth-child(3){animation-delay:.2s}
-    .l-logo g rect:nth-child(5){animation-delay:.14s;animation-name:l-bar-x}
+    .l-logo{width:84px;height:84px;border-radius:23%;overflow:hidden;box-shadow:0 18px 36px -12px rgba(29,78,216,.55);animation:l-pop .7s cubic-bezier(.34,1.56,.64,1) both}
+    .l-logo img{display:block;width:100%;height:100%}
     .l-name{color:var(--l-ink);font:700 30px/1 "Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.045em;animation:l-up .7s .22s cubic-bezier(.16,1,.3,1) both}
     .l-tag{margin-top:-8px;color:var(--l-ink2);font:500 14.5px/1.2 "Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;letter-spacing:-.01em;animation:l-up .7s .32s cubic-bezier(.16,1,.3,1) both}
     @keyframes l-pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
-    @keyframes l-bar{from{transform:scaleY(0)}to{transform:none}}
-    @keyframes l-bar-x{from{transform:scaleX(0)}to{transform:none}}
     @keyframes l-up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     @keyframes l-glow{from{opacity:0}to{opacity:1}}
     @media (prefers-color-scheme:dark){#launch:not(.l-set){--l-bg:#000;--l-ink:#f5f5f7;--l-ink2:#8e8e93;--l-a:#3b6ff0;--l-a2:#6366f1}}
@@ -53,7 +45,7 @@
   </style>
   <div id="launch" aria-hidden="true">
     <div class="l-wrap">
-      <div class="l-logo"><svg viewBox="0 0 64 64"><defs><linearGradient id="l-grad" x1="0" y1="0" x2="1" y2="1"><stop class="l-s1" offset="0"/><stop class="l-s2" offset="1"/></linearGradient></defs><rect class="l-bg" width="64" height="64" rx="15"/><g><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg></div>
+      <div class="l-logo"><img src="icons/icon-256.png" alt="" draggable="false"></div>
       <div class="l-name">GymFlow</div>
       <div class="l-tag">Il tuo diario di allenamento</div>
     </div>

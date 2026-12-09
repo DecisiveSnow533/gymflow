@@ -1,7 +1,7 @@
 /* GymFlow service worker: cache-first offline, aggiornamento in background. */
-const CACHE = 'gymflow-v19';
+const CACHE = 'gymflow-v20';
 const ASSETS = [
-  './', 'index.html', 'manifest.json', 'fonts/geist.woff2', 'fonts/geist-mono.woff2', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
+  './', 'index.html', 'manifest.json', 'fonts/geist.woff2', 'fonts/geist-mono.woff2', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-256.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'css/core.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/bodymap.css', 'css/update.css', 'css/plan-next.css', 'css/plan-balance.css',
   'js/icons.js', 'js/store.js', 'js/exercises.js', 'js/app.js', 'js/theme.js', 'js/charts.js', 'js/rest-timer.js',
   'js/native.js', 'js/alarms.js', 'js/exercise-picker.js', 'js/demo.js', 'js/widgets.js', 'js/bodymap.js', 'js/update.js',

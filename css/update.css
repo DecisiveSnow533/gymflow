@@ -30,12 +30,10 @@
 /* testata centrata: marchio, occhiello, "GymFlow 5.0.0", una riga */
 .upd-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding-top: 10px; }
 .upd-logo {
-  display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 12px; border-radius: 27%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%), var(--grad);
-  color: var(--accent-fg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 0 0 .5px rgba(255, 255, 255, .18), 0 16px 34px -14px rgba(var(--accent-rgb), .8);
+  display: block; width: 64px; height: 64px; margin-bottom: 12px; border-radius: 23%; overflow: hidden;
+  box-shadow: 0 16px 34px -14px rgba(29, 78, 216, .55);
 }
-.upd-logo svg { width: 100%; height: 100%; }
+.upd-logo .gf-mark { display: block; width: 100%; height: 100%; }
 .upd-eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-text); }
 .upd-title { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.045em; color: var(--fg); }
 .upd-ver { font-variant-numeric: tabular-nums; }

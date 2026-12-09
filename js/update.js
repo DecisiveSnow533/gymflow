@@ -25,7 +25,7 @@
   }
 
   // ---------- pop-up: foglio di vetro pulito (stile "Novità" di Apple) ----------
-  const MARK = '<svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="10" y="22" width="7" height="20" rx="3.5"/><rect x="18.5" y="17" width="7" height="30" rx="3.5"/><rect x="38.5" y="17" width="7" height="30" rx="3.5"/><rect x="47" y="22" width="7" height="20" rx="3.5"/><rect x="25" y="29.5" width="14" height="5" rx="2.5"/></g></svg>';
+  const MARK = '<img class="gf-mark" src="icons/icon-256.png" alt="" draggable="false">';
   function showUpdate(o) {
     if (open) return open;
     const h = App.h, root = App.$('#overlay-root');
