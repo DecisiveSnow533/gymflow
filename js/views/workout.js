@@ -115,13 +115,26 @@
   }
 
   // ---------------------------------------------------------------- utilità UI
+  /** Azione scelta in un menu: parte DOPO che la sheet ha tolto la sua voce dalla history (App.pushBack → history.back()
+   *  differito). Prima partiva dopo 80 ms fissi: se il ritorno nella history arrivava dopo la modifica della pagina
+   *  (telefono lento), il ripristino dello scorrimento del browser lavorava su una pagina già cambiata. In più la
+   *  posizione della pagina al momento del tocco viene rimessa se nel frattempo qualcosa l'ha spostata. */
+  function afterSheet(fn, y0) {
+    const t0 = Date.now();
+    const go = () => {
+      if (history.state && history.state.gfBack && Date.now() - t0 < 450) { setTimeout(go, 16); return; }
+      if (y0 != null && Math.abs(window.scrollY - y0) > 1) window.scrollTo(0, y0);
+      fn();
+    };
+    setTimeout(go, 60);
+  }
   function menuSheet(title, items) {
     let sh;
     const list = h('div', { class: 'list wk-menu' }, items.filter(Boolean).map(it =>
       h('button', {
         class: 'list-item' + (it.danger ? ' wk-danger' : ''), type: 'button', disabled: it.disabled,
-        onClick: () => { sh.close(); setTimeout(it.onClick, 80); }
-      }, h('span', { class: 'li-icon' }, ic(it.icon || 'dots', 20)), h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, it.label)), it.sub ? h('span', { class: 'li-trailing muted' }, it.sub) : null)));
+        onClick: e => { const y0 = window.scrollY; if (e && e.currentTarget && e.currentTarget.blur) e.currentTarget.blur(); sh.close(); afterSheet(it.onClick, y0); }
+      },h('span', { class: 'li-icon' }, ic(it.icon || 'dots', 20)), h('span', { class: 'li-main' }, h('span', { class: 'li-title' }, it.label)), it.sub ? h('span', { class: 'li-trailing muted' }, it.sub) : null)));
     sh = App.sheet({ title, body: list, actions: [{ label: 'Chiudi', kind: 'ghost' }] });
     return sh;
   }
@@ -399,12 +412,15 @@
     }
 
     // ---------- header
-    const nameEl = h('span', { class: 'wk-head-nm' }, act().name || 'Allenamento');
-    const setsStat = h('span', { class: 'num' });
+    // 5.3.1: due testate che NON cambiano mai il layout. La testata grande (.wk-top) sta nel flusso e scorre via con la
+    // pagina (sfumando, se il browser ha le animazioni legate allo scorrimento); la capsula di vetro compatta (.wk-head)
+    // sta in un contenitore sticky ALTO 0 e compare (solo opacity/transform) quando la testata grande è passata sotto
+    // di lei. Testi, tempo, avanzamento e pulsanti esistono in tutte e due: si aggiornano insieme.
+    const nameEls = [0, 1].map(() => h('span', { class: 'wk-head-nm' }, act().name || 'Allenamento'));
+    const setsStats = [0, 1].map(() => h('span', { class: 'num' }));
     const volStat = h('span', { class: 'num' });
-    const clockTxt = h('span', { class: 'wk-clock-t' }, '0:00');
-    const clockEl = h('div', { class: 'wk-clock num', role: 'timer', 'aria-label': 'Durata allenamento' }, clockTxt);
-    const barEl = h('div', { class: 'wk-prog-bar' });
+    const clockTxts = [0, 1].map(() => h('span', { class: 'wk-clock-t' }, '0:00'));
+    const progBars = [0, 1].map(() => h('div', { class: 'wk-prog-bar' }));
     // barra in basso "Tutte le serie fatte · Termina": compare quando hai finito tutto, al posto del vecchio avviso che copriva il pulsante
     const doneSub = h('span', { class: 'wk-donebar-sub' });
     const finBottom = h('div', { class: 'wk-donebar glass-strong', role: 'status', 'aria-live': 'polite' },
@@ -412,58 +428,52 @@
       h('div', { class: 'wk-donebar-txt' }, h('span', { class: 'wk-donebar-t' }, 'Tutte le serie fatte'), doneSub),
       h('button', { class: 'btn primary sm wk-donebar-btn', type: 'button', onClick: finish }, 'Termina'));
     document.body.append(finBottom);
-    const finTop = h('button', { class: 'wk-hbtn wk-finish', type: 'button', 'aria-label': 'Termina allenamento', title: 'Termina', onClick: finish }, ic('stop', 18));
-    // intestazione di vetro (come una Live Activity): minimizza · nome, tempo grande, serie e carico · termina.
-    // Scorrendo si compatta in una capsula: SOLO transform/opacity (v5.1). L'ingombro dell'intestazione non cambia mai;
-    // il vetro grande sfuma e al suo posto compare quello piccolo, i testi scalano e salgono (spostamenti misurati da measureHead).
-    const headStats = h('div', { class: 'wk-head-stats' }, setsStat, h('span', { class: 'wk-head-sep', 'aria-hidden': 'true' }), volStat);
-    const head = h('header', { class: 'wk-head' },
-      h('span', { class: 'wk-head-bg glass', 'aria-hidden': 'true' }),
-      h('span', { class: 'wk-head-bg wk-head-bg-mini glass', 'aria-hidden': 'true' }),
-      h('button', { class: 'wk-hbtn wk-min', type: 'button', 'aria-label': 'Minimizza: l\'allenamento resta attivo', title: 'Minimizza', onClick: () => App.goBack('home') }, ic('chevron-down', 22)),
-      h('div', { class: 'wk-head-title' },
-        h('div', { class: 'wk-head-name' }, h('span', { class: 'wk-live', 'aria-hidden': 'true' }), nameEl),
-        clockEl,
-        headStats),
-      finTop,
-      h('div', { class: 'wk-prog', role: 'progressbar', 'aria-label': 'Avanzamento serie', 'aria-valuemin': '0', 'aria-valuemax': '100' }, barEl));
-    /** posizioni della capsula compatta: misurate una volta (e a ogni cambio di dimensioni), poi solo transform */
-    function measureHead() {
-      if (!head.isConnected) return;
-      const H = head.offsetHeight, hc = parseFloat(getComputedStyle(head).getPropertyValue('--wk-head-hc')) || 68;
-      const set = (k, v) => head.style.setProperty(k, v);
-      if (H - hc < 6) { ['--wk-dy-clock', '--wk-dy-stats', '--wk-dy-btn', '--wk-dy-prog'].forEach(k => set(k, '0px')); ['--wk-s-clock', '--wk-sy', '--wk-sy-inv'].forEach(k => set(k, '1')); return; }
-      const title = clockEl.parentNode, mid = el => title.offsetTop + el.offsetTop + el.offsetHeight / 2;
-      const fs = parseFloat(getComputedStyle(clockEl).fontSize) || 46;
-      set('--wk-s-clock', (22 / fs).toFixed(3));
-      set('--wk-dy-clock', (hc * .4 - mid(clockEl)).toFixed(1) + 'px');
-      set('--wk-dy-stats', (hc * .75 - mid(headStats)).toFixed(1) + 'px');
-      set('--wk-dy-btn', (hc / 2 - (finTop.offsetTop + finTop.offsetHeight / 2)).toFixed(1) + 'px');
-      const prog = barEl.parentNode;
-      set('--wk-dy-prog', (hc - 5 - prog.offsetHeight - prog.offsetTop).toFixed(1) + 'px');
-      set('--wk-sy', (hc / H).toFixed(4)); set('--wk-sy-inv', (H / hc).toFixed(4));
-    }
+    const finTops = [0, 1].map(() => h('button', { class: 'wk-hbtn wk-finish', type: 'button', 'aria-label': 'Termina allenamento', title: 'Termina', onClick: finish }, ic('stop', 18)));
+    const minBtn = () => h('button', { class: 'wk-hbtn wk-min', type: 'button', 'aria-label': 'Minimizza: l\'allenamento resta attivo', title: 'Minimizza', onClick: () => App.goBack('home') }, ic('chevron-down', 22));
+    // testata grande (nel flusso, scorre con la pagina): minimizza · nome, tempo grande, serie e carico · termina, avanzamento
+    const top = h('header', { class: 'wk-top' },
+      h('div', { class: 'wk-top-in' },
+        h('div', { class: 'wk-top-row' },
+          minBtn(),
+          h('div', { class: 'wk-head-title' },
+            h('div', { class: 'wk-head-name' }, h('span', { class: 'wk-live', 'aria-hidden': 'true' }), nameEls[0]),
+            h('div', { class: 'wk-clock num', role: 'timer', 'aria-label': 'Durata allenamento' }, clockTxts[0]),
+            h('div', { class: 'wk-head-stats' }, setsStats[0], h('span', { class: 'wk-head-sep', 'aria-hidden': 'true' }), volStat)),
+          finTops[0]),
+        h('div', { class: 'wk-prog', role: 'progressbar', 'aria-label': 'Avanzamento serie', 'aria-valuemin': '0', 'aria-valuemax': '100' }, progBars[0])));
+    // capsula compatta di vetro (classe .wk-head: app.js la usa per mettere gli avvisi e i campi a fuoco SOTTO di lei)
+    const head = h('div', { class: 'wk-head glass', role: 'group', 'aria-label': 'Allenamento in corso' },
+      minBtn(),
+      h('div', { class: 'wk-bar-mid' },
+        h('div', { class: 'wk-bar-name' }, h('span', { class: 'wk-live', 'aria-hidden': 'true' }), nameEls[1]),
+        h('div', { class: 'wk-bar-line num' }, h('span', { class: 'wk-bar-clock' }, clockTxts[1]), h('span', { class: 'wk-head-sep', 'aria-hidden': 'true' }), setsStats[1])),
+      finTops[1],
+      h('div', { class: 'wk-prog wk-bar-prog', 'aria-hidden': 'true' }, progBars[1]));
+    head.inert = true;
+    const headWrap = h('div', { class: 'wk-head-wrap' }, head);
+    let barOn = false;   // capsula compatta visibile (vedi watchTop)
 
     function refreshHeader() {
       const a = act(); if (!a) return;
       let total = 0, done = 0, vol = 0;
       a.entries.forEach(e => e.sets.forEach(s => { total++; if (s.done) { done++; if (s.type !== 'warmup') vol += Store.setVolume(s); } }));
-      setsStat.textContent = `${done}/${total} serie`;
+      setsStats.forEach(el => { el.textContent = `${done}/${total} serie`; });
       volStat.textContent = volTxt(vol);
-      barEl.style.transform = `scaleX(${total ? done / total : 0})`;
-      barEl.parentNode.setAttribute('aria-valuenow', String(total ? Math.round(done / total * 100) : 0));
+      progBars.forEach(el => { el.style.transform = `scaleX(${total ? done / total : 0})`; });
+      progBars[0].parentNode.setAttribute('aria-valuenow', String(total ? Math.round(done / total * 100) : 0));
       const all = total > 0 && done === total;
       const nEx = a.entries.filter(e => e.sets.length).length;
       doneSub.textContent = `${nEx} ${nEx === 1 ? 'esercizio' : 'esercizi'} · ${total} serie`;
       finBottom.classList.toggle('show', all);
-      finTop.classList.toggle('ready', all);
+      finTops.forEach(el => el.classList.toggle('ready', all));
       a.entries.forEach(updateSummary);
       document.body.classList.toggle('wk-all-done', all);
       return { total, done };
     }
     function tickClock() {
       const a = act(); if (!a) return;
-      clockTxt.textContent = mmss((Date.now() - (a.startedAt || Date.parse(a.date))) / 1000);
+      const t = mmss((Date.now() - (a.startedAt || Date.parse(a.date))) / 1000);
+      clockTxts.forEach(el => { if (el.textContent !== t) el.textContent = t; });
     }
 
     // ---------- righe serie
@@ -768,8 +778,7 @@
         // posizioni nel documento senza trasformazioni (eventuali FLIP in corso vengono fermati)
         rows.forEach(el => { el.style.transition = 'none'; el.style.transform = ''; });
         const rects = rows.map(el => { const b = el.getBoundingClientRect(); return { top: b.top + sy, h: b.height }; });
-        const hb = head.getBoundingClientRect();
-        Object.assign(st, { drag: true, rows, from, to: from, rects, gap: rects[1] ? Math.max(0, rects[1].top - rects[0].top - rects[0].h) : 2, topLim: Math.max(0, head.classList.contains('compact') ? hb.top + 72 : hb.bottom) });
+        Object.assign(st, { drag: true, rows, from, to: from, rects, gap: rects[1] ? Math.max(0, rects[1].top - rects[0].top - rects[0].h) : 2, topLim: coveredTop() });
         void row.offsetWidth;
         rows.forEach(el => { el.style.transition = ''; });
         try { st.el.setPointerCapture(st.id); } catch (er) { }
@@ -797,10 +806,20 @@
       // vicino ai bordi (sotto l'intestazione o in fondo allo schermo) la pagina scorre da sola
       function edge() {
         if (!st || !st.drag) return;
+        // riga staccata (card ricostruita) o vista chiusa a metà trascinamento: ci si ferma (mai uno scorrimento senza fine)
+        if (!alive || !row.isConnected) { cancelDrag(); return; }
         const vh = window.innerHeight, a = st.topLim + 48, b = vh - 72;
         let v = st.cy < a ? -(a - st.cy) / 5 : st.cy > b ? (st.cy - b) / 5 : 0;
         if (v) { v = Math.max(-16, Math.min(16, v)); const y = window.scrollY; window.scrollBy(0, v); if (window.scrollY !== y) update(); }
         st.raf = requestAnimationFrame(edge);
+      }
+      function cancelDrag() {
+        const s0 = st; st = null; if (!s0) return;
+        cancelAnimationFrame(s0.raf);
+        try { s0.el.releasePointerCapture(s0.id); } catch (er) { }
+        row.classList.remove('drag'); row.style.transform = '';
+        (s0.rows || []).forEach(el => { el.style.transform = ''; });
+        if (row.parentNode) row.parentNode.classList.remove('sorting');
       }
       const end = e => {
         if (!st || e.pointerId !== st.id) return;
@@ -927,10 +946,66 @@
     }
     /** nuova serie: le righe sotto e le card successive scivolano giù, la nuova riga entra sfumando */
     function growCard(entry, ns, add) {
-      flip(() => flipTargets(entry), () => { add(); Store.save('active'); rebuildCard(entry); refreshHeader(); });
-      const r = refs.get(ns);
-      if (r && !reduceMotion()) { r.row.classList.add('adding'); setTimeout(() => r.row.classList.remove('adding'), 500); }
+      // 5.3.1: la riga nuova si INSERISCE nella card (prima si ricostruiva tutta la card: il pulsante a fuoco spariva dal
+      // DOM e su Android la pagina poteva saltare). La posizione della pagina resta quella di prima; se la riga nuova è
+      // fuori schermo la si porta in vista dentro lo stesso FLIP (un solo movimento).
+      const y = window.scrollY;
+      let row = null;
+      flip(() => flipTargets(entry), () => {
+        add(); Store.save('active');
+        row = insertRow(entry, ns);
+        refreshHeader();
+        if (window.scrollY !== y) window.scrollTo(0, y);
+      }, { scroll: () => revealRow(row) });
+      if (row && !reduceMotion()) { row.classList.add('adding'); setTimeout(() => row.classList.remove('adding'), 500); }
+      holdScroll(700);
       App.haptic(8);
+    }
+    /** inserisce la riga di `ns` (già in entry.sets) al suo posto nella card aperta; senza card la ricostruisce */
+    function insertRow(entry, ns) {
+      const c = cards.get(entry), box = c && c.querySelector('.wk-sets');
+      if (!box || !c.isConnected) { rebuildCard(entry); const r = refs.get(ns); return r ? r.row : null; }
+      const row = buildRow(entry, ns), i = entry.sets.indexOf(ns);
+      const next = entry.sets.slice(i + 1).map(s => refs.get(s)).find(r => r && r.row.parentNode === box);
+      box.insertBefore(row, next ? next.row : null);
+      const del = c.querySelector('.wk-del-mode'); if (del) del.disabled = false;
+      refreshEntry(entry);
+      return row;
+    }
+    /** altezza coperta in alto (capsula compatta o testata grande, quella che arriva più in basso) */
+    function coveredTop() {
+      const tb = top.getBoundingClientRect().bottom;
+      return Math.max(0, tb, barOn ? head.getBoundingClientRect().bottom : 0);
+    }
+    /** scorrimento ISTANTANEO minimo perché `el` sia visibile (sotto la capsula, sopra pillola/barra in basso) */
+    function revealRow(el) {
+      if (!el || !el.isConnected) return;
+      const r = el.getBoundingClientRect(), vh = window.innerHeight;
+      const a = Math.max(coveredTop(), head.getBoundingClientRect().bottom) + 12;
+      const b = vh - (document.body.classList.contains('rt-on') || document.body.classList.contains('wk-all-done') ? 96 : 24);
+      let d = 0;
+      if (r.top < a) d = r.top - a;
+      else if (r.bottom > b) d = Math.min(r.bottom - b, r.top - a);
+      if (Math.abs(d) >= 1) window.scrollBy(0, d);
+    }
+    /** per un attimo dopo una modifica la pagina resta dov'è: uno spostamento che non viene dall'utente (ripristino della
+     *  history, fuoco che si sposta…) viene annullato. Il primo tocco / rotellina / tasto dell'utente libera subito. */
+    let hold = null;
+    function holdScroll(ms) {
+      releaseHold();
+      const h0 = hold = { y: window.scrollY };
+      const free = () => releaseHold(h0);
+      h0.onScroll = () => { if (hold === h0 && Math.abs(window.scrollY - h0.y) > 1) window.scrollTo(0, h0.y); };
+      h0.free = free;
+      ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach(t => window.addEventListener(t, free, { passive: true, capture: true }));
+      window.addEventListener('scroll', h0.onScroll, { passive: true });
+      h0.t = setTimeout(free, ms);
+    }
+    function releaseHold(which) {
+      const h0 = hold; if (!h0 || (which && which !== h0)) return;
+      hold = null; clearTimeout(h0.t);
+      ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach(t => window.removeEventListener(t, h0.free, { capture: true }));
+      window.removeEventListener('scroll', h0.onScroll);
     }
     /** Sposta con morbidezza ciò che cambia posto dopo `mutate` (FLIP: solo transform, niente altezze animate).
      *  collect() → Map chiave → elemento, chiamata prima e dopo: le chiavi uguali scivolano dalla vecchia alla nuova posizione. */
@@ -972,10 +1047,15 @@
         if (!alive) return;
         const i = entry.sets.indexOf(set); if (i < 0) return;
         if (timer && timer.set === set) stopSetTimer(false);
+        const r = refs.get(set);
         flip(() => flipTargets(entry), () => {
           entry.sets.splice(i, 1);
           if (!entry.sets.length) delMode.delete(entry);
-          Store.save('active'); rebuildCard(entry); refreshHeader();
+          Store.save('active');
+          // si toglie solo la riga (la card intera si ricostruisce solo quando resta vuota: cambia "Fine"/"Elimina")
+          if (entry.sets.length && r && r.row.isConnected) { r.row.remove(); refs.delete(set); refreshEntry(entry); }
+          else rebuildCard(entry);
+          refreshHeader();
         });
       };
       App.haptic(12);
@@ -1286,7 +1366,7 @@
       menuSheet(act().name || 'Allenamento', [
         { icon: 'scale', label: 'Calcolatore dischi', onClick: () => platesSheet(0) },
         { icon: 'notes', label: 'Nota dell\'allenamento', onClick: () => textSheet({ title: 'Nota allenamento', value: act().note, multiline: true, placeholder: 'Sensazioni, energia…', onSave: v => { act().note = v; Store.save('active'); } }) },
-        { icon: 'edit', label: 'Rinomina allenamento', onClick: () => textSheet({ title: 'Nome allenamento', value: act().name, placeholder: 'Nome', onSave: v => { if (v) { act().name = v; nameEl.textContent = v; Store.save('active'); } } }) },
+        { icon: 'edit', label: 'Rinomina allenamento', onClick: () => textSheet({ title: 'Nome allenamento', value: act().name, placeholder: 'Nome', onSave: v => { if (v) { act().name = v; nameEls.forEach(el => { el.textContent = v; }); Store.save('active'); } } }) },
         { icon: 'x', label: 'Annulla allenamento', danger: true, onClick: cancelWorkout }
       ]);
     }
@@ -1368,7 +1448,7 @@
     // gradiente del marchio per gli anellini (un solo <defs> per la vista)
     const defs = h('span', { class: 'wk-defs', 'aria-hidden': 'true', html: '<svg width="0" height="0" focusable="false"><defs><linearGradient id="wk-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="wk-st-a"/><stop offset="1" class="wk-st-b"/></linearGradient></defs></svg>' });
     const root = h('div', { class: 'wk-root wk-active wk-enter' },
-      defs, head, listEl,
+      defs, headWrap, top, listEl,
       h('div', { class: 'wk-foot' },
         h('button', { class: 'btn secondary block wk-add-ex', type: 'button', onClick: addExercises }, ic('plus', 18), 'Aggiungi esercizio'),
         h('button', { class: 'btn ghost wk-more', type: 'button', onClick: headerMenu }, ic('dots', 18), 'Altre opzioni')));
@@ -1392,27 +1472,53 @@
         wl = s; s.addEventListener('release', () => { if (wl === s) wl = null; });
       } catch (e) { }
     }
-    // intestazione compatta: scatta quando il contenuto è già passato sotto il vetro (altezza + margine restano costanti,
-    // quindi la pagina non salta). Isteresi per non tremolare vicino alla soglia.
-    let compact = false, cRaf = 0;
-    const onScroll = () => {
-      if (cRaf) return;
-      cRaf = requestAnimationFrame(() => {
-        cRaf = 0;
-        const y = window.scrollY, nx = compact ? y > 36 : y > 72;
-        if (nx !== compact) { compact = nx; head.classList.toggle('compact', nx); }
-      });
+    // Capsula compatta: compare quando la testata grande è passata TUTTA sotto di lei. Nessuno dei due stati cambia il
+    // layout (la testata grande resta nel flusso, la capsula sta in un contenitore alto 0), quindi la soglia non può
+    // "rimbalzare": niente salti né tremolii. IntersectionObserver (niente lavoro a ogni scroll); in mancanza, scroll
+    // passivo + rAF con un po' di isteresi.
+    function setBar(v) {
+      if (v === barOn) return;
+      barOn = v;
+      head.classList.toggle('show', v); head.inert = !v;
+      top.classList.toggle('under', v);
+    }
+    // La testata grande sfuma mentre sale: opacity da scrollY (nessuna lettura di layout a ogni fotogramma), da 1 a riposo
+    // a 0 nel punto esatto in cui compare la capsula (fadeEnd = scorrimento a cui il suo fondo arriva sotto la capsula).
+    let io = null, sRaf = 0, lim = 0, fadeEnd = 1, lastOp = 1;
+    const topIn = top.firstChild;
+    const measureLim = () => {
+      lim = Math.round((parseFloat(getComputedStyle(headWrap).top) || 0) + head.offsetHeight);
+      // posizione nel documento con offsetTop (non risente delle transizioni di pagina con transform)
+      let y = top.offsetHeight; for (let el = top; el; el = el.offsetParent) y += el.offsetTop;
+      fadeEnd = Math.max(1, y - lim);
     };
+    const paintFade = () => {
+      sRaf = 0;
+      const y = window.scrollY;
+      if (!io) setBar(barOn ? y > fadeEnd - 6 : y >= fadeEnd);   // senza IntersectionObserver: isteresi di qualche px
+      const op = reduceMotion() ? 1 : Math.round(Math.max(0, Math.min(1, 1 - y / fadeEnd)) * 50) / 50;
+      if (op !== lastOp) { lastOp = op; topIn.style.opacity = op === 1 ? '' : String(op); }
+    };
+    const onScroll = () => { if (!sRaf) sRaf = requestAnimationFrame(paintFade); };
+    function watchTop() {
+      if (!alive) return;
+      measureLim();
+      if (io) { io.disconnect(); io = null; }
+      if ('IntersectionObserver' in window) {
+        io = new IntersectionObserver(es => {
+          const e = es[es.length - 1];
+          setBar(!e.isIntersecting && e.boundingClientRect.bottom <= lim + 1);
+        }, { rootMargin: `-${lim}px 0px 0px 0px`, threshold: 0 });
+        io.observe(top);
+      }
+      paintFade();
+    }
     window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    measureHead();
+    watchTop();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) watchTop(); });
     let rzT = 0;
-    const onResize = () => { clearTimeout(rzT); rzT = setTimeout(measureHead, 120); };
+    const onResize = () => { clearTimeout(rzT); rzT = setTimeout(watchTop, 150); };
     window.addEventListener('resize', onResize);
-    // anche quando cambia solo la misura dell'intestazione (rotazione, carattere, media query)
-    const headRO = window.ResizeObserver ? new ResizeObserver(onResize) : null;
-    if (headRO) headRO.observe(head);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) measureHead(); });
     const onKey = e => { if (e.key === 'Escape' && tmUi && tmUi.open) closePanel(true); };
     document.addEventListener('keydown', onKey);
     const onVis = () => { if (document.visibilityState === 'visible') { tickClock(); lock(); if (timer) { syncTimer(); tmTick(true); } } };
@@ -1427,8 +1533,10 @@
       closeT.forEach(t => clearTimeout(t));
       finBottom.remove(); document.body.classList.remove('wk-all-done');
       document.removeEventListener('visibilitychange', onVis); document.removeEventListener('keydown', onKey);
-      window.removeEventListener('scroll', onScroll); if (cRaf) cancelAnimationFrame(cRaf);
-      window.removeEventListener('resize', onResize); clearTimeout(rzT); if (headRO) headRO.disconnect();
+      window.removeEventListener('scroll', onScroll); if (sRaf) cancelAnimationFrame(sRaf);
+      if (io) { io.disconnect(); io = null; }
+      window.removeEventListener('resize', onResize); clearTimeout(rzT);
+      releaseHold();
       if (wl) { try { wl.release(); } catch (e) { } wl = null; }
       api.addExercises = null;
     };

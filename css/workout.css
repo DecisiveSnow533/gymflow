@@ -10,8 +10,7 @@
 .wk-root {
   --wk-cols: 34px 68px minmax(0, 1fr) minmax(0, 1fr) 46px;   /* serie · precedente · kg · rip · spunta */
   --wk-colgap: 8px;
-  --wk-head-h: 128px;          /* intestazione aperta */
-  --wk-head-hc: 68px;          /* intestazione compatta (pagina scorsa) */
+  --wk-bar-h: 60px;            /* capsula compatta in alto (compare scorrendo) */
   --wk-head-top: calc(var(--safe-t) + 8px);
   display: flex; flex-direction: column;
   max-width: 640px; margin-inline: auto;
@@ -60,67 +59,73 @@
 .wk-empty p { margin: 0; max-width: 32ch; }
 .wk-empty .wk-empty-2 { margin-top: 4px; }
 
-/* ================================================================ IN CORSO: intestazione di vetro (Live Activity) */
-/* L'ingombro resta SEMPRE quello aperto (niente altezze animate): l'intestazione è trasparente ai tocchi, il vetro è
-   in due livelli (grande / capsula) che si danno il cambio in dissolvenza e i testi scalano e salgono con transform.
-   Gli spostamenti --wk-dy-* / --wk-s-clock / --wk-sy li misura workout.js (measureHead). */
-.wk-head {
-  position: sticky; top: var(--wk-head-top); z-index: 30;
-  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px;
-  height: var(--wk-head-h); padding: 0 12px 6px; margin: 2px 0 18px;
-  pointer-events: none;
-}
-.wk-head-bg {
-  position: absolute; left: 0; right: 0; top: 0; height: 100%; z-index: 0; border-radius: var(--radius-lg);
-  transform-origin: 50% 0; transition: opacity .3s ease-out, transform .45s var(--ease);
-}
-.wk-head-bg.glass { position: absolute; }
-.wk-head-bg-mini { height: var(--wk-head-hc); border-radius: 999px; opacity: 0; visibility: hidden; transform: scaleY(var(--wk-sy-inv, 1.9)); transition: opacity .3s ease-out, transform .45s var(--ease), visibility 0s .45s; }
-.wk-head.compact .wk-head-bg:not(.wk-head-bg-mini) { opacity: 0; transform: scaleY(var(--wk-sy, .53)); }
-.wk-head.compact .wk-head-bg-mini { opacity: 1; visibility: visible; transform: none; transition: opacity .25s ease-out, transform .45s var(--ease), visibility 0s; }
+/* ================================================================ IN CORSO: testate (5.3.1) */
+/* NESSUN cambio di layout legato allo scorrimento:
+   - .wk-top: testata grande nel flusso (minimizza · nome, tempo grande, serie e carico · termina, avanzamento). Scorre via
+     con la pagina e, dove il browser lo sa fare, sfuma con un'animazione legata allo scorrimento (solo opacity, sul compositor).
+   - .wk-head: capsula di vetro compatta dentro .wk-head-wrap (sticky, ALTA 0: non occupa spazio). Compare con
+     opacity/transform quando la testata grande è passata sotto di lei (IntersectionObserver in workout.js). */
+.wk-top { position: relative; z-index: 1; margin: 2px 0 16px; }
+.wk-top-in { display: flex; flex-direction: column; gap: 14px; }
+.wk-top-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: start; gap: 8px; }
 .wk-hbtn {
   position: relative; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%;
-  background: var(--fill); color: var(--fg); pointer-events: auto;
-  transition: transform .45s var(--ease);
+  background: var(--fill); color: var(--fg);
+  transition: transform .45s var(--spring);
 }
-.wk-hbtn:active { transform: translate3d(0, var(--wk-dy, 0px), 0) scale(.86); background: var(--fill-strong); transition-duration: .12s; }
-.wk-head.compact .wk-hbtn { --wk-dy: var(--wk-dy-btn, 0px); transform: translate3d(0, var(--wk-dy-btn, 0px), 0) scale(.9); }
-.wk-head.compact .wk-hbtn:active { transform: translate3d(0, var(--wk-dy-btn, 0px), 0) scale(.8); }
+.wk-hbtn:active { transform: scale(.86); background: var(--fill-strong); transition-duration: .12s; }
 .wk-finish svg { width: 16px; height: 16px; fill: currentColor; }
 /* tutto fatto: il pulsante termina diventa la pillola gradiente del marchio */
 .wk-finish.ready { background: var(--grad); color: var(--accent-fg); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 18px -8px rgba(var(--accent-rgb), .8); }
 .wk-finish.ready .icon { animation: wk-pop .5s var(--ease) both; }
-.wk-head-title { position: relative; z-index: 2; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.wk-head-name, .wk-clock, .wk-head-stats { transition: transform .45s var(--ease), opacity .25s ease-out; }
-.wk-head-name {
+.wk-head-title { min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 2px; }
+.wk-head-name, .wk-bar-name {
   display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0;
   font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: -.005em; color: var(--fg-2); white-space: nowrap; overflow: hidden;
 }
 .wk-head-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* puntino "live" (l'unica animazione infinita ammessa) */
+/* puntino "live" (l'unica animazione infinita ammessa): gira solo dove si vede */
 .wk-live { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .wk-live::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid var(--accent); opacity: 0; animation: gf-pulse 1.8s var(--ease) infinite; }
+.wk-top.under .wk-live::after, .wk-head:not(.show) .wk-live::after { animation: none; }
 .wk-clock {
   font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: tabular-nums; color: var(--fg);
-  margin: 4px 0 6px;
+  margin: 6px 0 8px;
 }
 .wk-head-stats { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--fg-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.wk-head-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--fg-3); }
-/* avanzamento: filo sottile a gradiente sul bordo basso (scaleX) */
-.wk-prog { position: absolute; left: 22px; right: 22px; bottom: 8px; height: 3px; border-radius: 3px; background: var(--fill); overflow: hidden; pointer-events: none; z-index: 1; transition: transform .45s var(--ease); }
+.wk-head-sep { flex: none; width: 3px; height: 3px; border-radius: 50%; background: var(--fg-3); }
+/* avanzamento: filo sottile a gradiente (scaleX) */
+.wk-prog { position: relative; height: 4px; margin: 0 6px; border-radius: 4px; background: var(--fill); overflow: hidden; pointer-events: none; }
 .wk-prog-bar { height: 100%; width: 100%; border-radius: inherit; background: var(--grad); transform: scaleX(0); transform-origin: left center; transition: transform .9s var(--ease); }
-/* pagina scorsa (.compact da workout.js): capsula con tempo + serie */
-.wk-head.compact .wk-head-name { opacity: 0; transform: translate3d(0, -8px, 0) scale(.94); }
-.wk-head.compact .wk-clock { transform: translate3d(0, var(--wk-dy-clock, -34px), 0) scale(var(--wk-s-clock, .48)); }
-.wk-head.compact .wk-head-stats { transform: translate3d(0, var(--wk-dy-stats, -48px), 0) scale(.88); }
-.wk-head.compact .wk-prog { transform: translate3d(0, var(--wk-dy-prog, -57px), 0) scaleX(.86) scaleY(.67); }
+/* la testata grande sfuma mentre esce dall'alto: opacity scritta da workout.js da scrollY (niente letture di layout).
+   (animation-timeline: view() provato e scartato: in alcune WebView misura male la posizione e la testata spariva) */
+.wk-top-in { will-change: opacity; }
+
+/* capsula compatta (vetro): minimizza · nome + tempo + serie · termina, avanzamento sul bordo basso */
+.wk-head-wrap { position: sticky; top: var(--wk-head-top); z-index: 30; height: 0; }
+.wk-head {
+  position: absolute; left: 0; right: 0; top: 0; height: var(--wk-bar-h);
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; padding: 0 8px;
+  border-radius: 999px;
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translate3d(0, -10px, 0) scale(.97);
+  transition: opacity .2s ease-out, transform .38s var(--ease), visibility 0s .38s;
+}
+.wk-head.glass { position: absolute; }
+.wk-head.show { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity .22s ease-out, transform .42s var(--ease), visibility 0s; }
+.wk-head .wk-hbtn { width: 44px; height: 44px; }
+.wk-bar-mid { position: relative; z-index: 2; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; }
+.wk-bar-name { font-size: 12px; line-height: 16px; gap: 6px; }
+.wk-bar-name .wk-live { width: 6px; height: 6px; }
+.wk-bar-line { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.wk-bar-clock { font-size: 19px; line-height: 22px; font-weight: 700; letter-spacing: -.04em; color: var(--fg); }
+.wk-bar-prog { position: absolute; left: 60px; right: 60px; bottom: 5px; height: 3px; margin: 0; }
 
 /* ================================================================ card esercizio (solida) */
 .wk-list { display: flex; flex-direction: column; gap: var(--gap); }
 .wk-ex {
   position: relative; overflow: hidden;
   background: var(--bg-elev); border-radius: var(--radius); box-shadow: var(--card-shadow);
-  scroll-margin-top: calc(var(--wk-head-top) + var(--wk-head-hc) + 14px);
+  scroll-margin-top: calc(var(--wk-head-top) + var(--wk-bar-h) + 12px);
 }
 .wk-ex-head { display: flex; align-items: center; gap: 12px; min-height: 74px; padding: 14px 6px 14px 16px; cursor: pointer; outline: 0; -webkit-tap-highlight-color: transparent; }
 .wk-ex-head:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: var(--radius); }
@@ -267,8 +272,10 @@ html[data-theme="dark"] .wk-set.done .wk-set-main { background-color: color-mix(
 html[data-theme="dark"] .wk-cell { background: var(--bg-elev-2); }
 .wk-set.done .wk-cell { background: transparent; }
 .wk-cell:focus-within, .wk-set.done .wk-cell:focus-within { background: var(--bg-elev); box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px rgba(var(--accent-rgb), .12); }
-.wk-cell.flash { animation: wk-flash .7s var(--ease); }
-@keyframes wk-flash { 0% { box-shadow: inset 0 0 0 2px var(--accent); } 100% { box-shadow: inset 0 0 0 2px transparent; } }
+.wk-cell { position: relative; }
+/* "copia dalla volta scorsa": anello d'accento che sfuma (anima SOLO opacity; prima era un box-shadow animato) */
+.wk-cell.flash::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--accent); animation: wk-fade-out .7s var(--ease) both; }
+@keyframes wk-fade-out { from { opacity: 1; } to { opacity: 0; } }
 .wk-in {
   flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent;
   font-family: inherit; font-size: 20px; font-weight: 650; letter-spacing: -.035em; text-align: center; color: var(--fg);
@@ -317,7 +324,7 @@ html[data-theme="dark"] .wk-cell { background: var(--bg-elev-2); }
 .wk-step {
   flex: 1; min-width: 0; height: 44px; padding: 0; border-radius: 999px;
   background: var(--fill); color: var(--fg); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;
-  transition: transform .45s var(--spring), background-color .15s;
+  transition: transform .45s var(--spring);
 }
 .wk-step:active { transform: scale(.92); background: var(--fill-strong); transition-duration: .12s; }
 
@@ -418,7 +425,7 @@ html[data-theme="dark"] .wk-cell { background: var(--bg-elev-2); }
 body.rt-on .wk-root.wk-active { padding-bottom: calc(var(--safe-b) + 84px); }
 body.wk-all-done .wk-root.wk-active { padding-bottom: calc(var(--safe-b) + 88px); }
 /* il campo a fuoco non resta sotto la capsula in alto né sotto la pillola */
-html:has(.wk-root.wk-active) { scroll-padding-top: calc(var(--safe-t) + 92px); scroll-padding-bottom: 24px; }
+html:has(.wk-root.wk-active) { scroll-padding-top: calc(var(--safe-t) + 8px + var(--wk-bar-h, 60px) + 16px); scroll-padding-bottom: 24px; }
 html:has(body.rt-on .wk-root.wk-active) { scroll-padding-bottom: 96px; }
 
 /* ================================================================ barra "Tutte le serie fatte · Termina" (vetro) */
@@ -503,10 +510,11 @@ html:has(body.rt-on .wk-root.wk-active) { scroll-padding-bottom: 96px; }
 .wk-hs-lab { font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--spot-fg) 76%, transparent); }
 .wk-hero .spot-chips { margin-top: 18px; }
 /* riflesso che attraversa la Spotlight una volta sola */
-.wk-shine {
-  position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; overflow: hidden;
-  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%) no-repeat;
-  background-size: 220% 100%; background-position: 130% 0; opacity: 0;
+.wk-shine { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; overflow: hidden; }
+.wk-shine::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 70%; opacity: 0;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, .22) 50%, transparent 100%);
+  transform: translate3d(-110%, 0, 0);
 }
 
 /* record con medaglia */
@@ -555,7 +563,7 @@ html:has(body.rt-on .wk-root.wk-active) { scroll-padding-bottom: 96px; }
 .wk-sum-actions .wk-more { align-self: center; }
 .wk-sum-actions .wk-edit-btn { min-height: 52px; margin-top: 6px; }
 /* riepilogo ridisegnato dopo una modifica: niente ingressi */
-.wk-sum.wk-quiet, .wk-sum.wk-quiet > *, .wk-sum.wk-quiet .wk-hero-badge, .wk-sum.wk-quiet .wk-shine, .wk-sum.wk-quiet .stagger > *, .wk-sum.wk-quiet .wk-medal { animation: none !important; }
+.wk-sum.wk-quiet, .wk-sum.wk-quiet > *, .wk-sum.wk-quiet .wk-hero-badge, .wk-sum.wk-quiet .wk-shine, .wk-sum.wk-quiet .wk-shine::before, .wk-sum.wk-quiet .stagger > *, .wk-sum.wk-quiet .wk-medal { animation: none !important; }
 
 /* ================================================================ ingressi (solo con movimento attivo) */
 @media (prefers-reduced-motion: no-preference) {
@@ -567,7 +575,7 @@ html:has(body.rt-on .wk-root.wk-active) { scroll-padding-bottom: 96px; }
   .wk-start > :nth-child(5), .wk-sum > :nth-child(5) { animation-delay: .2s; }
   .wk-start > :nth-child(n+6), .wk-sum > :nth-child(n+6) { animation-delay: .24s; }
   /* allenamento appena aperto: intestazione e card a cascata */
-  .wk-active.wk-enter > .wk-head { animation: gf-rise .6s var(--ease) both; }
+  .wk-active.wk-enter > .wk-top { animation: gf-rise .6s var(--ease) both; }
   .wk-active.wk-enter .wk-list > * { animation: gf-rise .7s var(--ease) both; animation-delay: .08s; }
   .wk-active.wk-enter .wk-list > :nth-child(2) { animation-delay: .13s; }
   .wk-active.wk-enter .wk-list > :nth-child(3) { animation-delay: .18s; }
@@ -575,8 +583,13 @@ html:has(body.rt-on .wk-root.wk-active) { scroll-padding-bottom: 96px; }
   .wk-active.wk-enter > .wk-foot { animation: gf-rise .7s var(--ease) .28s both; }
   /* riepilogo: medaglia che salta, riflesso che passa una volta */
   .wk-hero-badge { animation: wk-pop .7s var(--spring) .2s both; }
-  .wk-shine { animation: wk-shine 1.6s var(--ease) .5s both; }
-  @keyframes wk-shine { 0% { opacity: 1; background-position: 130% 0; } 100% { opacity: 1; background-position: -30% 0; } }
+  .wk-shine::before { animation: wk-shine 1.6s var(--ease) .5s both; }
+  @keyframes wk-shine { 0% { opacity: 1; transform: translate3d(-110%, 0, 0); } 100% { opacity: 1; transform: translate3d(160%, 0, 0); } }
+  /* riepilogo: meno elementi animati insieme (v5.1: max ~12). Le liste a cascata animano le righe, non anche il contenitore;
+     medaglie e badge saltano solo sulle prime righe */
+  .wk-sum > .stagger { animation: none; }
+  .wk-sum .stagger > :nth-child(n+7) { animation: none; }
+  .wk-recs > :nth-child(n+5) .wk-medal, .wk-ranks > :nth-child(n+5) .rk-up-badge { animation: none; }
   .wk-recs .wk-medal { animation: wk-pop .6s var(--spring) both; animation-delay: calc(var(--i, 0) * 60ms + .35s); }
 }
 
@@ -727,12 +740,12 @@ body.rt-on #view > .screen:not(:has(> .wk-root)) { padding-bottom: calc(var(--ta
   body.has-live .rt-pill { bottom: calc(20px + var(--live-bar-h, 0px) + 12px); }
 }
 @media (max-width: 380px) {
-  .wk-root { --wk-cols: 28px 52px minmax(0, 1fr) minmax(0, 1fr) 44px; --wk-colgap: 6px; --wk-head-h: 120px; }
+  .wk-root { --wk-cols: 28px 52px minmax(0, 1fr) minmax(0, 1fr) 44px; --wk-colgap: 6px; }
   .wk-ex:has(.wk-cell-time) { --wk-cols: 28px 44px minmax(0, 1fr) minmax(0, 1.5fr) 44px; }
   .wk-play { width: 36px; }
   .wk-play-dot { width: 30px; height: 30px; }
   .wk-tm-time { font-size: 60px; }
-  .wk-head { padding-inline: 10px; }
+  .wk-head { padding-inline: 6px; }
   .wk-set-head { letter-spacing: .03em; }
   .wk-clock { font-size: 40px; }
   .wk-ex-ic { width: 38px; height: 38px; }
@@ -758,19 +771,19 @@ body.rt-on #view > .screen:not(:has(> .wk-root)) { padding-bottom: calc(var(--ta
   .rt-label { display: none; }
   .rt-actions .rt-btn:first-child { display: none; }   /* −15 resta nel pannello espanso */
 }
-/* orizzontale su telefono: intestazione sempre compatta su una riga */
+/* orizzontale su telefono: testata grande su una riga sola, capsula più bassa */
 @media (max-height: 500px) {
-  .wk-root { max-width: 720px; --wk-head-h: 56px; --wk-head-hc: 56px; --wk-head-top: calc(var(--safe-t) + 6px); }
-  /* orizzontale: capsula su una riga sola, sempre uguale (niente compattazione) */
-  .wk-head { padding: 0 6px 2px; margin-bottom: 12px; }
-  .wk-head-bg { border-radius: 999px; }
-  .wk-head-bg-mini { display: none; }
-  .wk-head.compact .wk-head-bg:not(.wk-head-bg-mini) { opacity: 1; transform: none; }
-  .wk-head-title { flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
+  .wk-root { max-width: 720px; --wk-bar-h: 52px; --wk-head-top: calc(var(--safe-t) + 6px); }
+  .wk-top { margin-bottom: 12px; }
+  .wk-top-in { gap: 8px; }
+  .wk-top-row { align-items: center; }
+  .wk-head-title { flex-direction: row; align-items: center; justify-content: center; gap: 12px; padding-top: 0; }
   .wk-head-name { font-size: 14px; }
-  .wk-clock { font-size: 22px; margin: 0; }
-  .wk-head.compact .wk-head-name, .wk-head.compact .wk-clock, .wk-head.compact .wk-head-stats, .wk-head.compact .wk-hbtn, .wk-head.compact .wk-prog { opacity: 1; transform: none; }
-  .wk-prog { bottom: 4px; left: 30px; right: 30px; height: 2px; }
+  .wk-clock { font-size: 24px; margin: 0; }
+  .wk-prog { height: 3px; }
+  .wk-head { padding: 0 4px; }
+  .wk-bar-mid { flex-direction: row; justify-content: center; gap: 10px; }
+  .wk-bar-prog { bottom: 4px; height: 2px; }
   .wk-tm { align-items: center; padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) calc(var(--safe-b) + 8px) calc(var(--safe-l) + 12px); }
   .wk-tm-card {
     display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "big head" "big act" "big cancel";

@@ -208,7 +208,8 @@
     const t = h('div', { class: 'note note-' + kind, role: kind === 'error' ? 'alert' : 'status', 'aria-live': 'polite' },
       h('span', { class: 'note-ic', html: icon(ico, 14) }), h('span', { class: 'note-t' }, msg));
     // sotto l'intestazione fissa dell'allenamento, altrimenti in cima allo schermo
-    const head = currentName === 'workout' ? $('.wk-head') : null;
+    // (5.3.1) .wk-head è la barra compatta: conta solo quando è visibile (in cima c'è la testata grande, il messaggio va sopra come al solito)
+    const head = currentName === 'workout' ? $('.wk-head.show') : null;
     if (head) { const b = head.getBoundingClientRect().bottom; if (b > 0) t.style.top = Math.round(b + 8) + 'px'; }
     let y0 = null;
     t.addEventListener('pointerdown', e => { y0 = e.clientY; });
@@ -229,7 +230,7 @@
     if (!isField(el) || !el.isConnected) return;
     const vv = window.visualViewport;
     const top = vv ? vv.offsetTop : 0, bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-    const head = currentName === 'workout' ? $('.wk-head') : null;
+    const head = currentName === 'workout' ? $('.wk-head.show') : null;
     const minTop = top + (head ? Math.max(0, head.getBoundingClientRect().bottom - top) : 0) + 12;
     const r = el.getBoundingClientRect();
     if (r.top >= minTop && r.bottom <= bottom - 16) return;          // già ben visibile
@@ -287,11 +288,12 @@
     if (!nav || nav._drag) return; nav._drag = true;
     const capsule = () => !window.matchMedia || matchMedia('(max-width: 899px), (max-height: 500px)').matches;
     const PAD = 6, GROW = 1.1;   // GROW = scale della lente in css/core.css (.tabbar.dragging::before)
+    const HOLD = 180;            // ms di pressione prima che la lente si ingrandisca
     let timer = 0, down = null, drag = false, hover = -1, eatClick = false;
     const tabs = () => $$('#tabbar .tab');
     function place(x) {
       const r = nav.getBoundingClientRect(), w = (nav.clientWidth - PAD * 2) / TABS.length;
-      // la lente ingrandita (scale 1.1) resta tutta dentro la capsula: ai lati si ferma qualche pixel prima del bordo curvo
+      // la lente ingrandita resta tutta dentro la capsula: ai lati si ferma qualche pixel prima del bordo curvo
       const inset = w * (GROW - 1) / 2 + 3;
       const lx = Math.max(inset, Math.min(w * (TABS.length - 1) - inset, x - r.left - PAD - w / 2));
       nav.style.setProperty('--lx', lx.toFixed(1) + 'px');
@@ -299,48 +301,68 @@
       if (i !== hover) {
         hover = i;
         tabs().forEach((a, k) => a.classList.toggle('hover', k === i));
-        if (drag) haptic(5);
+        if (drag) { try { haptic(5); } catch (e) { } }
       }
     }
     function start() {
       if (!down || drag) return;
       drag = true; eatClick = true;
-      try { nav.setPointerCapture(down.id); } catch (e) { }
-      hover = -1; place(down.x);
+      if (typeof down.id === 'number') { try { nav.setPointerCapture(down.id); } catch (e) { } }
+      hover = -1;
+      try { place(down.x); } catch (e) { }
       // la lente arriva sotto il dito con un breve scivolamento, poi lo segue senza ritardo
       nav.classList.add('dragging', 'grab'); setTimeout(() => nav.classList.remove('grab'), 220);
-      haptic(10);
+      try { haptic(10); } catch (e) { }
     }
-    function end(e, cancel) {
+    function finish(cancel) {
       clearTimeout(timer);
-      if (!down || (e && e.pointerId !== down.id)) return;
+      if (!down) return false;
       const was = drag; down = null; drag = false;
-      if (!was) return;
-      nav.classList.remove('dragging');
+      if (!was) return false;
+      nav.classList.remove('dragging', 'grab');
       tabs().forEach(a => a.classList.remove('hover'));
       const t = TABS[hover];
       if (!cancel && t && t.id !== tabOf(currentName)) navigate(t.id);
-      setTimeout(() => { eatClick = false; }, 400);
+      setTimeout(() => { eatClick = false; }, 450);
+      return true;
     }
+    function begin(id, x, y) {
+      down = { id, x, y }; drag = false;
+      clearTimeout(timer); timer = setTimeout(start, HOLD);
+    }
+    function moveTo(x, y) {
+      if (!down) return false;
+      if (drag) { place(x); return true; }
+      if (Math.abs(y - down.y) > 14) { clearTimeout(timer); down = null; return false; }      // gesto verticale: niente
+      if (Math.abs(x - down.x) > 8) { clearTimeout(timer); start(); place(x); return true; }  // scorrendo di lato parte subito
+      return false;
+    }
+
+    // DITO (Android/iPhone): eventi touch, i più affidabili nel WebView. Il tocco breve resta un normale tocco sulla scheda.
+    nav.addEventListener('touchstart', e => {
+      if (!capsule() || e.touches.length !== 1) { finish(true); return; }
+      const t = e.touches[0]; begin('touch', t.clientX, t.clientY);
+    }, { passive: true });
+    nav.addEventListener('touchmove', e => {
+      if (!down || down.id !== 'touch') return;
+      const t = e.touches[0];
+      if (moveTo(t.clientX, t.clientY) || drag) e.preventDefault();
+    }, { passive: false });
+    nav.addEventListener('touchend', e => { if (down && down.id === 'touch' && finish(false)) e.preventDefault(); }, { passive: false });
+    nav.addEventListener('touchcancel', () => { if (down && down.id === 'touch') finish(true); });
+
+    // MOUSE / penna (computer): pointer events
     nav.addEventListener('pointerdown', e => {
-      if (!capsule() || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      down = { id: e.pointerId, x: e.clientX, y: e.clientY }; drag = false;
-      clearTimeout(timer); timer = setTimeout(start, 260);
+      if (e.pointerType === 'touch' || !capsule() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      begin(e.pointerId, e.clientX, e.clientY);
     });
-    nav.addEventListener('pointermove', e => {
-      if (!down || e.pointerId !== down.id) return;
-      if (drag) { place(e.clientX); return; }
-      if (Math.abs(e.clientY - down.y) > 14) { clearTimeout(timer); down = null; }                  // gesto verticale: niente
-      else if (Math.abs(e.clientX - down.x) > 10) { clearTimeout(timer); start(); place(e.clientX); }  // scorrendo di lato parte subito
-    });
-    nav.addEventListener('pointerup', e => end(e));
-    nav.addEventListener('pointercancel', e => end(e, true));
-    nav.addEventListener('lostpointercapture', e => { if (drag) end(e); });
+    nav.addEventListener('pointermove', e => { if (down && down.id === e.pointerId) moveTo(e.clientX, e.clientY); });
+    nav.addEventListener('pointerup', e => { if (down && down.id === e.pointerId) finish(false); });
+    nav.addEventListener('pointercancel', e => { if (down && down.id === e.pointerId) finish(true); });
+
     // dopo un trascinamento il "click" del dito che si alza non deve aprire un'altra scheda
     nav.addEventListener('click', e => { if (eatClick) { e.preventDefault(); e.stopPropagation(); eatClick = false; } }, true);
     nav.addEventListener('contextmenu', e => { if (capsule()) e.preventDefault(); });
-    // Android: finché la lente è trascinata il gesto è nostro (niente scorrimento né "annulla" del sistema)
-    nav.addEventListener('touchmove', e => { if (drag || down) e.preventDefault(); }, { passive: false });
   }
   function markTabs() {
     $$('#tabbar .tab').forEach(a => {
@@ -546,12 +568,14 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
-    VERSION: '5.3.0',
+    VERSION: '5.3.1',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,
     get current() { return currentName; },
     start() {
+      // app Android: meno sfocature (sono la cosa più pesante per il WebView mentre si scorre e si aprono i fogli)
+      try { const c = window.Capacitor; if (c && c.getPlatform && c.getPlatform() === 'android') document.documentElement.classList.add('lowfx'); } catch (e) { }
       if (window.Theme) Theme.init();
       if (!Store.state.settings.prsV3) Store.recomputePRs();   // migrazione: record ricalcolati (niente record la prima volta che si fa un esercizio)
       buildTabbar(); buildLive(); buildTopbar(); setupKeyboard(); setupScrolled(); setupReveal();

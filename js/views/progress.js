@@ -398,9 +398,10 @@
         if (dEl) subEl.append(dEl);
       };
       idle(animate);
-      Charts.bar(chartEl, A.buckets.map((b, i) => ({ label: bucketTick(A, b, i), value: b[k], tip: b.label })), {
-        height: low() ? 140 : 190, animate, format: countRender, allowZero: true,
-        onSelect: p => { if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.value; numEl.textContent = countRender(p.value); subEl.replaceChildren(h('span', {}, p.tip)); } else idle(false); }
+      // anche il grafico grande rispetta la scelta linea/colonne (e cambia insieme agli altri)
+      mainChart(chartEl, A.buckets.map((b, i) => ({ x: b.d0, y: b[k] || 0, label: b.label, xl: bucketTick(A, b, i) })), {
+        zero: true, height: low() ? 140 : 190, animate, format: countRender, tipValue: false,
+        onScrub: p => { if (p) { cancelAnimationFrame(numEl._raf); numEl._cu = p.y; numEl.textContent = countRender(p.y); subEl.replaceChildren(h('span', {}, p.label || '')); } else idle(false); }
       });
       // media a settimana sul periodo (per "1S" il totale è già la settimana)
       const days = A.n * A.b;

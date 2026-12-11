@@ -473,3 +473,10 @@ body[data-view="workout"] .plan-alarm-banner, body[data-view="welcome"] .plan-al
 @media (prefers-reduced-motion: reduce) {
   .plan-in > *, .plan-flash::after, .plan-pk-check.pop { animation: none !important; }
 }
+
+/* esercizi creati dall'utente: riga + cestino per eliminarli */
+.plan-pk-own-row { position: relative; display: flex; align-items: center; }
+.plan-pk-own-row > .plan-pk-item { flex: 1; min-width: 0; }
+.plan-pk-own-row .li-main { padding-right: 44px; }
+.plan-pk-del { position: absolute; right: 54px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; color: var(--fg-3); background: transparent; }
+.plan-pk-del:active { color: var(--danger, #ff3b30); transform: translateY(-50%) scale(.9); }

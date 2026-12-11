@@ -1,12 +1,11 @@
 {
-  "version": "5.3.0",
+  "version": "5.3.1",
   "notes": [
-    "Drop set: due pesi e due ripetizioni nella stessa serie",
-    "Sposta le serie e i riscaldamenti trascinandoli mentre ti alleni",
-    "Riscaldamenti automatici: metà peso, poi 3/4 e così via",
-    "Modifica o elimina esercizi e serie degli allenamenti passati",
-    "Nuova notifica del recupero con anello, barra e pulsanti",
-    "Progressi: linea o colonne per tutti e tre i grafici insieme",
-    "Barra in basso trascinabile anche su Android e animazioni più fluide"
+    "Barra in basso: tieni premuto e trascina la lente con il dito",
+    "Allenamento: testata in alto fluida, senza salti né spazi vuoti",
+    "Aggiungere il primo riscaldamento non fa più saltare la pagina",
+    "Grafici aperti in grande: linea o colonne come hai scelto",
+    "Puoi eliminare gli esercizi che hai creato",
+    "Animazioni più leggere e fluide su Android"
   ]
 }

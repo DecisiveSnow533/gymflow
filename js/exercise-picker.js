@@ -68,14 +68,35 @@
         multi ? h('span', { class: 'plan-pk-check' + (on ? ' on' : ''), html: icon('check', 14) })
           : h('span', { class: 'li-trailing plan-plus', html: icon('plus', 18) }));
       rows.set(ex.id, btn);
-      return btn;
+      if (!ex.custom) return btn;
+      // esercizio creato da te: si può eliminare (cestino a destra)
+      const del = h('button', { class: 'icon-btn plan-pk-del', type: 'button', 'aria-label': 'Elimina ' + ex.name, title: 'Elimina esercizio', html: icon('trash', 17), onClick: e => { e.stopPropagation(); deleteCustom(ex); } });
+      return h('div', { class: 'plan-pk-own-row' }, btn, del);
+    }
+
+    /** elimina un esercizio creato dall'utente: sparisce dall'elenco e dalle schede; lo storico resta leggibile */
+    function deleteCustom(ex) {
+      const routines = (Store.state.routines || []).filter(r => (r.exercises || []).some(x => x.exId === ex.id));
+      const msg = routines.length
+        ? `“${ex.name}” verrà tolto anche da ${routines.length === 1 ? 'una scheda' : routines.length + ' schede'} (${routines.map(r => r.name || 'Senza nome').slice(0, 3).join(', ')}). Gli allenamenti già fatti restano nello storico.`
+        : `“${ex.name}” sparirà dall'elenco. Gli allenamenti già fatti restano nello storico.`;
+      App.confirm({ title: 'Eliminare l\'esercizio?', message: msg, confirmLabel: 'Elimina', danger: true }).then(ok => {
+        if (!ok) return;
+        const own = (Store.state.customExercises || []).find(x => x.id === ex.id);
+        if (own) own.hidden = true;                       // resta per lo storico, ma non compare più
+        routines.forEach(r => { r.exercises = r.exercises.filter(x => x.exId !== ex.id); });
+        sel.delete(ex.id);
+        Store.save('change');
+        renderList(); if (typeof updateConfirm === 'function') updateConfirm();
+        App.toast('Esercizio eliminato', { kind: 'success' });
+      });
     }
 
     function renderList() {
       listEl.innerHTML = ''; rows.clear();
       let items = [];
       try { items = Store.allExercises(); } catch (e) { items = window.GF_EXERCISES || []; }
-      items = items.filter(e => e && e.id && (!muscle || e.muscle === muscle) && (!query || norm(e.name + ' ' + e.muscle + ' ' + e.equipment).includes(query)));
+      items = items.filter(e => e && e.id && !e.hidden && (!muscle || e.muscle === muscle) && (!query || norm(e.name + ' ' + e.muscle + ' ' + e.equipment).includes(query)));
       items.sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0) || String(a.name).localeCompare(String(b.name), 'it'));
       if (!items.length) {
         listEl.append(h('div', { class: 'empty plan-pk-empty' },

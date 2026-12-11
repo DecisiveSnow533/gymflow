@@ -221,10 +221,14 @@
       if (!st || !on) return;
       const tot = st.total * 1000, from = C * (1 - Math.max(0, Math.min(1, ms / tot)));
       if (!e.animate || ms <= 0) { e.style.strokeDashoffset = from.toFixed(2); return; }
-      let kf = [{ strokeDashoffset: from }, { strokeDashoffset: C }];
+      // anellino della pillola (5.3.1): a scatti di ~1/4 s invece che a ogni fotogramma. stroke-dashoffset non va sul
+      // compositor: animato in continuo ridisegnava la pillola di VETRO 60 volte al secondo per tutto il recupero (Android).
+      // L'anello grande (solo a pannello aperto) resta continuo.
+      const stepsFor = d => k === 's' ? `steps(${Math.max(1, Math.round(d / 250))}, end)` : 'linear';
+      let kf = [{ strokeDashoffset: from, easing: stepsFor(ms) }, { strokeDashoffset: C }];
       if (glideMs && !isNaN(cur) && ms > glideMs * 1.5) {
         const mid = C * (1 - Math.max(0, (ms - glideMs) / tot));
-        kf = [{ strokeDashoffset: cur, offset: 0, easing: 'cubic-bezier(.16,1,.3,1)' }, { strokeDashoffset: mid, offset: glideMs / ms }, { strokeDashoffset: C, offset: 1 }];
+        kf = [{ strokeDashoffset: cur, offset: 0, easing: 'cubic-bezier(.16,1,.3,1)' }, { strokeDashoffset: mid, offset: glideMs / ms, easing: stepsFor(ms - glideMs) }, { strokeDashoffset: C, offset: 1 }];
       }
       try { anims[k] = e.animate(kf, { duration: ms, easing: 'linear', fill: 'forwards' }); } catch (er) { e.style.strokeDashoffset = from.toFixed(2); }
     });

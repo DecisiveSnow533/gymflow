@@ -1194,3 +1194,17 @@ html[data-ime="on"] .wk-root.wk-active, html.kb-vv .wk-root.wk-active { padding-
 
 /* marchio: con accenti molto chiari (Grafite in scuro) il manubrio diventa scuro per restare leggibile */
 html[data-accent-light] .gf-mark { filter: invert(1); }
+
+/* ==========================================================================
+   (5.3.1) Fluidità: i fogli non sfocano più la pagina (hanno già un fondo quasi pieno: la sfocatura non si vedeva
+   ma costava molto mentre salgono). Nell'app Android (html.lowfx, da App.start) sfocature più leggere e niente
+   sfocatura nelle barre in alto, sostituita da un velo sfumato: si scorre senza scatti.
+   ========================================================================== */
+.sheet { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--bg-elev) 97%, transparent); }
+html.lowfx { --glass-blur: blur(12px) saturate(1.5); }
+html.lowfx #topbar::before {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(to bottom, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 62%, transparent 100%);
+}
+html.lowfx .prog-bar::before, html.lowfx .plan-ed-bar-t { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--bg-elev) 94%, transparent); }
+html.lowfx .livebar, html.lowfx .note { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--bg-elev) 92%, transparent); }
