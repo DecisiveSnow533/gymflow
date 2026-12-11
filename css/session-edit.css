@@ -1,0 +1,167 @@
+/* GymFlow 5.3 — modifica di un allenamento passato (js/session-edit.js). Prefisso se-.
+   Foglio a tutta altezza (App.sheet + .se-sheet), card degli esercizi su --sheet-inner, campi come quelli dell'allenamento.
+   v5.1: si animano solo transform e opacity. */
+
+/* foglio a tutta altezza; con la tastiera aperta (kb-vv) vale il max-height di core.css, più basso */
+.sheet.se-sheet { height: calc(90vh + var(--sheet-x)); height: calc(min(92dvh, 100dvh - var(--safe-t) - 12px) + var(--sheet-x)); }
+html.kb-vv .sheet.se-sheet { height: calc(100dvh - var(--kb, 0px) - var(--safe-t, 0px) - 12px); }
+@media (min-width: 700px) and (min-height: 501px) { .sheet.se-sheet { height: min(86dvh, calc(100dvh - var(--safe-t) - 48px)); } }
+.se-sheet .sheet-body { padding-bottom: 24px; overscroll-behavior: contain; }
+/* mentre scrivi c'è spazio sotto l'ultimo campo per portarlo al centro della parte visibile */
+html.typing .se-sheet .sheet-body { padding-bottom: 38vh; }
+/* Salva e Annulla affiancati (Salva a destra, in evidenza) */
+.se-sheet .sheet-actions { flex-direction: row-reverse; gap: 10px; padding-top: 10px; border-top: 1px solid var(--sep); }
+.se-sheet .sheet-actions .btn { flex: 1 1 0; min-width: 0; }
+.se-sheet .sheet-actions .btn.ghost { flex: 0 1 38%; color: var(--fg); background: var(--fill); }
+
+.se-root { display: flex; flex-direction: column; gap: 12px; }
+
+/* ---------------------------------------------------------------- testata: nome + data / ora / durata */
+.se-meta { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius); background: var(--sheet-inner); }
+.se-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.se-name-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); }
+.se-name-ic svg { width: 18px; height: 18px; }
+.se-name-t { min-width: 0; font-size: 17px; font-weight: 650; letter-spacing: -.022em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-fields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, .9fr); gap: 8px; }
+.se-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.se-field-lab { display: flex; align-items: center; gap: 5px; padding-left: 2px; font-size: 12px; font-weight: 600; letter-spacing: .01em; color: var(--fg-2); }
+.se-field-lab .icon { display: inline-flex; color: var(--fg-3); }
+.se-field-lab svg { width: 14px; height: 14px; }
+.se-field-box {
+  display: flex; align-items: center; height: 44px; padding: 0 10px; border-radius: var(--radius-sm);
+  background: var(--bg-elev); min-width: 0;
+}
+html[data-theme="dark"] .se-field-box { background: var(--bg-elev-2); }
+.se-field-box:focus-within { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px rgba(var(--accent-rgb), .12); }
+.se-field-in {
+  flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fg);
+  font: inherit; font-size: 15px; font-weight: 600; letter-spacing: -.015em; font-variant-numeric: tabular-nums;
+  -webkit-appearance: none; appearance: none; caret-color: var(--accent);
+}
+/* niente icona del selettore (ruba spazio alla data): il tocco sul campo apre comunque il calendario / l'orologio */
+.se-field-in::-webkit-calendar-picker-indicator { display: none; }
+.se-field-in[type="date"], .se-field-in[type="time"] { cursor: pointer; }
+.se-field-in::-webkit-datetime-edit { padding: 0; }
+html[data-theme="dark"] .se-field-in { color-scheme: dark; }
+.se-field-in.fresh { color: var(--accent-text); }
+.se-field-u { flex: none; margin-left: 4px; font-size: 14px; font-weight: 500; color: var(--fg-2); }
+
+.se-hint { display: flex; align-items: center; gap: 7px; margin: 2px 4px 0; font-size: 13px; line-height: 1.35; color: var(--fg-2); }
+.se-hint .icon { display: inline-flex; flex: none; color: var(--fg-3); }
+
+/* ---------------------------------------------------------------- esercizi */
+.se-list { display: flex; flex-direction: column; gap: 12px; }
+.se-ex {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 12px 8px; border-radius: var(--radius); background: var(--sheet-inner);
+  transition: opacity .19s ease-out, transform .19s var(--ease);
+}
+.se-ex-head { display: flex; align-items: center; gap: 12px; padding: 0 0 6px 2px; min-width: 0; }
+.se-ex-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg-elev); color: var(--fg-2); }
+html[data-theme="dark"] .se-ex-ic { background: var(--fill); }
+.se-ex-ic svg { width: 20px; height: 20px; }
+.se-ex-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.se-ex-name { font-size: 16px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-ex-sub { font-size: 13px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.se-ex-del {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--fg-2);
+  transition: transform .45s var(--spring), background-color .2s ease-out, color .2s ease-out; -webkit-tap-highlight-color: transparent;
+}
+.se-ex-del svg { width: 18px; height: 18px; }
+.se-ex-del:active { transform: scale(.88); background: var(--neg-bg); color: var(--danger); transition-duration: .12s; }
+@media (hover: hover) { .se-ex-del:hover { background: var(--neg-bg); color: var(--danger); } }
+
+/* righe: n. serie · peso · ripetizioni/tempo · elimina */
+.se-cols, .se-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
+.se-cols { padding: 0 0 2px; }
+.se-cols > span { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--fg-3); text-align: center; }
+.se-sets { display: flex; flex-direction: column; gap: 6px; }
+.se-set { display: flex; flex-direction: column; gap: 6px; transition: opacity .19s ease-out, transform .19s var(--ease); }
+.se-set.has-drops { padding-bottom: 2px; }
+
+.se-sn {
+  position: relative; isolation: isolate; width: 40px; height: 44px; padding: 0;
+  font-size: 13.5px; font-weight: 650; color: var(--fg-2); font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent;
+}
+.se-sn::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
+  background: var(--bg-elev); transition: transform .45s var(--spring);
+}
+html[data-theme="dark"] .se-sn::before { background: var(--fill-strong); }
+.se-sn:active::before { transform: scale(.84); }
+/* riscaldamento: "R" neutra, cerchio solo contorno, numeri più leggeri (come nell'allenamento) */
+.se-set.warm .se-sn { color: var(--fg-3); }
+.se-set.warm .se-sn::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fill-strong); }
+.se-set.warm .se-in { font-weight: 560; color: var(--fg-2); }
+
+.se-cell { display: flex; align-items: center; height: 44px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-elev); }
+html[data-theme="dark"] .se-cell { background: var(--bg-elev-2); }
+.se-cell:focus-within { background: var(--bg-elev); box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 4px rgba(var(--accent-rgb), .12); }
+.se-in {
+  flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent;
+  font-family: inherit; font-size: 18px; font-weight: 650; letter-spacing: -.03em; text-align: center; color: var(--fg);
+  font-variant-numeric: tabular-nums; -webkit-appearance: none; appearance: none; caret-color: var(--accent);
+}
+.se-in.fresh { color: var(--accent-text); }
+.se-in::placeholder { color: var(--fg-3); font-weight: 500; }
+.se-in.long { font-size: 15px; }
+
+.se-del {
+  justify-self: center; display: grid; place-items: center; width: 40px; height: 44px; border-radius: 12px; color: var(--fg-3);
+  transition: transform .45s var(--spring), color .2s ease-out; -webkit-tap-highlight-color: transparent;
+}
+.se-del .icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--fill); transition: background-color .2s ease-out; }
+.se-del svg { width: 15px; height: 15px; }
+.se-del:active { transform: scale(.86); color: var(--danger); transition-duration: .12s; }
+.se-del:active .icon { background: var(--neg-bg); }
+@media (hover: hover) { .se-del:hover { color: var(--danger); } .se-del:hover .icon { background: var(--neg-bg); } }
+
+/* drop set: sotto-riga rientrata, con un filo che la lega alla serie */
+.se-drop { position: relative; }
+.se-drop .se-cell { height: 40px; background: color-mix(in srgb, var(--bg-elev) 70%, transparent); }
+html[data-theme="dark"] .se-drop .se-cell { background: color-mix(in srgb, var(--bg-elev-2) 70%, transparent); }
+.se-drop .se-cell:focus-within { background: var(--bg-elev); }
+.se-drop .se-in { font-size: 16px; font-weight: 600; }
+.se-drop-lab {
+  position: relative; display: flex; align-items: flex-end; justify-content: center; height: 40px; padding-bottom: 9px;
+  font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-text);
+}
+/* filo d'accento che scende dalla serie (o dal drop sopra) fino all'etichetta */
+.se-drop-lab::before {
+  content: ""; position: absolute; left: 50%; top: -8px; height: 22px; width: 2px; margin-left: -1px; border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+.se-del-drop .icon { width: 24px; height: 24px; }
+
+.se-nosets { padding: 8px 4px 2px; font-size: 14px; color: var(--fg-3); text-align: center; }
+
+.se-add {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin-top: 4px; border-radius: var(--radius-sm);
+  font-size: 14.5px; font-weight: 600; letter-spacing: -.012em; color: var(--accent-text);
+  transition: transform .45s var(--spring), background-color .2s ease-out; -webkit-tap-highlight-color: transparent;
+}
+.se-add .icon { display: inline-flex; }
+.se-add:active { transform: scale(.97); background: var(--fill); transition-duration: .12s; }
+@media (hover: hover) { .se-add:hover { background: var(--fill); } }
+
+.se-empty { padding: 28px 16px 20px; border-radius: var(--radius); background: var(--sheet-inner) !important; }
+.se-delall { align-self: center; margin-top: 4px; }
+
+/* ---------------------------------------------------------------- movimento (solo transform e opacity) */
+.se-out { opacity: 0; transform: translate3d(-14px, 0, 0); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .se-list.se-enter > .se-ex { animation: se-in .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms + 80ms); }
+  .se-set.se-new { animation: se-in .4s var(--ease) both; }
+  @keyframes se-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+}
+
+/* storico (Progressi): pressione lunga su una riga = modifica */
+.se-pressing { transition: transform .5s var(--ease) !important; transform: scale(.98); }
+
+/* telefoni piccoli */
+@media (max-width: 370px) {
+  .se-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .se-fields > .se-field:first-child { grid-column: 1 / -1; }
+  .se-cols, .se-row { grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 6px; }
+  .se-sn, .se-del { width: 36px; }
+}

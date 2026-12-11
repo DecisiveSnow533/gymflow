@@ -20,6 +20,19 @@
     const bars = () => GN.setBars({ light: document.documentElement.dataset.theme !== 'dark' }).catch(() => { });
     new MutationObserver(bars).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     bars();
+    // recupero (5.3): alla chiamata restStart di rest-timer.js si aggiunge la prossima serie ({set, sets} → "Serie 3 di 4"
+    // nella notifica), letta dall'allenamento in corso. Facoltativo: se non si trova, la notifica ne fa a meno.
+    const restStart = GN.restStart;
+    const setInfo = o => {
+      try {
+        const A = window.Store && Store.state && Store.state.active, name = o.label || String(o.next || '').replace(/^Poi: /, '');
+        if (!A || !Array.isArray(A.entries) || !name) return null;
+        const work = A.entries.filter(e => { const x = Store.exercise(e.exId); return x && x.name === name; })
+          .map(e => (e.sets || []).filter(x => x.type !== 'warmup')).find(w => w.some(x => !x.done));
+        return work ? { set: work.findIndex(x => !x.done) + 1, sets: work.length } : null;
+      } catch (e) { return null; }
+    };
+    if (typeof restStart === 'function') GN.restStart = o => restStart.call(GN, Object.assign({}, setInfo(o || {}), o));
   }
 
   const LN = cap.Plugins && cap.Plugins.LocalNotifications;

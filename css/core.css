@@ -928,7 +928,7 @@ body[data-view="workout"] #topbar, body[data-view="welcome"] #topbar { display: 
   position: fixed; z-index: 60;
   left: calc(50% + (var(--safe-l) - var(--safe-r)) / 2 - var(--live-w) / 2);
   width: var(--live-w);
-  bottom: calc(var(--tabbar-h) + var(--safe-b));
+  bottom: calc(var(--tabbar-h) + var(--safe-b) + 4px);   /* sempre sopra la tab bar, con un po' d'aria */
   display: flex; align-items: center; gap: 12px;
   min-height: 52px; padding: 7px 7px 7px 18px;
   border: 0; border-radius: 999px;
@@ -937,7 +937,7 @@ body[data-view="workout"] #topbar, body[data-view="welcome"] #topbar { display: 
   transition: transform .45s var(--ease), opacity .25s ease-out;
 }
 .livebar.show { transform: none; opacity: 1; pointer-events: auto; }
-html.scroll-down .livebar.show { transform: translateY(10px) scale(.97); }
+/* (5.3) niente più movimento allo scorrimento: la barra scendeva e finiva sotto la tab bar */
 .livebar.show:active { transform: scale(.96); }
 .livebar-dot { position: relative; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .livebar-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; }

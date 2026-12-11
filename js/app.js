@@ -275,7 +275,8 @@
   }
   function buildTabbar() {
     const nav = $('#tabbar'); nav.innerHTML = '';
-    TABS.forEach(t => nav.append(h('a', { class: 'tab', 'data-tab': t.id, href: '#/' + t.id, 'aria-label': t.label, title: t.label },
+    // pulsanti (non link): su Android la pressione lunga su un link apre il menu del sistema e interrompe il trascinamento della lente
+    TABS.forEach(t => nav.append(h('button', { class: 'tab', type: 'button', 'data-tab': t.id, 'aria-label': t.label, title: t.label, onClick: () => { if (t.id !== tabOf(currentName) || location.hash !== '#/' + t.id) navigate(t.id); } },
       h('span', { class: 'tab-icon', html: icon(t.icon, 26) }), h('span', { class: 'tab-label' }, t.label))));
     markTabs();
     setupTabDrag(nav);
@@ -338,6 +339,8 @@
     // dopo un trascinamento il "click" del dito che si alza non deve aprire un'altra scheda
     nav.addEventListener('click', e => { if (eatClick) { e.preventDefault(); e.stopPropagation(); eatClick = false; } }, true);
     nav.addEventListener('contextmenu', e => { if (capsule()) e.preventDefault(); });
+    // Android: finché la lente è trascinata il gesto è nostro (niente scorrimento né "annulla" del sistema)
+    nav.addEventListener('touchmove', e => { if (drag || down) e.preventDefault(); }, { passive: false });
   }
   function markTabs() {
     $$('#tabbar .tab').forEach(a => {
@@ -543,7 +546,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
-    VERSION: '5.2.2',
+    VERSION: '5.3.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

@@ -160,9 +160,15 @@
 .wk-ex-body { display: none; }
 .wk-ex.open .wk-ex-body { display: block; }
 .wk-ex-inner { display: flex; flex-direction: column; padding: 0 12px; }
-.wk-ex.opening .wk-ex-inner > * { animation: wk-in .45s var(--ease) both; }
-.wk-ex.opening .wk-ex-inner > :nth-child(2) { animation-delay: .03s; }
-.wk-ex.opening .wk-ex-inner > :nth-child(n+3) { animation-delay: .06s; }
+/* 5.3: aprendo, il contenuto entra un attimo dopo che le card sotto hanno iniziato a scendere (fanno da sipario);
+   chiudendo, prima sfuma (.closing, 150 ms) e solo dopo l'altezza cambia e le card sotto salgono. Solo opacity/transform. */
+.wk-ex.opening .wk-ex-inner > * { animation: wk-in .4s var(--ease) .06s both; }
+.wk-ex.opening .wk-ex-inner > :nth-child(2) { animation-delay: .09s; }
+.wk-ex.opening .wk-ex-inner > :nth-child(n+3) { animation-delay: .12s; }
+.wk-ex.closing .wk-ex-inner { opacity: 0; transform: translate3d(0, -6px, 0); transition: opacity .15s ease-out, transform .15s ease-out; }
+.wk-ex.closing .wk-ex-body { pointer-events: none; }
+/* niente "scroll anchoring" del browser mentre le card cambiano altezza: lo spostamento lo gestisce solo il FLIP */
+html:has(.wk-root.wk-active) { overflow-anchor: none; }
 .wk-ex-note {
   display: flex; align-items: flex-start; gap: 8px; margin: 0 4px 12px; padding: 10px 12px; border-radius: var(--radius-sm);
   background: var(--bg-elev-2); font-size: 14px; line-height: 1.4; color: var(--fg-2); cursor: pointer;
@@ -178,6 +184,26 @@
 .wk-l-long { display: none; }   /* "Precedente" intero solo sugli schermi larghi */
 .wk-sets { display: flex; flex-direction: column; gap: 2px; }
 .wk-set { position: relative; touch-action: pan-y; }
+.wk-set-box { position: relative; }
+/* ---- riordino (5.3): maniglia = numero della serie + puntini nel margine a sinistra. touch-action: none SOLO qui */
+.wk-snw, .wk-grip { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.wk-grip {
+  position: absolute; z-index: 2; top: 5px; left: -14px; width: 20px; height: 44px; cursor: grab;
+  display: flex; align-items: center; justify-content: flex-start; padding-left: 4px;
+}
+.wk-grip::before {
+  content: ""; width: 6px; height: 12px; opacity: .9;
+  background: radial-gradient(circle, var(--fg-3) 1.1px, transparent 1.4px) 0 0 / 3px 4px;
+  transition: opacity .2s ease-out;
+}
+.wk-sets > .wk-set:only-child .wk-grip, .wk-ex.deleting .wk-grip { display: none; }
+.wk-set.swiping .wk-grip::before, .wk-set.removing .wk-grip::before { opacity: 0; }
+.wk-sets.sorting > .wk-set:not(.drag) { transition: transform .24s var(--ease); }
+.wk-set.drag { z-index: 6; }
+.wk-set.drag .wk-set-main { box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .38), 0 0 0 1px var(--sep); }
+.wk-set.drag .wk-grip::before { opacity: 1; }
+.wk-set.drag .wk-sn::before { background: var(--fill-strong); }
+.wk-sets.sorting .wk-snw, .wk-sets.sorting .wk-grip { cursor: grabbing; }
 /* contenitore con gli stessi bordi della riga: il rosso dell'eliminazione sta solo qui dentro */
 .wk-set-in { position: relative; isolation: isolate; border-radius: 16px; overflow: hidden; transition: opacity .2s ease-out .16s; }
 /* eliminazione (swipe o "−"): la riga esce a sinistra scoprendo il rosso, poi sfuma; le altre salgono (FLIP) */
@@ -324,6 +350,24 @@ html[data-theme="dark"] .wk-cell { background: var(--bg-elev-2); }
 @keyframes wk-draw { from { stroke-dashoffset: 22; } to { stroke-dashoffset: 0; } }
 @keyframes wk-ring { from { transform: scale(.9); opacity: .7; } to { transform: scale(1.6); opacity: 0; } }
 @keyframes wk-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* ---- drop set (5.3): segmenti sotto la serie, rientrati, con i loro campi (stesse colonne della riga) */
+.wk-drops { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; }
+.wk-drops:empty { display: none; }
+.wk-drop { display: grid; grid-template-columns: var(--wk-cols); column-gap: var(--wk-colgap); align-items: center; min-height: 44px; }
+.wk-drop.adding { animation: wk-in .35s var(--ease) both; }
+.wk-drop.removing { opacity: 0; transform: translate3d(-12px, 0, 0); transition: opacity .15s ease-out, transform .15s ease-out; pointer-events: none; }
+.wk-drop-ic { justify-self: end; width: 12px; height: 18px; margin: -14px 2px 0 0; border-left: 1.5px solid var(--fill-strong); border-bottom: 1.5px solid var(--fill-strong); border-bottom-left-radius: 7px; }
+.wk-drop-lab { font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-3); text-align: center; }
+.wk-cell-drop { height: 40px; }
+.wk-cell-drop .wk-in { font-size: 17px; }
+.wk-cell-drop .wk-in.long { font-size: 14px; }
+.wk-drop-x { justify-self: center; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: var(--fg-3); }
+.wk-drop-x .icon { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--fill); transition: transform .4s var(--spring); }
+.wk-drop-x .icon svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.wk-drop-x:active .icon { transform: scale(.84); transition-duration: .12s; }
+.wk-set.done .wk-drop-x, .wk-ex.deleting .wk-drop-x { visibility: hidden; }
+.wk-set.done .wk-drop .wk-in { color: var(--fg); }
 
 /* sotto la riga: record e forza stimata */
 .wk-meta { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 0 4px 6px 42px; font-size: 12.5px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
@@ -509,6 +553,9 @@ html:has(body.rt-on .wk-root.wk-active) { scroll-padding-bottom: 96px; }
 .wk-sum .bm-card { margin-top: var(--gap); }
 .wk-sum-actions { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-top: 28px; }
 .wk-sum-actions .wk-more { align-self: center; }
+.wk-sum-actions .wk-edit-btn { min-height: 52px; margin-top: 6px; }
+/* riepilogo ridisegnato dopo una modifica: niente ingressi */
+.wk-sum.wk-quiet, .wk-sum.wk-quiet > *, .wk-sum.wk-quiet .wk-hero-badge, .wk-sum.wk-quiet .wk-shine, .wk-sum.wk-quiet .stagger > *, .wk-sum.wk-quiet .wk-medal { animation: none !important; }
 
 /* ================================================================ ingressi (solo con movimento attivo) */
 @media (prefers-reduced-motion: no-preference) {

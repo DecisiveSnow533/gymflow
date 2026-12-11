@@ -16,4 +16,11 @@
     <color name="widget_hero_text">#FFFFFF</color>
     <color name="widget_hero_text2">#B8FFFFFF</color>
     <color name="widget_hero_label">#A6FFFFFF</color>
+
+    <!-- Notifica del recupero (tema chiaro). Grigi neutri semitrasparenti (stile iOS/M3): stanno bene anche se la
+         tendina del telefono non segue il tema; l'accento arriva dall'app (vedi RestTimer) -->
+    <color name="notif_container">#1F767680</color>
+    <color name="notif_track">#29767680</color>
+    <color name="notif_ripple">#1F000000</color>
+    <color name="notif_ripple_on_accent">#33FFFFFF</color>
 </resources>

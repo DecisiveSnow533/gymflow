@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notifica del recupero, vista chiusa (dentro DecoratedCustomViewStyle: su Android 12+ al massimo 48dp).
-     A sinistra "Recupero" + esercizio, a destra il conto alla rovescia grande.
+<!-- Notifica del recupero, vista chiusa (anche per "Recupero finito").
+     Dentro DecoratedCustomViewStyle: su Android 12+ al massimo 48dp di altezza, qui ~40dp.
+     [ Recupero              ]  01:23  (anello)
+     [ Panca piana · Serie 3 di 4 ]
+     L'anello e' un'immagine disegnata dal codice (accento dell'app, si svuota col tempo; a fine recupero diventa
+     un cerchio pieno con la spunta). Il conto alla rovescia e' un Chronometer: lo aggiorna il sistema da solo.
      Gli stili TextAppearance.Compat.Notification.* seguono il tema della tendina (chiaro / scuro). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -16,7 +20,7 @@
 
         <TextView
             android:id="@+id/rest_s_title"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:singleLine="true"
@@ -25,8 +29,9 @@
 
         <TextView
             android:id="@+id/rest_s_sub"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:ellipsize="end"
             android:singleLine="true"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Line2" />
@@ -37,10 +42,18 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
-        android:layout_marginLeft="12dp"
         android:fontFamily="sans-serif-medium"
         android:fontFeatureSettings="tnum"
+        android:includeFontPadding="false"
         android:singleLine="true"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-        android:textSize="26sp" />
+        android:textSize="24sp" />
+
+    <ImageView
+        android:id="@+id/rest_s_ring"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginStart="10dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
 </LinearLayout>

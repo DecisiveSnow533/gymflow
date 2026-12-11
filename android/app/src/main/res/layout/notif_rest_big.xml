@@ -1,40 +1,173 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notifica del recupero, vista aperta: esercizio, conto alla rovescia grande, cosa viene dopo.
-     I pulsanti (-15 s, +15 s, Salta) li aggiunge il sistema sotto questa vista. -->
+<!-- Notifica del recupero, vista aperta (Android 12+: al massimo 252dp, qui ~185dp).
+       Recupero                                   (piccolo, secondario)
+       Panca piana                                (titolo)
+       01:23                         Fine alle 18:42
+       ▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬                 (barra: quanto manca, nell'accento)
+       Prossima: serie 3 di 4
+       ( −15 s )  ( +15 s )  (  Salta  )          (pillole: due neutre, una piena nell'accento)
+     I pulsanti sono dentro la vista (niente azioni di sistema sotto), con PendingIntent verso RestReceiver.
+     Solo viste ammesse nelle RemoteViews (niente <View>): i colori dinamici passano da ImageView.setColorFilter. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingTop="2dp"
-    android:paddingBottom="4dp">
+    android:paddingBottom="2dp">
 
     <TextView
-        android:id="@+id/rest_b_label"
+        android:id="@+id/rest_b_kicker"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:singleLine="true"
         android:text="Recupero"
-        android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Line2"
+        android:textSize="13sp" />
 
-    <Chronometer
-        android:id="@+id/rest_b_chrono"
-        android:layout_width="wrap_content"
+    <TextView
+        android:id="@+id/rest_b_title"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:fontFamily="sans-serif-medium"
-        android:fontFeatureSettings="tnum"
-        android:includeFontPadding="false"
+        android:layout_marginTop="1dp"
+        android:ellipsize="end"
         android:singleLine="true"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-        android:textSize="46sp" />
+        android:textSize="16sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:baselineAligned="true"
+        android:orientation="horizontal">
+
+        <Chronometer
+            android:id="@+id/rest_b_chrono"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.01"
+            android:singleLine="true"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+            android:textSize="44sp" />
+
+        <TextView
+            android:id="@+id/rest_b_until"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
+            android:gravity="end"
+            android:singleLine="true"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Line2"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/notif_bar_track">
+
+        <ImageView
+            android:id="@+id/rest_b_bar"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/notif_bar_fill" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/rest_b_next"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:singleLine="true"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Line2" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:id="@+id/rest_b_sub"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/notif_pill_tonal"
+            android:contentDescription="Togli 15 secondi">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:singleLine="true"
+                android:text="&#8722;15 s"
+                android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+                android:textSize="14sp" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/rest_b_add"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/notif_pill_tonal"
+            android:contentDescription="Aggiungi 15 secondi">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:singleLine="true"
+                android:text="+15 s"
+                android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+                android:textSize="14sp" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/rest_b_skip"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:contentDescription="Salta il recupero"
+            android:foreground="@drawable/notif_pill_ripple">
+
+            <ImageView
+                android:id="@+id/rest_b_skip_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY"
+                android:src="@drawable/notif_pill_solid" />
+
+            <TextView
+                android:id="@+id/rest_b_skip_txt"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:singleLine="true"
+                android:text="Salta"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14sp" />
+        </FrameLayout>
+    </LinearLayout>
 </LinearLayout>

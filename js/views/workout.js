@@ -23,8 +23,20 @@
   const setLabel = (s, withUnit) => {
     const w = s.weight ? fmt.num(wDisp(s.weight), 1) + (withUnit ? ' ' + unit() : '') : '';
     if (s.sec && !s.reps) return w ? w + ' × ' + fmt.time(s.sec) : fmt.time(s.sec);
-    return w ? w + ' × ' + (s.reps || 0) : (s.reps || 0) + ' rip.';
+    // drop set: "20 × 8 + 10 × 6"
+    const drops = Store.setDrops(s).map(d => ' + ' + fmt.num(wDisp(d.weight), 1) + ' × ' + (d.reps || 0)).join('');
+    return (w ? w + ' × ' + (s.reps || 0) : (s.reps || 0) + ' rip.') + drops;
   };
+  /** passo dei pesi nei campi (unità mostrata): 2,5 kg / 5 lb */
+  const wStep = () => unit() === 'lb' ? 5 : 2.5;
+  /** pesi del riscaldamento (5.3): con N serie si sale dal 50% verso il carico di lavoro, w_i = lavoro × (0,5 + 0,5 × i / N),
+   *  arrotondato al passo e mai sopra il carico di lavoro. Ritorna i kg delle N serie. */
+  const warmWeights = (workKg, n) => {
+    const top = wDisp(workKg || 0), st = wStep(), out = [];
+    for (let i = 0; i < n; i++) out.push(top > 0 ? Store.fromDisplay(Math.min(top, Math.max(0, Math.round(top * (0.5 + 0.5 * i / n) / st) * st))) : 0);
+    return out;
+  };
+  const copyDrops = s => (s && Array.isArray(s.drops) && s.drops.length ? s.drops.map(d => ({ weight: d.weight || 0, reps: d.reps || 0 })) : null);
 
   /** Campi numerici senza "seleziona tutto" al tocco: su Android la selezione fa comparire la barra di sistema
    *  (Visualizza / Taglia / Copia). Il cursore va in fondo e il valore resta visibile ("pronto": testo in accento);
@@ -75,16 +87,16 @@
       const ls = last.length ? (last[i] || last[last.length - 1]) : null;
       const st = { reps: timed ? 0 : (ls ? ls.reps : (reps || 0)), weight: ls ? ls.weight : (weight || 0), done: false, type: 'normal' };
       if (timed) st.sec = ls ? ls.sec : (o.secs || (Store.exercise(exId).muscle === 'Cardio' ? 600 : 30));
+      else { const dr = copyDrops(ls); if (dr) st.drops = dr; }   // drop set della volta scorsa: si ripropone uguale
       work.push(st);
     }
-    // serie di riscaldamento previste nella scheda: carico a salire (40% -> 70% della prima serie), oppure quelle della volta scorsa
+    // serie di riscaldamento previste nella scheda: carico a salire dal 50% verso quello di lavoro (warmWeights).
+    // wAuto = peso calcolato (non toccato): se cambi il peso della prima serie di lavoro si ricalcola da solo
     const nW = Math.max(0, Math.min(5, parseInt(o.warm, 10) || 0)), warm = [];
-    const top = work[0] ? work[0].weight : 0, stepW = unit() === 'lb' ? 5 : 2.5;
+    const ww = warmWeights(work[0] ? work[0].weight : 0, nW);
     for (let k = 0; k < nW; k++) {
       const lw = lastW.length >= nW ? lastW[k] : null;
-      const pct = nW === 1 ? 0.5 : 0.4 + 0.3 * k / (nW - 1);
-      const w = lw ? lw.weight : (top ? Store.fromDisplay(Math.max(0, Math.round(wDisp(top) * pct / stepW) * stepW)) : 0);
-      const st = { reps: timed ? 0 : (lw && lw.reps ? lw.reps : Math.max(5, Math.min(12, (work[0] && work[0].reps) || reps || 10))), weight: w, done: false, type: 'warmup' };
+      const st = { reps: timed ? 0 : (lw && lw.reps ? lw.reps : Math.max(5, Math.min(12, (work[0] && work[0].reps) || reps || 10))), weight: ww[k], done: false, type: 'warmup', wAuto: true };
       if (timed) st.sec = lw && lw.sec ? lw.sec : Math.max(10, Math.round(((work[0] && work[0].sec) || 30) / 2));
       warm.push(st);
     }
@@ -199,7 +211,7 @@
   const workOf = sets => {
     const n = sets.filter(s => s.type !== 'warmup');
     if (n.length && n.every(s => s.sec && !s.reps)) return { v: n.reduce((t, s) => t + (s.sec || 0), 0), bw: false, t: true };   // a tempo: secondi totali
-    const w = n.reduce((t, s) => t + (s.weight || 0) * (s.reps || 0), 0); return w > 0 ? { v: w, bw: false } : { v: n.reduce((t, s) => t + (s.reps || 0), 0), bw: true };
+    const w = n.reduce((t, s) => t + Store.setVolume(s), 0); return w > 0 ? { v: w, bw: false } : { v: n.reduce((t, s) => t + (s.reps || 0), 0), bw: true };
   };
   const bestE1 = sets => sets.filter(s => s.type !== 'warmup').reduce((m, s) => Math.max(m, Store.est1RM(s.weight, s.reps)), 0);
   /** date = data della sessione (per rivedere un allenamento passato: si confronta con quelli PRIMA di lui); null = adesso */
@@ -234,22 +246,34 @@
     render(container, params) {
       params = params || {};
       let cleanup = null;
-      const setMode = fn => {
+      const setMode = (fn, keepScroll) => {
+        const y = window.scrollY;
         if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
         container.innerHTML = '';
         cleanup = fn() || null;
-        window.scrollTo(0, 0);
+        window.scrollTo(0, keepScroll ? y : 0);
       };
       const api = {
         showStart: () => setMode(() => renderStart(container, api)),
         showActive: () => setMode(() => renderActive(container, api)),
-        showSummary: data => setMode(() => renderSummary(container, data, api)),
+        showSummary: (data, o) => setMode(() => renderSummary(container, data, api, o), o && o.quiet),
         start(routine) { startWorkout(routine); api.showActive(); if (!routine) setTimeout(() => api.addExercises && api.addExercises(), 350); }
       };
       // riepilogo di un allenamento già fatto (#/workout?summary=ID): stessa schermata di fine allenamento
       if (params.summary) {
         const s = Store.state.sessions.find(x => x.id === params.summary);
-        if (s) { api.showSummary(dataForSession(s)); return () => { if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; } }; }
+        if (s) {
+          api.showSummary(dataForSession(s));
+          // l'allenamento può essere modificato (SessionEdit, js/session-edit.js) mentre il riepilogo è aperto: si ridisegna
+          // senza ingressi animati e restando dov'eri. Se viene eliminato non si fa nulla (ci pensa leaveAfterDelete).
+          let snap = JSON.stringify(s);
+          const off = Store.on(() => {
+            const n = Store.state.sessions.find(x => x.id === params.summary); if (!n) return;
+            const j = JSON.stringify(n); if (j === snap) return;
+            snap = j; api.showSummary(dataForSession(n), { quiet: true });
+          });
+          return () => { off(); if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; } };
+        }
       }
       if (!Store.state.active && params.routineId) {
         const r = Store.state.routines.find(x => x.id === params.routineId);
@@ -423,7 +447,7 @@
     function refreshHeader() {
       const a = act(); if (!a) return;
       let total = 0, done = 0, vol = 0;
-      a.entries.forEach(e => e.sets.forEach(s => { total++; if (s.done) { done++; if (s.type !== 'warmup') vol += (s.weight || 0) * (s.reps || 0); } }));
+      a.entries.forEach(e => e.sets.forEach(s => { total++; if (s.done) { done++; if (s.type !== 'warmup') vol += Store.setVolume(s); } }));
       setsStat.textContent = `${done}/${total} serie`;
       volStat.textContent = volTxt(vol);
       barEl.style.transform = `scaleX(${total ? done / total : 0})`;
@@ -496,7 +520,22 @@
       if (v) r.ot = setTimeout(() => r.card.classList.remove('opening'), 700);
     }
     /** apre/chiude con le card sotto che scivolano al loro posto (niente altezze animate) */
-    const openFlip = fn => flip(() => flipTargets(null), fn);
+    const openFlip = (fn, o) => flip(() => flipTargets(null), fn, o);
+    /** prima di chiudere una card aperta il suo contenuto sfuma (opacity/transform, 150 ms), POI l'altezza cambia e le
+     *  card sotto salgono con FLIP: niente contenuto che sparisce di colpo né card che gli scivolano sopra */
+    function fadeThen(entry, fn) {
+      const r = cardRefs.get(entry);
+      if (!r || reduceMotion() || !r.card.classList.contains('open')) { fn(); return; }
+      r.card.classList.remove('opening'); r.card.classList.add('closing');
+      clearTimeout(r.ct);
+      r.ct = setTimeout(() => { r.card.classList.remove('closing'); if (alive) fn(); }, 150);
+    }
+    /** tocco sulla testata: apre (il contenuto entra mentre le card sotto scendono) o chiude (prima sfuma) */
+    function toggleCard(entry) {
+      const r = cardRefs.get(entry); if (!r || r.card.classList.contains('closing')) return;
+      if (openMap.get(entry)) fadeThen(entry, () => openFlip(() => setOpen(entry, false)));
+      else openFlip(() => setOpen(entry, true));
+    }
     function updateSummary(entry) {
       const r = cardRefs.get(entry); if (!r) return;
       const done = entry.sets.filter(s => s.done).length, comp = isComplete(entry);
@@ -516,6 +555,21 @@
     }
     /** numeri lunghi (es. 187,5 o 1000): carattere più piccolo, così non vengono tagliati nel campo */
     function fit(input) { input.classList.toggle('long', input.value.length >= 5); }
+    /** riscaldamento ancora "automatico" (nessuna serie fatta né col peso toccato a mano): i pesi seguono la prima serie
+     *  di lavoro con la regola di warmWeights (50% → verso il carico di lavoro) */
+    function rewarm(entry) {
+      const ws = entry.sets.filter(s => s.type === 'warmup');
+      if (!ws.length || ws.some(s => s.done || !s.wAuto)) return false;
+      const first = entry.sets.find(s => s.type !== 'warmup');
+      const kg = warmWeights(first ? first.weight : 0, ws.length);
+      ws.forEach((s, i) => { if (s.weight !== kg[i]) { s.weight = kg[i]; syncInputs(s); } });
+      return true;
+    }
+    /** il peso di `set` è cambiato a mano: un riscaldamento toccato smette di seguire il calcolo; la prima serie di lavoro lo ricalcola */
+    function weightEdited(entry, set) {
+      if (set.type === 'warmup') delete set.wAuto;
+      else if (entry.sets.find(s => s.type !== 'warmup') === set) rewarm(entry);
+    }
 
     function cell(entry, set, field) {
       const isW = field === 'weight', isT = field === 'sec';
@@ -534,7 +588,7 @@
         }
         const v = input.value.replace(isW ? /[^0-9.,]/g : /[^0-9]/g, '');
         if (v !== input.value) input.value = v;
-        if (isW) set.weight = Store.fromDisplay(v); else set.reps = parseInt(v, 10) || 0;
+        if (isW) { set.weight = Store.fromDisplay(v); weightEdited(entry, set); } else set.reps = parseInt(v, 10) || 0;
         fit(input); changed(entry);
       });
       if (isT) input.addEventListener('blur', () => { input.value = secStr(set.sec); });   // "0:90" diventa "1:30"
@@ -566,6 +620,7 @@
         const st = unit() === 'lb' ? 5 : 2.5;
         const nd = Math.max(0, Math.round((wDisp(set.weight) + dir * st) * 100) / 100);
         set.weight = Store.fromDisplay(nd);
+        weightEdited(entry, set);
       } else if (field === 'sec') set.sec = Math.max(0, (set.sec || 0) + dir * 15);
       else set.reps = Math.max(0, (set.reps || 0) + dir);
       syncInputs(set); App.haptic(6); changed(entry);
@@ -602,17 +657,184 @@
       const steps = h('div', { class: 'wk-steps' }, cw.steps, cr.steps);
       // serie a tempo in corso: filo a gradiente sul bordo basso della riga che si svuota (scaleX, animato dal timer)
       const tbar = entry.timed ? h('span', { class: 'wk-tbar', 'aria-hidden': 'true' }, h('span', { class: 'wk-tbar-fill' })) : null;
-      const main = h('div', { class: 'wk-set-main' }, snw, prev, cw.el, cr.el, chk, steps, meta, tbar);
+      // drop set (5.3): segmenti extra sotto la riga, con i loro campi peso/ripetizioni
+      const drops = h('div', { class: 'wk-drops' });
+      const main = h('div', { class: 'wk-set-main' }, snw, prev, cw.el, cr.el, chk, steps, drops, meta, tbar);
       const bg = h('div', { class: 'wk-set-bg', 'aria-hidden': 'true' }, ic('trash', 22));
+      // maniglia per riordinare (5.3): puntini nel margine della card a sinistra del numero; anche il numero stesso trascina
+      const grip = h('span', { class: 'wk-grip', 'aria-hidden': 'true' });
       // il fondo rosso sta in un contenitore con gli STESSI bordi della riga: l'etichetta del gruppo
       // ("Riscaldamento" / "Serie di lavoro", ::before di .wk-set) resta fuori e non viene mai coperta
-      const row = h('div', { class: 'wk-set' }, h('div', { class: 'wk-set-in' }, bg, main));
-      // gli stepper ± compaiono solo mentre un campo è a fuoco
-      row.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('wk-in')) row.classList.add('editing'); });
-      row.addEventListener('focusout', e => { const n = e.relatedTarget; if (!(n && n.classList && n.classList.contains('wk-in') && row.contains(n))) row.classList.remove('editing'); });
-      refs.set(set, { row, main, sn, del, prev, wIn: cw.input, rIn: cr.input, chk, meta, entry, play: cr.play, tbar: tbar && tbar.firstChild });
+      const row = h('div', { class: 'wk-set' }, h('div', { class: 'wk-set-box' }, h('div', { class: 'wk-set-in' }, bg, main), grip));
+      // gli stepper ± compaiono solo mentre un campo PRINCIPALE è a fuoco (non quelli dei drop)
+      const mainIn = n => n && n.classList && n.classList.contains('wk-in') && !n.closest('.wk-drop');
+      row.addEventListener('focusin', e => { if (mainIn(e.target)) row.classList.add('editing'); });
+      row.addEventListener('focusout', e => { const n = e.relatedTarget; if (!(mainIn(n) && row.contains(n))) row.classList.remove('editing'); });
+      refs.set(set, { row, main, sn, del, prev, wIn: cw.input, rIn: cr.input, chk, meta, entry, drops, play: cr.play, tbar: tbar && tbar.firstChild });
       attachSwipe(row, main, () => deleteSet(entry, set, row));
+      attachDrag(entry, set, row, [snw, grip]);
+      paintDrops(entry, set);
       return row;
+    }
+
+    // ---------- drop set
+    const canDrop = (entry, set) => !entry.timed && set.type !== 'warmup';
+    /** righe dei segmenti drop sotto la serie ("↳ Drop · kg · rip · ×") */
+    function paintDrops(entry, set) {
+      const r = refs.get(set); if (!r) return;
+      const ds = canDrop(entry, set) && Array.isArray(set.drops) ? set.drops : [];
+      r.drops.replaceChildren(...ds.map(d => dropRow(entry, set, d)));
+      r.row.classList.toggle('has-drops', ds.length > 0);
+    }
+    function dropRow(entry, set, d) {
+      const box = h('div', { class: 'wk-drop' });
+      const mk = isW => {
+        const input = h('input', {
+          class: 'wk-in num', type: 'text', inputMode: isW ? 'decimal' : 'numeric', placeholder: '0', autocomplete: 'off',
+          value: isW ? numStr(wDisp(d.weight)) : numStr(d.reps), 'aria-label': isW ? 'Peso del drop' : 'Ripetizioni del drop',
+          enterkeyhint: isW ? 'next' : 'done', maxlength: isW ? '7' : '4'
+        });
+        fit(input); typeToReplace(input, isW);
+        input.addEventListener('input', () => {
+          const v = input.value.replace(isW ? /[^0-9.,]/g : /[^0-9]/g, '');
+          if (v !== input.value) input.value = v;
+          if (isW) d.weight = Store.fromDisplay(v); else d.reps = parseInt(v, 10) || 0;
+          fit(input); changed(entry);
+        });
+        input.addEventListener('keydown', e => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const nx = isW && box.querySelectorAll('.wk-in')[1];
+          if (nx) nx.focus(); else input.blur();
+        });
+        return h('div', { class: 'wk-cell wk-cell-drop' }, input);
+      };
+      box.append(
+        h('span', { class: 'wk-drop-ic', 'aria-hidden': 'true' }),
+        h('span', { class: 'wk-drop-lab' }, 'Drop'),
+        mk(true), mk(false),
+        h('button', { class: 'wk-drop-x', type: 'button', 'aria-label': 'Togli il drop', onClick: () => removeDrop(entry, set, d, box) }, h('span', { class: 'icon', html: icon('x', 14) })));
+      return box;
+    }
+    /** nuovo segmento: circa metà del peso dell'ultimo segmento, stesse ripetizioni */
+    function addDrop(entry, set) {
+      if (!canDrop(entry, set)) return;
+      const ds = Array.isArray(set.drops) ? set.drops : [];
+      const l = ds[ds.length - 1] || set, st = wStep();
+      const d = { weight: Store.fromDisplay(Math.max(0, Math.round(wDisp(l.weight) * 0.5 / st) * st)), reps: l.reps || set.reps || 8 };
+      flip(() => flipTargets(entry), () => { set.drops = ds.concat(d); Store.save('active'); paintDrops(entry, set); refreshHeader(); });
+      const r = refs.get(set), el = r && r.drops.lastChild;
+      if (el && !reduceMotion()) { el.classList.add('adding'); setTimeout(() => el.classList.remove('adding'), 500); }
+      App.haptic(8);
+    }
+    function removeDrop(entry, set, d, el) {
+      const run = () => {
+        if (!alive || !Array.isArray(set.drops)) return;
+        flip(() => flipTargets(entry), () => {
+          set.drops = set.drops.filter(x => x !== d);
+          if (!set.drops.length) delete set.drops;
+          Store.save('active'); paintDrops(entry, set); refreshHeader();
+        });
+      };
+      App.haptic(8);
+      if (el && !reduceMotion()) { el.classList.add('removing'); setTimeout(run, 160); } else run();
+    }
+
+    // ---------- riordino delle serie trascinando la maniglia (numero o puntini a sinistra)
+    // Pointer events con touch-action: none SOLO sulla maniglia: lo swipe per eliminare (sul resto della riga) e i campi non
+    // sono toccati. La riga segue il dito con transform, le altre scivolano con transform; al rilascio cambia l'ordine e si salva.
+    function attachDrag(entry, set, row, handles) {
+      let st = null;
+      const blockClick = e => { if (row._dragEnd && Date.now() - row._dragEnd < 400) { e.stopPropagation(); e.preventDefault(); } };
+      const down = e => {
+        if ((st && st.drag) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        if (delMode.has(entry) || entry.sets.length < 2 || row.classList.contains('removing')) return;
+        e.stopPropagation();   // niente swipe-elimina dalla maniglia
+        // niente setPointerCapture qui: col capture il click finirebbe sul contenitore e il tocco sul numero non aprirebbe il menu
+        st = { id: e.pointerId, el: e.currentTarget, y0: e.clientY, sy0: window.scrollY, cy: e.clientY, drag: false };
+      };
+      const move = e => {
+        if (!st || e.pointerId !== st.id) return;
+        st.cy = e.clientY;
+        if (!st.drag) { if (Math.abs(e.clientY - st.y0) < 6) return; begin(); }
+        e.preventDefault();
+        update();
+      };
+      function begin() {
+        const rows = entry.sets.map(s => refs.get(s)).filter(Boolean).map(r => r.row);
+        const from = rows.indexOf(row); if (from < 0) { st = null; return; }
+        if (document.activeElement && document.activeElement.blur && row.parentNode.contains(document.activeElement)) document.activeElement.blur();
+        const sy = window.scrollY;
+        // posizioni nel documento senza trasformazioni (eventuali FLIP in corso vengono fermati)
+        rows.forEach(el => { el.style.transition = 'none'; el.style.transform = ''; });
+        const rects = rows.map(el => { const b = el.getBoundingClientRect(); return { top: b.top + sy, h: b.height }; });
+        const hb = head.getBoundingClientRect();
+        Object.assign(st, { drag: true, rows, from, to: from, rects, gap: rects[1] ? Math.max(0, rects[1].top - rects[0].top - rects[0].h) : 2, topLim: Math.max(0, head.classList.contains('compact') ? hb.top + 72 : hb.bottom) });
+        void row.offsetWidth;
+        rows.forEach(el => { el.style.transition = ''; });
+        try { st.el.setPointerCapture(st.id); } catch (er) { }
+        row.parentNode.classList.add('sorting'); row.classList.add('drag');
+        App.haptic(10);
+        st.raf = requestAnimationFrame(edge);
+      }
+      function update() {
+        const { rects, from } = st, me = rects[from], last = rects[rects.length - 1];
+        let dy = st.cy - st.y0 + (window.scrollY - st.sy0);
+        dy = Math.max(rects[0].top - me.top - 12, Math.min(last.top + last.h - me.top - me.h + 12, dy));
+        row.style.transform = `translate3d(0,${dy.toFixed(1)}px,0) scale(1.02)`;
+        const c = me.top + dy + me.h / 2;
+        let to = from;
+        rects.forEach((r, i) => { const m = r.top + r.h / 2; if (i < from && c < m) to = Math.min(to, i); else if (i > from && c > m) to = Math.max(to, i); });
+        if (to === st.to) return;
+        st.to = to; App.haptic(4);
+        const sh = me.h + st.gap;
+        st.rows.forEach((el, i) => {
+          if (i === from) return;
+          const off = from < i && i <= to ? -sh : to <= i && i < from ? sh : 0;
+          el.style.transform = off ? `translate3d(0,${off}px,0)` : '';
+        });
+      }
+      // vicino ai bordi (sotto l'intestazione o in fondo allo schermo) la pagina scorre da sola
+      function edge() {
+        if (!st || !st.drag) return;
+        const vh = window.innerHeight, a = st.topLim + 48, b = vh - 72;
+        let v = st.cy < a ? -(a - st.cy) / 5 : st.cy > b ? (st.cy - b) / 5 : 0;
+        if (v) { v = Math.max(-16, Math.min(16, v)); const y = window.scrollY; window.scrollBy(0, v); if (window.scrollY !== y) update(); }
+        st.raf = requestAnimationFrame(edge);
+      }
+      const end = e => {
+        if (!st || e.pointerId !== st.id) return;
+        const s0 = st; st = null;
+        try { s0.el.releasePointerCapture(e.pointerId); } catch (er) { }
+        if (!s0.drag) return;              // semplice tocco: il click apre il menu della serie
+        cancelAnimationFrame(s0.raf);
+        row._dragEnd = Date.now();
+        const box = row.parentNode;
+        row.classList.remove('drag');
+        if (box) box.classList.remove('sorting');
+        const { from, to, rows } = s0;
+        if (!alive || from === to || entry.sets[from] !== set) {
+          // torna al suo posto
+          rows.forEach(el => { if (el.style.transform) { el.style.transition = 'transform .28s var(--ease)'; el.style.transform = ''; setTimeout(() => { el.style.transition = ''; }, 320); } });
+          return;
+        }
+        flip(() => flipTargets(entry), () => {
+          entry.sets.splice(from, 1); entry.sets.splice(to, 0, set);
+          if (box) box.insertBefore(row, to > from ? rows[to].nextSibling : rows[to]);
+          rewarm(entry);
+          Store.save('active'); refreshEntry(entry); refreshHeader();
+        });
+        App.haptic(8);
+      };
+      handles.forEach(hd => {
+        hd.addEventListener('pointerdown', down);
+        hd.addEventListener('pointermove', move);
+        hd.addEventListener('pointerup', end);
+        hd.addEventListener('pointercancel', end);
+        hd.addEventListener('lostpointercapture', end);
+        hd.addEventListener('click', blockClick, true);
+        hd.addEventListener('contextmenu', e => e.preventDefault());
+      });
     }
 
     // ---------- azioni sulle serie
@@ -659,14 +881,22 @@
         clearTimeout(closeT.get(entry));
         closeT.set(entry, setTimeout(() => {
           if (!alive || !isComplete(entry) || !openMap.get(entry)) return;
-          const next = currentEntry();
-          openFlip(() => { setOpen(entry, false); if (next && next !== entry) setOpen(next, true); });
-          if (next && next !== entry) setTimeout(() => { const c = cards.get(next); if (alive && c) c.scrollIntoView({ block: 'start', behavior: reduceMotion() ? 'auto' : 'smooth' }); }, 60);
-        }, reduceMotion() ? 0 : 420));
+          // un solo movimento: il contenuto della card finita sfuma, poi chiusura + apertura della successiva + scorrimento
+          // ISTANTANEO fino a lei dentro lo stesso FLIP (prima c'erano FLIP e scorrimento "smooth" insieme: due moti che
+          // si sommavano e scattavano). Tutte le card partono da dove erano e scivolano al nuovo posto con transform.
+          fadeThen(entry, () => {
+            if (!isComplete(entry) || !openMap.get(entry)) return;
+            const next = currentEntry(), nx = next && next !== entry ? next : null;
+            openFlip(() => { setOpen(entry, false); if (nx) setOpen(nx, true); },
+              { scroll: nx ? () => { const c = cards.get(nx); if (c) c.scrollIntoView({ block: 'start', behavior: 'instant' }); } : null });
+          });
+        }, reduceMotion() ? 0 : 380));
       }
     }
     function cycleType(entry, set) {
       set.type = set.type === 'warmup' ? 'normal' : 'warmup';
+      delete set.wAuto;
+      if (set.type === 'warmup' && set.drops) { delete set.drops; paintDrops(entry, set); }   // il riscaldamento non ha drop
       App.haptic(8); changed(entry);
     }
     /** tocco sul numero della serie: tipo di serie, duplica oppure elimina */
@@ -674,14 +904,18 @@
       const warm = set.type === 'warmup';
       const n = entry.sets.filter(s => s.type !== 'warmup').indexOf(set) + 1;
       menuSheet(warm ? 'Serie di riscaldamento' : 'Serie ' + n, [
+        canDrop(entry, set) ? { icon: 'trending-down', label: 'Aggiungi drop', sub: 'Meno peso, stessa serie', onClick: () => addDrop(entry, set) } : null,
         warm ? { icon: 'layers', label: 'Rendi serie normale', onClick: () => cycleType(entry, set) } : { icon: 'flame', label: 'Rendi riscaldamento', sub: 'Non conta nei record', onClick: () => cycleType(entry, set) },
-        { icon: 'copy', label: 'Duplica serie', onClick: () => { const i = entry.sets.indexOf(set); if (i < 0) return; const ns = { ...set, done: false }; delete ns.run; growCard(entry, ns, () => entry.sets.splice(i + 1, 0, ns)); } },
+        { icon: 'copy', label: 'Duplica serie', onClick: () => { const i = entry.sets.indexOf(set); if (i < 0) return; const ns = { ...set, done: false }; delete ns.run; delete ns.wAuto; const dr = copyDrops(set); if (dr) ns.drops = dr; else delete ns.drops; growCard(entry, ns, () => entry.sets.splice(i + 1, 0, ns)); } },
         { icon: 'trash', label: 'Elimina serie', danger: true, onClick: () => deleteSet(entry, set, refs.get(set) && refs.get(set).row) }
       ]);
     }
     function copyPrev(entry, set) {
       const p = prevFor(entry, set); if (!p) return;
-      set.weight = p.weight; set.reps = p.reps; syncInputs(set); App.haptic(10); changed(entry);
+      set.weight = p.weight; set.reps = p.reps; weightEdited(entry, set);
+      // drop set della volta scorsa: si copia anche quello
+      if (!entry.timed && set.type !== 'warmup' && !(set.drops && set.drops.length)) { const dr = copyDrops(p); if (dr) { set.drops = dr; paintDrops(entry, set); } }
+      syncInputs(set); App.haptic(10); changed(entry);
       const r = refs.get(set);
       if (r) [r.wIn, r.rIn].forEach(i => { i.parentNode.classList.remove('flash'); void i.offsetWidth; i.parentNode.classList.add('flash'); });
     }
@@ -700,14 +934,20 @@
     }
     /** Sposta con morbidezza ciò che cambia posto dopo `mutate` (FLIP: solo transform, niente altezze animate).
      *  collect() → Map chiave → elemento, chiamata prima e dopo: le chiavi uguali scivolano dalla vecchia alla nuova posizione. */
-    function flip(collect, mutate) {
-      if (reduceMotion()) { mutate(); return; }
-      const before = new Map();
-      collect().forEach((el, k) => { if (el && el.isConnected) before.set(k, el.getBoundingClientRect().top); });
+    function flip(collect, mutate, o) {
+      o = o || {};
+      if (reduceMotion()) { mutate(); if (o.scroll) o.scroll(); return; }
+      const before = new Map(), vh = window.innerHeight;
+      collect().forEach((el, k) => { if (el && el.isConnected) { const b = el.getBoundingClientRect(); before.set(k, b); } });
       mutate();
       const after = collect(), els = [];
       after.forEach((el, k) => { if (el && el.isConnected && before.has(k)) { el.style.transition = 'none'; el.style.transform = ''; els.push([el, k]); } });
-      const moves = els.map(([el, k]) => [el, before.get(k) - el.getBoundingClientRect().top]).filter(m => Math.abs(m[1]) >= 1);
+      // scorrimento richiesto (es. fino alla card successiva): istantaneo, prima di misurare, così fa parte dello stesso movimento
+      if (o.scroll) o.scroll();
+      const seen = (t, hh) => t < vh && t + hh > 0;
+      // si animano solo gli elementi visibili prima o dopo (gli altri vanno subito al loro posto): pochi elementi, niente scatti
+      const moves = els.map(([el, k]) => { const a = el.getBoundingClientRect(), b = before.get(k); return [el, b.top - a.top, seen(b.top, b.height) || seen(a.top, a.height)]; })
+        .filter(m => m[2] && Math.abs(m[1]) >= 1);
       if (!moves.length) { els.forEach(([el]) => { el.style.transition = ''; }); return; }
       moves.forEach(([el, dy]) => { el.style.transform = `translate3d(0,${dy.toFixed(1)}px,0)`; });
       void document.body.offsetHeight;
@@ -937,8 +1177,8 @@
       }, deleting ? 'Fine' : [ic('trash', 16), h('span', { class: 'wk-del-lab' }, 'Elimina')]);
       const head = h('div', {
         class: 'wk-ex-head', role: 'button', tabindex: '0', 'aria-expanded': open ? 'true' : 'false',
-        onClick: () => openFlip(() => setOpen(entry, !openMap.get(entry))),
-        onKeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); openFlip(() => setOpen(entry, !openMap.get(entry))); } }
+        onClick: () => toggleCard(entry),
+        onKeydown: e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); toggleCard(entry); } }
       },
         h('span', { class: 'wk-ex-ic', html: App.exIcon(ex, 22) }),
         h('div', { class: 'wk-ex-title' },
@@ -969,11 +1209,10 @@
     }
     function addWarmup(entry) {
       const first = entry.sets.find(s => s.type !== 'warmup');
-      const st = unit() === 'lb' ? 5 : 2.5;
-      const w = first && first.weight ? Store.fromDisplay(Math.max(0, Math.round(wDisp(first.weight) * 0.5 / st) * st)) : 0;
-      const ws = { reps: entry.timed ? 0 : (first ? first.reps : 10), weight: w, done: false, type: 'warmup' };
+      const ws = { reps: entry.timed ? 0 : (first ? first.reps : 10), weight: warmWeights(first ? first.weight : 0, 1)[0], done: false, type: 'warmup', wAuto: true };
       if (entry.timed) ws.sec = first && first.sec ? Math.max(10, Math.round(first.sec / 2)) : 15;
-      growCard(entry, ws, () => entry.sets.unshift(ws));
+      // se il riscaldamento è ancora automatico, i pesi si ridistribuiscono sulla nuova serie (50% → verso il lavoro)
+      growCard(entry, ws, () => { entry.sets.unshift(ws); rewarm(entry); });
     }
     const plateWeight = entry => { const s = entry.sets.find(x => x.type !== 'warmup' && x.weight) || entry.sets.find(x => x.weight); return s ? s.weight : 0; };
 
@@ -999,7 +1238,7 @@
     function toggleTimed(entry) {
       const t = !entry.timed;
       if (timer && timer.entry === entry) stopSetTimer(false);
-      entry.sets.forEach(s => { if (s.done) return; if (t) { s.sec = s.sec || 30; s.reps = 0; } else { delete s.sec; s.reps = s.reps || 10; } });
+      entry.sets.forEach(s => { if (s.done) return; if (t) { s.sec = s.sec || 30; s.reps = 0; delete s.drops; } else { delete s.sec; s.reps = s.reps || 10; } });
       if (t) entry.timed = true; else delete entry.timed;
       Store.save('active'); rebuildCard(entry); refreshHeader();
     }
@@ -1082,7 +1321,13 @@
       const now = Date.now();
       const entries = a.entries.map(e => ({
         exId: e.exId, ...(e.note ? { note: e.note } : {}), ...(e.timed ? { timed: true } : {}),
-        sets: e.sets.filter(s => s.done).map(s => ({ reps: e.timed ? 0 : (s.reps || 0), weight: s.weight || 0, done: true, type: s.type === 'warmup' ? 'warmup' : 'normal', ...(e.timed ? { sec: s.sec || 0 } : {}) }))
+        sets: e.sets.filter(s => s.done).map(s => {
+          const o = { reps: e.timed ? 0 : (s.reps || 0), weight: s.weight || 0, done: true, type: s.type === 'warmup' ? 'warmup' : 'normal', ...(e.timed ? { sec: s.sec || 0 } : {}) };
+          // drop set: solo segmenti con ripetizioni, solo serie a ripetizioni non di riscaldamento
+          const dr = !e.timed && o.type !== 'warmup' && Array.isArray(s.drops) ? s.drops.filter(d => d && d.reps > 0).map(d => ({ weight: d.weight || 0, reps: d.reps || 0 })) : [];
+          if (dr.length) o.drops = dr;
+          return o;
+        })
       })).filter(e => e.sets.length);
       const prList = [];
       a.entries.forEach(e => {
@@ -1191,7 +1436,8 @@
 
   // ================================================================ RIEPILOGO
   /** count-up del numero (App.countUp di app.js, con un piccolo ritardo per la cascata); con reduced-motion subito il valore finale */
-  function countUp(el, to, format, dur, delay) {
+  function countUp(el, to, format, dur, delay, quiet) {
+    if (quiet) { el.textContent = format(to); return; }
     el.textContent = format(reduceMotion() ? to : 0);
     const run = () => {
       if (!el.isConnected) return;
@@ -1200,10 +1446,11 @@
     if (reduceMotion()) el.textContent = format(to); else setTimeout(run, delay || 0);
   }
 
-  function renderSummary(container, data, api) {
+  function renderSummary(container, data, api, o) {
+    const quiet = !!(o && o.quiet);   // ridisegno dopo una modifica: niente ingressi né count-up
     const s = data.session;
     const nSets = s.entries.reduce((t, e) => t + e.sets.length, 0);
-    const root = h('div', { class: 'wk-root wk-sum' });
+    const root = h('div', { class: 'wk-root wk-sum' + (quiet ? ' wk-quiet' : '') });
     const mins = Math.round(s.durationSec / 60);
     // durata: <1 min in secondi, <1 h in minuti, altrimenti h:mm
     let durTo, durRender, durUnit;
@@ -1332,6 +1579,8 @@
     if (data.fromHistory) {
       // riepilogo riaperto dallo storico: "Chiudi" torna dov'eri; l'eliminazione (prima nella vecchia scheda) sta qui
       actions.append(h('button', { class: 'btn primary block lg wk-done-btn', type: 'button', onClick: () => App.goBack('home') }, 'Chiudi'));
+      // editor degli allenamenti passati (js/session-edit.js, se presente)
+      if (window.SessionEdit && typeof SessionEdit.open === 'function') actions.append(h('button', { class: 'btn secondary block wk-edit-btn', type: 'button', onClick: () => window.SessionEdit && SessionEdit.open(s.id) }, ic('edit', 18), 'Modifica allenamento'));
       actions.append(h('button', { class: 'btn ghost danger wk-more', type: 'button', onClick: () => {
         App.confirm({ title: 'Eliminare l\'allenamento?', message: 'Verrà rimosso dallo storico e dai grafici. L\'operazione non si può annullare.', confirmLabel: 'Elimina', danger: true })
           .then(ok => { if (!ok || !Store.state.sessions.some(x => x.id === s.id)) return; Store.deleteSession(s.id); App.haptic(12); leaveAfterDelete('Allenamento eliminato'); });
@@ -1348,9 +1597,9 @@
     container.append(root);
     const fmtV = v => fmt.num(v, 0);
     if (fmtV(volTo).length >= 6) sVol.el.classList.add('long');   // es. "12.450": carattere un po' più piccolo
-    countUp(sDur.n, durTo, durRender, 900, 260);
-    countUp(sVol.n, volTo, fmtV, 1200, 340);
-    countUp(sSets.n, nSets, v => String(v), 800, 420);
+    countUp(sDur.n, durTo, durRender, 900, 260, quiet);
+    countUp(sVol.n, volTo, fmtV, 1200, 340, quiet);
+    countUp(sSets.n, nSets, v => String(v), 800, 420, quiet);
     return null;
   }
 })();

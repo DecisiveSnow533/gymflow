@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifica "Recupero finito", vista aperta (~120dp).
+       (✓)  Recupero finito
+            Via! Tocca per tornare all'allenamento
+       Panca piana · prossima: serie 3 di 4
+       (        Torna all'allenamento        )     (pillola piena nell'accento)
+     Il cerchio con la spunta e' un'immagine disegnata dal codice con l'accento dell'app. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="2dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/rest_d_icon"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/rest_d_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Recupero finito"
+                android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+                android:textSize="18sp" />
+
+            <TextView
+                android:id="@+id/rest_d_sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Via! Tocca per tornare all'allenamento"
+                android:textAppearance="@style/TextAppearance.Compat.Notification.Line2" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/rest_d_next"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Line2" />
+
+    <FrameLayout
+        android:id="@+id/rest_d_open"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="12dp"
+        android:contentDescription="Torna all'allenamento"
+        android:foreground="@drawable/notif_pill_ripple">
+
+        <ImageView
+            android:id="@+id/rest_d_open_bg"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/notif_pill_solid" />
+
+        <TextView
+            android:id="@+id/rest_d_open_txt"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:singleLine="true"
+            android:text="Torna all'allenamento"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp" />
+    </FrameLayout>
+</LinearLayout>

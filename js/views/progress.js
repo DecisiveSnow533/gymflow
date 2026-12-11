@@ -428,9 +428,17 @@
         c.delta.replaceChildren();
         const dEl = A.prev ? deltaPct(A.cur[k], A.prev[k]) : null;
         c.delta.append(dEl || h('span', { class: 'prog-vs' }, cap(PER[st.period].name)));
-        Charts.bar(c.sp, A.buckets.map(b => ({ label: '', value: b[k] })), { mini: true, height: 34, animate, allowZero: true });
+        c.vals = A.buckets.map(b => b[k] || 0);
+        drawMini(c, animate);
       });
     }
+    // i due grafici piccoli seguono lo stesso interruttore linea/colonne della Spotlight (cambiano tutti e tre insieme)
+    function drawMini(c, animate) {
+      if (!c.vals) return;
+      if (chartStyle() === 'bar') Charts.bar(c.sp, c.vals.map(v => ({ label: '', value: v })), { mini: true, height: 34, animate, allowZero: true });
+      else Charts.spark(c.sp, c.vals, { height: 34, zero: true, animate });
+    }
+    cards.forEach(c => { c.sp._ctl = { setMode: () => drawMini(c, true) }; hub.charts.add(c.sp); });
     return { el, update };
   }
 
@@ -812,10 +820,10 @@
     let bestW = null, bestE = null, bestV = null;
     hist.forEach(x => x.sets.forEach(t => {
       if (t.type === 'warmup') return;
-      const e1 = Store.est1RM(t.weight, t.reps), v = (t.weight || 0) * (t.reps || 0);
+      const e1 = Store.est1RM(t.weight, t.reps), v = Store.setVolume(t);   // con i drop set (5.3)
       if (!bestW || t.weight > bestW.val) bestW = { val: t.weight || 0, date: x.date, reps: t.reps };
       if (!bestE || e1 > bestE.val) bestE = { val: e1, date: x.date };
-      if (!bestV || v > bestV.val) bestV = { val: v, date: x.date, w: t.weight, reps: t.reps };
+      if (!bestV || v > bestV.val) bestV = { val: v, date: x.date, w: t.weight, reps: t.reps, drops: (Store.setDrops ? Store.setDrops(t) : []) };
     }));
     const dshort = d => fmt.date(d, new Date(d).getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
     const rec = (icon, label, value, sub, main) => h('div', { class: 'tile prog-rec' + (main ? ' main' : '') },
@@ -825,7 +833,7 @@
         h('div', { class: 'grid-3 prog-recgrid' },
           rec('trophy', 'Più pesante', WUc(bestW.val), `× ${bestW.reps} · ${dshort(bestW.date)}`, true),
           rec('bolt', 'Forza stimata', num(Store.toDisplay(bestE.val), 1) + ' ' + unit, dshort(bestE.date)),
-          rec('target', 'Serie top', `${Store.toDisplay(bestV.w) >= 100000 ? num(Store.toDisplay(bestV.w) / 1000, 1) + 'k' : W(bestV.w)} × ${bestV.reps}`, `${WUc(bestV.val)} · ${dshort(bestV.date)}`))));
+          rec('target', 'Serie top', `${Store.toDisplay(bestV.w) >= 100000 ? num(Store.toDisplay(bestV.w) / 1000, 1) + 'k' : W(bestV.w)} × ${bestV.reps}` + (bestV.drops || []).map(d => ` + ${W(d.weight)} × ${d.reps}`).join(''), `${WUc(bestV.val)} · ${dshort(bestV.date)}`))));
     }
 
     // ultime volte
@@ -839,7 +847,7 @@
           h('span', { class: 'prog-dblock-d' }, String(d.getDate()))),
         h('div', { class: 'li-main' },
           h('div', { class: 'prog-hsub' }, s ? sessionIcon(s, 14) : null, h('span', { class: 'prog-hsub-t' }, s ? (s.name || 'Allenamento') : cap(fmt.date(d, { weekday: 'long' }))), pr ? tag('Record') : null),
-          h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-set' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}`)))),
+          h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-set' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}` + Store.setDrops(t).map(d => ` + ${W(d.weight || 0)}×${d.reps}`).join(''))))),
         s ? h('span', { class: 'li-chev', html: App.icon('chevron-right', 18) }) : null);
       if (s) tappable(row, () => sessionSheet(s));
       return row;
@@ -863,7 +871,7 @@
       const n = g.items.length;
       const title = cap(fmt.date(g.d, g.d.getFullYear() === thisYear ? { month: 'long' } : { month: 'long', year: 'numeric' }));
       const s = sect(title, sectSub(`${n} allenament${n === 1 ? 'o' : 'i'} · ${vol(g.vol)}`),
-        h('div', { class: 'list' }, g.items.map(x => sessionRow(x))));
+        h('div', { class: 'list' }, g.items.map(x => { const r = sessionRow(x); return window.SessionEdit ? SessionEdit.attach(r, x.id) : r; })));   // pressione lunga = modifica (5.3)
       if (gi === 0) s.classList.remove('rv');
       box.append(s);
     });

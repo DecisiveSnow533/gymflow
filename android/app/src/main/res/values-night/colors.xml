@@ -15,4 +15,10 @@
     <color name="widget_hero_text">#FFFFFF</color>
     <color name="widget_hero_text2">#B8FFFFFF</color>
     <color name="widget_hero_label">#A6FFFFFF</color>
+
+    <!-- Notifica del recupero (tema scuro) -->
+    <color name="notif_container">#3D767680</color>
+    <color name="notif_track">#4D767680</color>
+    <color name="notif_ripple">#33FFFFFF</color>
+    <color name="notif_ripple_on_accent">#33FFFFFF</color>
 </resources>

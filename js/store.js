@@ -44,8 +44,13 @@
     // ---------- sessioni ----------
     addSession(s) { state.sessions.push(s); state.sessions.sort((a, b) => b.date.localeCompare(a.date)); this.save('session'); },
     deleteSession(id) { state.sessions = state.sessions.filter(s => s.id !== id); this.save('session'); },
-    // carico totale = peso × ripetizioni delle serie vere (il riscaldamento non conta, coerente con i confronti)
-    sessionVolume(s) { return s.entries.reduce((t, e) => t + e.sets.reduce((u, x) => u + (x.done === false || x.type === 'warmup' ? 0 : (x.weight || 0) * (x.reps || 0)), 0), 0); },
+    /** Drop set (5.3): segmenti extra della serie dopo peso/ripetizioni principali, x.drops = [{weight (kg), reps}].
+        Solo per serie a ripetizioni e non di riscaldamento: negli altri casi (e nei dati vecchi) → []. */
+    setDrops(x) { return x && Array.isArray(x.drops) && x.type !== 'warmup' && !(x.sec && !x.reps) ? x.drops.filter(d => d && d.reps > 0) : []; },
+    /** carico di UNA serie = peso × ripetizioni + ogni segmento drop (peso × ripetizioni). Non guarda done/tipo: lo decide chi somma */
+    setVolume(x) { if (!x) return 0; return (x.weight || 0) * (x.reps || 0) + this.setDrops(x).reduce((t, d) => t + (d.weight || 0) * (d.reps || 0), 0); },
+    // carico totale = somma di setVolume delle serie vere (il riscaldamento non conta, coerente con i confronti)
+    sessionVolume(s) { return s.entries.reduce((t, e) => t + e.sets.reduce((u, x) => u + (x.done === false || x.type === 'warmup' ? 0 : this.setVolume(x)), 0), 0); },
     /** Storico di un esercizio, dal più recente: [{sessionId,date,sets:[...]}] */
     history(exId) {
       return [...state.sessions].sort((a, b) => b.date.localeCompare(a.date)).flatMap(s => {

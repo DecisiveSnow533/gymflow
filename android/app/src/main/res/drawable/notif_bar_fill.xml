@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Parte piena della barra: il codice la colora con l'accento (setColorFilter) e ne fissa la lunghezza
+     con il livello 0..10000 (setImageLevel), cosi' funziona su tutte le versioni di Android -->
+<clip xmlns:android="http://schemas.android.com/apk/res/android"
+    android:clipOrientation="horizontal"
+    android:gravity="start|fill_vertical">
+    <shape android:shape="rectangle">
+        <solid android:color="#FFFFFFFF" />
+        <corners android:radius="3dp" />
+    </shape>
+</clip>

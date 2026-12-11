@@ -79,7 +79,10 @@ public class GymNativePlugin extends Plugin {
     }
   }
 
-  /** restStart({ end, total, label, next, vibrate, sound, color }): notifica con conto alla rovescia + allarme di fine. */
+  /**
+   * restStart({ end, total, label, next, vibrate, sound, color, set?, sets? }): notifica con conto alla rovescia + allarme
+   * di fine. set/sets (facoltativi, dalla 5.3) = prossima serie "set di sets" per la notifica.
+   */
   @PluginMethod
   public void restStart(PluginCall call) {
     long end = (long) num(call, "end", 0);
@@ -98,6 +101,7 @@ public class GymNativePlugin extends Plugin {
     }
     RestTimer.start(getContext(), end, total,
         call.getString("label", ""), call.getString("next", ""),
+        (int) num(call, "set", 0), (int) num(call, "sets", 0),
         !Boolean.FALSE.equals(call.getBoolean("vibrate", true)),
         !Boolean.FALSE.equals(call.getBoolean("sound", true)),
         color);
@@ -111,7 +115,7 @@ public class GymNativePlugin extends Plugin {
     call.resolve(new JSObject());
   }
 
-  /** restGet() -> { active, end, total, label, next } dallo stato salvato. */
+  /** restGet() -> { active, end, total, label, next, set, sets } dallo stato salvato. */
   @PluginMethod
   public void restGet(PluginCall call) {
     RestTimer.State s = RestTimer.get(getContext());
@@ -121,6 +125,8 @@ public class GymNativePlugin extends Plugin {
     o.put("total", s.total);
     o.put("label", s.label);
     o.put("next", s.next);
+    o.put("set", s.set);
+    o.put("sets", s.sets);
     call.resolve(o);
   }
 

@@ -1,11 +1,11 @@
 /* GymFlow service worker: cache-first offline, aggiornamento in background. */
-const CACHE = 'gymflow-v23';
+const CACHE = 'gymflow-v24';
 const ASSETS = [
   './', 'index.html', 'manifest.json', 'fonts/geist.woff2', 'fonts/geist-mono.woff2', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-256.png', 'icons/mark-glyph.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'css/core.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/bodymap.css', 'css/update.css', 'css/plan-next.css', 'css/plan-balance.css', 'css/ranks.css',
+  'css/core.css', 'css/home.css', 'css/plan.css', 'css/workout.css', 'css/progress.css', 'css/settings.css', 'css/onboarding.css', 'css/bodymap.css', 'css/update.css', 'css/plan-next.css', 'css/plan-balance.css', 'css/ranks.css', 'css/session-edit.css',
   'js/icons.js', 'js/store.js', 'js/exercises.js', 'js/app.js', 'js/theme.js', 'js/charts.js', 'js/rest-timer.js',
   'js/native.js', 'js/alarms.js', 'js/exercise-picker.js', 'js/demo.js', 'js/widgets.js', 'js/bodymap.js', 'js/update.js',
-  'js/plan-next.js', 'js/plan-balance.js', 'js/views/home.js', 'js/views/plan.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js', 'js/views/onboarding.js', 'js/ranks.js', 'js/views/ranks.js'
+  'js/plan-next.js', 'js/plan-balance.js', 'js/views/home.js', 'js/views/plan.js', 'js/views/workout.js', 'js/views/progress.js', 'js/views/settings.js', 'js/views/onboarding.js', 'js/ranks.js', 'js/views/ranks.js', 'js/session-edit.js'
 ];
 
 self.addEventListener('install', e => {
