@@ -44,8 +44,10 @@ import java.util.Locale;
  * - Notifica fissa "live" (5.3): conto alla rovescia (un Chronometer che il sistema aggiorna da solo: niente servizio),
  *   anello / barra di avanzamento nell'accento dell'app (ridisegnati ogni 1-3 s finche' il processo e' vivo) e i
  *   pulsanti a pillola "−15 s", "+15 s", "Salta" dentro la vista (gestiti da RestReceiver).
- * - Allarme alla fine (AlarmManager, esatto se consentito): vibra anche a schermo spento e, se l'app non e' in primo
- *   piano, mostra "Recupero finito".
+ * - Allarme alla fine (AlarmManager, esatto se consentito): vibra anche a schermo spento e passa al "recupero extra" (5.3.2):
+ *   la notifica resta e conta in avanti dalla fine ("Recupero finito · +00:12", Chronometer non a rovescia) con
+ *   "Torna all'allenamento" e "Chiudi". Ad app non in primo piano e' l'avviso con suono; in primo piano e' silenziosa.
+ *   Finisce quando l'app ferma o sostituisce il recupero (serie fatta, Salta, fine allenamento) o dopo OVER_MAX.
  * - Lo stato e' salvato (SharedPreferences): l'app web lo rilegge con restGet() quando torna in primo piano.
  */
 public final class RestTimer {
@@ -66,6 +68,8 @@ public final class RestTimer {
 
   private static final int RC_END = 7310, RC_OPEN_LIVE = 7320, RC_SUB = 7321, RC_ADD = 7322, RC_SKIP = 7323, RC_OPEN_DONE = 7330;
   private static final long STEP_MS = 15000L;
+  /** Recupero extra oltre questo tempo: dimenticato, si chiude da solo (come in js/rest-timer.js). */
+  static final long OVER_MAX = 15 * 60000L;
   /** Vibrazione di fine recupero: [pausa, vibra, pausa, vibra, ...] ms */
   static final long[] END_PATTERN = {0, 400, 150, 400, 150, 600};
   static final int DEFAULT_COLOR = 0xFF0A84FF;
@@ -78,6 +82,7 @@ public final class RestTimer {
 
   static final class State {
     boolean active;
+    boolean over;      // fine gia' passata: recupero extra (avviso gia' dato)
     long end;          // epoch ms
     int total;         // s
     String label = "", next = "";
@@ -94,6 +99,7 @@ public final class RestTimer {
     Context ctx = c.getApplicationContext();
     State s = new State();
     s.active = true;
+    s.over = false;
     s.end = end;
     s.total = Math.max(total, 1);
     s.label = label == null ? "" : label.trim();
@@ -106,7 +112,7 @@ public final class RestTimer {
     save(ctx, s);
     cancelNotification(ctx, ID_DONE);
     if (end <= System.currentTimeMillis()) {
-      finish(ctx, s, true);
+      endReached(ctx, s, true);
       return;
     }
     schedule(ctx, s);
@@ -122,16 +128,21 @@ public final class RestTimer {
     cancelNotification(ctx, ID_DONE);
   }
 
-  /** Stato salvato. Se il recupero e' gia' finito (allarme in ritardo o perso) lo chiude qui. */
+  /**
+   * Stato salvato. Se il recupero e' gia' finito (allarme in ritardo o perso) passa qui al recupero extra;
+   * oltre OVER_MAX lo chiude in silenzio.
+   */
   static synchronized State get(Context c) {
     Context ctx = c.getApplicationContext();
     State s = load(ctx);
     if (s.active) {
       long late = System.currentTimeMillis() - s.end;
-      if (late >= 0) {
-        // appena finito: avvisa come farebbe l'allarme; finito da molto (riavvio, app chiusa): chiude in silenzio
-        finish(ctx, s, late < 60000L);
+      if (late >= OVER_MAX) {
+        stop(ctx);
         s.active = false;
+      } else if (late >= 0 && !s.over) {
+        // appena finito: avvisa come farebbe l'allarme; finito da piu' di un minuto: recupero extra senza avviso
+        endReached(ctx, s, late < 60000L);
       }
     }
     return s;
@@ -144,21 +155,33 @@ public final class RestTimer {
     if (!s.active) {
       cancelTick();
       cancelNotification(ctx, ID_LIVE);
+      cancelNotification(ctx, ID_DONE);
       return;
     }
     long now = System.currentTimeMillis();
     if (ACTION_SKIP.equals(action)) {
+      // Salta (conto alla rovescia) o Chiudi (recupero extra)
       clear(ctx);
       cancelEnd(ctx);
       cancelNotification(ctx, ID_LIVE);
+      cancelNotification(ctx, ID_DONE);
       GymNativePlugin.emit("restAction", actionJson("skip", s));
       return;
     }
     String name;
     if (ACTION_ADD.equals(action)) {
-      s.end = Math.max(s.end, now) + STEP_MS;
+      if (s.over) {
+        // recupero extra: +15 s = nuovo conto alla rovescia di 15 s da adesso (con il suo avviso a 0)
+        s.over = false;
+        s.end = now + STEP_MS;
+        s.total = (int) (STEP_MS / 1000L);
+        cancelNotification(ctx, ID_DONE);
+      } else {
+        s.end = Math.max(s.end, now) + STEP_MS;
+      }
       name = "add";
     } else if (ACTION_SUB.equals(action)) {
+      if (s.over) return;            // nel recupero extra −15 s non c'e'
       s.end = s.end - STEP_MS;
       name = "sub";
     } else {
@@ -168,7 +191,7 @@ public final class RestTimer {
       // tolti piu' secondi di quelli che restavano: il recupero finisce adesso, come allo scadere
       s.end = now;
       GymNativePlugin.emit("restAction", actionJson(name, s));
-      finish(ctx, s, true);
+      endReached(ctx, s, true);
       return;
     }
     int remaining = (int) Math.ceil((s.end - now) / 1000.0);
@@ -183,18 +206,24 @@ public final class RestTimer {
   static synchronized void onEnd(Context c) {
     Context ctx = c.getApplicationContext();
     State s = load(ctx);
-    if (!s.active) return;
+    if (!s.active || s.over) return;
     if (s.end - System.currentTimeMillis() > 1000L) {
       // arrivato prima del tempo (es. +15 s appena premuto): riprogramma
       schedule(ctx, s);
       return;
     }
-    finish(ctx, s, true);
+    endReached(ctx, s, true);
   }
 
-  /** L'app torna in primo piano: l'avviso "Recupero finito" non serve piu'. */
-  static void onAppForeground(Context c) {
-    cancelNotification(c.getApplicationContext(), ID_DONE);
+  /**
+   * L'app torna in primo piano: l'avviso con suono non serve piu'. Se si e' nel recupero extra resta la notifica
+   * silenziosa che conta in avanti (serve se si esce di nuovo dall'app).
+   */
+  static synchronized void onAppForeground(Context c) {
+    Context ctx = c.getApplicationContext();
+    cancelNotification(ctx, ID_DONE);
+    State s = load(ctx);
+    if (s.active && s.over && System.currentTimeMillis() - s.end < OVER_MAX) postOver(ctx, s, false);
   }
 
   /** Vibra con uno schema [pausa, vibra, pausa, ...] ms (ampiezza predefinita). null o tutto zero = ferma. */
@@ -237,14 +266,17 @@ public final class RestTimer {
 
   // ------------------------------------------------------------------ fine del recupero
 
-  private static void finish(Context ctx, State s, boolean alert) {
-    clear(ctx);
+  /**
+   * Fine del conto alla rovescia: il recupero resta attivo come "recupero extra". alert = vibra (una volta sola) e,
+   * ad app non in primo piano, avviso con suono; altrimenti la notifica che conta in avanti e' silenziosa.
+   */
+  private static void endReached(Context ctx, State s, boolean alert) {
+    s.active = true;
+    s.over = true;
+    save(ctx, s);
     cancelEnd(ctx);
-    cancelNotification(ctx, ID_LIVE);
-    if (alert) {
-      if (s.vibrate) vibrate(ctx, END_PATTERN, true);
-      if (!MainActivity.inForeground) postDone(ctx, s);
-    }
+    if (alert && s.vibrate) vibrate(ctx, END_PATTERN, true);
+    postOver(ctx, s, alert && !MainActivity.inForeground);
     GymNativePlugin.emit("restDone", new JSObject());
   }
 
@@ -322,7 +354,7 @@ public final class RestTimer {
 
   private static synchronized void tick(Context ctx) {
     State s = load(ctx);
-    if (!s.active || s.end <= System.currentTimeMillis()) return;
+    if (!s.active || s.over || s.end <= System.currentTimeMillis()) return;
     postLive(ctx, s);
   }
 
@@ -603,54 +635,89 @@ public final class RestTimer {
     return b.build();
   }
 
-  private static void postDone(Context ctx, State s) {
+  /** Recupero extra: loud = avviso "Recupero finito" con suono (ID_DONE, app non in primo piano); altrimenti silenziosa (ID_LIVE). */
+  private static void postOver(Context ctx, State s, boolean loud) {
     try {
       ensureChannels(ctx);
-      PendingIntent open = openWorkout(ctx, RC_OPEN_DONE);
-      String what = isPause(s) ? "Poi: " + nextExercise(s) : join(s.label, setText(s));
-      NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, s.sound ? CH_DONE : CH_DONE_SILENT)
-          .setSmallIcon(R.drawable.ic_stat_timer)
-          .setColor(s.color)
-          .setContentTitle("Recupero finito")
-          .setContentText("Via! " + (what.isEmpty() ? (s.next.isEmpty() ? "Prossima serie" : s.next) : what))
-          .setPriority(NotificationCompat.PRIORITY_HIGH)
-          .setCategory(NotificationCompat.CATEGORY_ALARM)
-          .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-          .setAutoCancel(true)
-          .setTimeoutAfter(60000L)
-          .setWhen(System.currentTimeMillis())
-          .setShowWhen(true)
-          .setContentIntent(open);
-      if (Build.VERSION.SDK_INT >= 24) {
-        RemoteViews small = new RemoteViews(ctx.getPackageName(), R.layout.notif_rest_small);
-        small.setTextViewText(R.id.rest_s_title, "Recupero finito");
-        small.setTextViewText(R.id.rest_s_sub, join("Tocca per tornare", isPause(s) ? "Poi: " + nextExercise(s) : setText(s)));
-        small.setViewVisibility(R.id.rest_s_chrono, View.GONE);
-        small.setImageViewBitmap(R.id.rest_s_ring, ringBitmap(ctx, s.color, 1f, true, 30));
-
-        RemoteViews big = new RemoteViews(ctx.getPackageName(), R.layout.notif_rest_done_big);
-        big.setImageViewBitmap(R.id.rest_d_icon, ringBitmap(ctx, s.color, 1f, true, 40));
-        // "Panca piana · prossima: serie 3 di 4" oppure "Poi: Squat · 4 serie"
-        String next = isPause(s)
-            ? join("Poi: " + nextExercise(s), s.sets > 0 ? s.sets + " serie" : "")
-            : join(s.label, s.sets > 0 ? "prossima: serie " + s.set + " di " + s.sets : s.next);
-        big.setTextViewText(R.id.rest_d_next, next);
-        big.setViewVisibility(R.id.rest_d_next, next.isEmpty() ? View.GONE : View.VISIBLE);
-        big.setOnClickPendingIntent(R.id.rest_d_open, open);
-        accentPill(big, R.id.rest_d_open_bg, R.id.rest_d_open_txt, s.color);
-
-        b.setStyle(new NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(small)
-            .setCustomBigContentView(big);
+      Notification n = buildOver(ctx, s, loud);
+      cancelTick();
+      if (loud) {
+        cancelNotification(ctx, ID_LIVE);
+        notify(ctx, ID_DONE, n);
+      } else {
+        cancelNotification(ctx, ID_DONE);
+        notify(ctx, ID_LIVE, n);
       }
-      if (Build.VERSION.SDK_INT < 26) {
-        if (s.sound) b.setDefaults(NotificationCompat.DEFAULT_SOUND);
-        else b.setSound(null);
-      }
-      notify(ctx, ID_DONE, b.build());
     } catch (Throwable t) {
-      Log.e(TAG, "notifica fine recupero: " + t);
+      Log.e(TAG, "notifica recupero extra: " + t);
     }
+  }
+
+  static Notification buildOver(Context ctx, State s, boolean loud) {
+    long now = System.currentTimeMillis();
+    PendingIntent open = openWorkout(ctx, loud ? RC_OPEN_DONE : RC_OPEN_LIVE);
+    PendingIntent close = broadcast(ctx, ACTION_SKIP, RC_SKIP);
+    String what = isPause(s) ? "Poi: " + nextExercise(s) : join(s.label, setText(s));
+    NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, loud ? (s.sound ? CH_DONE : CH_DONE_SILENT) : CH_LIVE)
+        .setSmallIcon(R.drawable.ic_stat_timer)
+        .setColor(s.color)
+        .setContentTitle("Recupero finito")
+        .setContentText("Recupero extra · " + (what.isEmpty() ? (s.next.isEmpty() ? "Prossima serie" : s.next) : what))
+        .setPriority(loud ? NotificationCompat.PRIORITY_HIGH : NotificationCompat.PRIORITY_DEFAULT)
+        .setCategory(loud ? NotificationCompat.CATEGORY_ALARM : NotificationCompat.CATEGORY_STOPWATCH)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setAutoCancel(false)
+        .setLocalOnly(false)
+        // tempo extra dimenticato: sparisce da sola dopo OVER_MAX dalla fine
+        .setTimeoutAfter(Math.max(1000L, s.end + OVER_MAX - now))
+        .setWhen(s.end)
+        .setContentIntent(open);
+    if (!loud) b.setSound(null).setVibrate(null);
+    NotificationCompat.WearableExtender wear = new NotificationCompat.WearableExtender()
+        .addAction(new NotificationCompat.Action(0, "Chiudi", close));
+    if (Build.VERSION.SDK_INT >= 24) {
+      // conta in avanti dalla fine (base nel passato, non a rovescia): +00:12, +00:13...
+      long base = SystemClock.elapsedRealtime() - Math.max(0L, now - s.end);
+
+      RemoteViews small = new RemoteViews(ctx.getPackageName(), R.layout.notif_rest_small);
+      small.setTextViewText(R.id.rest_s_title, "Recupero finito");
+      small.setTextViewText(R.id.rest_s_sub, join("Tocca per tornare", isPause(s) ? "Poi: " + nextExercise(s) : setText(s)));
+      small.setChronometer(R.id.rest_s_chrono, base, "+%s", true);
+      small.setChronometerCountDown(R.id.rest_s_chrono, false);
+      small.setImageViewBitmap(R.id.rest_s_ring, ringBitmap(ctx, s.color, 1f, true, 30));
+
+      RemoteViews big = new RemoteViews(ctx.getPackageName(), R.layout.notif_rest_done_big);
+      big.setImageViewBitmap(R.id.rest_d_icon, ringBitmap(ctx, s.color, 1f, true, 40));
+      big.setChronometer(R.id.rest_d_title, base, "Recupero finito · +%s", true);
+      big.setChronometerCountDown(R.id.rest_d_title, false);
+      // "Panca piana · prossima: serie 3 di 4" oppure "Poi: Squat · 4 serie"
+      String next = isPause(s)
+          ? join("Poi: " + nextExercise(s), s.sets > 0 ? s.sets + " serie" : "")
+          : join(s.label, s.sets > 0 ? "prossima: serie " + s.set + " di " + s.sets : s.next);
+      big.setTextViewText(R.id.rest_d_next, next);
+      big.setViewVisibility(R.id.rest_d_next, next.isEmpty() ? View.GONE : View.VISIBLE);
+      big.setOnClickPendingIntent(R.id.rest_d_open, open);
+      big.setOnClickPendingIntent(R.id.rest_d_close, close);
+      accentPill(big, R.id.rest_d_open_bg, R.id.rest_d_open_txt, s.color);
+
+      b.setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+          .setCustomContentView(small)
+          .setCustomBigContentView(big)
+          .setShowWhen(false)
+          .extend(wear);
+    } else {
+      // Android 5-6: cronometro di sistema nell'intestazione, che conta dalla fine
+      b.setShowWhen(true)
+          .setUsesChronometer(true)
+          .addAction(0, "Chiudi", close);
+    }
+    if (loud && Build.VERSION.SDK_INT < 26) {
+      if (s.sound) b.setDefaults(NotificationCompat.DEFAULT_SOUND);
+      else b.setSound(null);
+    }
+    return b.build();
   }
 
   private static String clockShort(long ms) {
@@ -675,6 +742,7 @@ public final class RestTimer {
     SharedPreferences p = prefs(ctx);
     State s = new State();
     s.active = p.getBoolean("active", false);
+    s.over = p.getBoolean("over", false);
     s.end = p.getLong("end", 0L);
     s.total = p.getInt("total", 0);
     s.label = p.getString("label", "");
@@ -691,6 +759,7 @@ public final class RestTimer {
     // commit (sincrono): il processo puo' chiudersi subito dopo un receiver
     prefs(ctx).edit()
         .putBoolean("active", s.active)
+        .putBoolean("over", s.over)
         .putLong("end", s.end)
         .putInt("total", s.total)
         .putString("label", s.label)
@@ -704,6 +773,6 @@ public final class RestTimer {
   }
 
   private static void clear(Context ctx) {
-    prefs(ctx).edit().putBoolean("active", false).commit();
+    prefs(ctx).edit().putBoolean("active", false).putBoolean("over", false).commit();
   }
 }

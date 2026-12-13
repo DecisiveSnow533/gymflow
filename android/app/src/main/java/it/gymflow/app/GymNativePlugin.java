@@ -115,12 +115,13 @@ public class GymNativePlugin extends Plugin {
     call.resolve(new JSObject());
   }
 
-  /** restGet() -> { active, end, total, label, next, set, sets } dallo stato salvato. */
+  /** restGet() -> { active, over, end, total, label, next, set, sets } dallo stato salvato (over = recupero extra, 5.3.2). */
   @PluginMethod
   public void restGet(PluginCall call) {
     RestTimer.State s = RestTimer.get(getContext());
     JSObject o = new JSObject();
     o.put("active", s.active);
+    o.put("over", s.active && s.over);
     o.put("end", s.end);
     o.put("total", s.total);
     o.put("label", s.label);

@@ -403,7 +403,8 @@
         if (!s.reps) return;
         if (s.weight) {
           const e = Store.est1RM(s.weight, s.reps);
-          if (s.weight > bw + 1e-6 || e > be + 1e-6) { res.add(s); bw = Math.max(bw, s.weight); be = Math.max(be, e); }
+          // 5.3.2: record = forza stimata che batte la migliore (Store.beats); il solo peso più alto è "Peso massimo" (nel riepilogo)
+          if (Store.beats ? Store.beats(e, be) : e > be + 1e-6) { res.add(s); bw = Math.max(bw, s.weight); be = Math.max(be, e); }
         } else if (s.reps > br) {      // corpo libero: record = più ripetizioni
           res.add(s); br = s.reps;
         }
@@ -882,13 +883,14 @@
       const late = Math.max(0, Math.round(o.late || 0));
       if (window.RestTimer) {
         // recupero dalle impostazioni (letto adesso: se lo cambi a metà allenamento vale subito); 0 = nessun timer
-        if (!last) { const rest = restSets() - late; if (rest > 2) RestTimer.start(rest, { label: ex.name }); }
+        // (5.3.2) senza un nuovo recupero si chiude quello in corso: il recupero extra finisce con la serie fatta
+        if (!last) { const rest = restSets() - late; if (rest > 2) RestTimer.start(rest, { label: ex.name }); else RestTimer.stop(); }
         else {
           // ultima serie dell'esercizio: pausa "tra gli esercizi" prima del prossimo ancora da fare
           const es = act().entries, at = es.indexOf(entry);
           const nx = es.slice(at + 1).concat(es.slice(0, at)).find(e => e.sets.some(s => !s.done));
           const pause = restExercise() - late;
-          if (nx && pause > 2) RestTimer.start(pause, { label: 'Poi: ' + Store.exercise(nx.exId).name });
+          if (nx && pause > 2) RestTimer.start(pause, { label: 'Poi: ' + Store.exercise(nx.exId).name }); else RestTimer.stop();
         }
       }
       // tutto fatto: compare la barra in basso con "Termina" (niente avviso sopra al pulsante)
@@ -1070,14 +1072,17 @@
     const TM_R = 92, TM_C = +(2 * Math.PI * TM_R).toFixed(2);
     let timer = null, tmUi = null;   // timer = {entry, set, iv, lastSec, barEl, barAnim, ringAnim, back, done}
     const tmElapsed = run => Math.max(0, (run.acc || 0) + (run.start ? Date.now() - run.start : 0));
+    // 5.3.2: run.prep = fine del via 3-2-1 (ms); oltre l'obiettivo il timer continua in avanti (tempo extra) finché non lo fermi
+    const TM_OVER_MAX = 10 * 60000;   // tempo extra dimenticato: dopo 10 min la serie si chiude con il tempo obiettivo
+    const tmOver = run => !run.prep && tmElapsed(run) >= run.total * 1000;
     const tmNum = entry => { const r = timer && refs.get(timer.set); return r ? r.sn.textContent : ''; };
 
     function playSet(entry, set) {
       if (!alive || set.done) return;
-      if (timer) { if (timer.set === set) togglePause(); else { openPanel(); App.toast('Hai già un timer in corso'); } return; }
+      if (timer) { if (timer.set === set) { if (set.run.prep) stopSetTimer(false); else togglePause(); } else { openPanel(); App.toast('Hai già un timer in corso'); } return; }
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       if (!(set.sec > 0)) { const p = prevFor(entry, set); set.sec = p && p.sec > 0 ? p.sec : 30; }
-      set.run = { start: Date.now(), acc: 0, total: set.sec, panel: true };
+      set.run = { start: null, prep: Date.now() + 3000, acc: 0, total: set.sec, panel: true };   // prima il via 3-2-1
       Store.save('active');
       if (window.RestTimer && RestTimer.active()) RestTimer.stop();   // parte la serie: il recupero è finito
       App.haptic(12);
@@ -1095,11 +1100,12 @@
       if (!timer) return;
       const r = refs.get(timer.set); if (!r) return;
       const run = timer.set.run;
-      r.row.classList.add('timing'); r.row.classList.toggle('paused', !run.start);
+      r.row.classList.add('timing'); r.row.classList.toggle('paused', !run.start && !run.prep);
+      r.row.classList.toggle('prep', !!run.prep); r.row.classList.toggle('over', tmOver(run));
       r.rIn.readOnly = true; r.rIn.tabIndex = -1;
       if (r.play) {
-        r.play.setAttribute('aria-label', run.start ? 'Metti in pausa il timer' : 'Riprendi il timer');
-        r.play.firstChild.innerHTML = icon(run.start ? 'pause' : 'play', 14);
+        r.play.setAttribute('aria-label', run.prep ? 'Annulla il via' : run.start ? 'Metti in pausa il timer' : 'Riprendi il timer');
+        r.play.firstChild.innerHTML = icon(run.prep ? 'x' : run.start ? 'pause' : 'play', 14);
       }
       if (r.tbar && timer.barEl !== r.tbar) {
         if (timer.barAnim) timer.barAnim.cancel();
@@ -1111,6 +1117,11 @@
     function syncTimer() {
       if (!timer) return;
       const run = timer.set.run, dur = Math.max(1, run.total) * 1000, t = Math.min(dur, tmElapsed(run));
+      if (tmOver(run)) {   // tempo extra: filo e anello pieni e fermi (colore in css)
+        if (timer.barAnim) { timer.barAnim.cancel(); timer.barAnim = null; }
+        if (timer.ringAnim) { timer.ringAnim.cancel(); timer.ringAnim = null; }
+        return;
+      }
       const sync = (a, make) => {
         if (!a) { try { a = make(); } catch (e) { return null; } }
         a.currentTime = t;
@@ -1122,8 +1133,10 @@
     }
     function tmTick(first) {
       if (!timer || !alive) return;
-      const run = timer.set.run, el = tmElapsed(run), rem = run.total * 1000 - el;
-      if (rem <= 0) { completeSetTimer(-rem / 1000); return; }
+      const run = timer.set.run;
+      if (run.prep) { prepTick(run, first); return; }
+      const el = tmElapsed(run), rem = run.total * 1000 - el;
+      if (rem <= 0) { overTick(run, el, -rem); return; }
       const sec = Math.ceil(rem / 1000);
       if (sec === timer.lastSec) return;
       // ultimi 3 secondi: un piccolo tocco a ogni secondo
@@ -1138,6 +1151,46 @@
         tmUi.save.disabled = el < 1000;
       }
     }
+    /** via 3-2-1 (5.3.2): numero grande nel campo e nel pannello, un tocco leggero a ogni secondo; a 0 parte il timer vero */
+    function prepTick(run, first) {
+      const left = run.prep - Date.now();
+      if (left <= 0) {
+        run.start = run.prep; delete run.prep;   // parte esattamente alla fine del via, anche se il tick arriva dopo
+        Store.save('active'); App.haptic(16);
+        paintTimerRow(); paintPanel(); syncTimer(); tmTick(true);
+        return;
+      }
+      const n = Math.ceil(left / 1000), changed = n !== timer.lastPrep;
+      if (!changed && !first) return;
+      if (changed && timer.lastPrep != null) App.haptic(10);
+      timer.lastPrep = n;
+      const pop = e => { if (changed && e && e.animate && !reduceMotion()) try { e.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' }); } catch (er) { } };
+      const r = refs.get(timer.set);
+      if (r) { r.rIn.value = String(n); pop(r.rIn); }
+      if (tmUi && tmUi.open) { tmUi.time.textContent = String(n); tmUi.sub.textContent = 'Preparati'; pop(tmUi.time); }
+    }
+    /** oltre l'obiettivo (5.3.2): vibra una volta all'obiettivo, poi conta in avanti (+0:05); Salva registra il tempo vero */
+    function overTick(run, el, overMs) {
+      if (!timer.over) {
+        timer.over = true;
+        const rr = refs.get(timer.set); if (rr) rr.row.classList.add('over');
+        if (tmUi) tmUi.root.classList.add('over');
+        syncTimer();
+        if (!run.hit) { run.hit = true; Store.save('active'); App.haptic([90, 60, 90, 60, 220]); }
+      }
+      if (overMs > TM_OVER_MAX) { completeSetTimer(overMs / 1000); return; }
+      const o = Math.floor(overMs / 1000);
+      if (-2 - o === timer.lastSec) return;
+      timer.lastSec = -2 - o;   // chiave negativa: non si confonde con i secondi del conto alla rovescia
+      const txt = '+' + mmss(o), r = refs.get(timer.set);
+      if (r) r.rIn.value = txt;
+      if (tmUi && tmUi.open) {
+        tmUi.time.textContent = txt;
+        tmUi.sub.textContent = run.start ? 'Obiettivo raggiunto' : 'In pausa';
+        tmUi.save.lastChild.textContent = 'Salva ' + mmss(Math.floor(el / 1000));
+        tmUi.save.disabled = false;
+      }
+    }
     function togglePause() {
       if (!timer) return;
       const run = timer.set.run;
@@ -1149,7 +1202,7 @@
     function stopSetTimer(save) {
       if (!timer) return;
       const { entry, set } = timer, sec = Math.floor(tmElapsed(set.run) / 1000);
-      releaseTimer();
+      releaseTimer(save && sec >= 1 && !!(tmUi && tmUi.open));   // salvato dal pannello: "Fatto!" un attimo
       if (save && sec >= 1) { set.sec = sec; syncInputs(set); toggleDone(entry, set, { fromTimer: true }); App.haptic([20, 40, 20]); }
       else { syncInputs(set); App.haptic(8); }
     }
@@ -1171,12 +1224,12 @@
       delete t.set.run; Store.save('active');
       const r = refs.get(t.set);
       if (r) {
-        r.row.classList.remove('timing', 'paused');
+        r.row.classList.remove('timing', 'paused', 'prep', 'over');
         r.rIn.readOnly = false; r.rIn.removeAttribute('tabindex');
         if (r.play) { r.play.setAttribute('aria-label', 'Avvia il timer della serie'); r.play.firstChild.innerHTML = icon('play', 14); }
       }
       if (keepPanel && tmUi && tmUi.open) {
-        tmUi.root.classList.add('finished');
+        tmUi.root.classList.remove('over', 'prep', 'paused'); tmUi.root.classList.add('finished');
         tmUi.time.textContent = 'Fatto!'; tmUi.sub.textContent = 'Serie completata';
         tmUi.fg.style.strokeDashoffset = '0';
         setTimeout(() => closePanel(), 900);
@@ -1212,7 +1265,8 @@
       tmUi.pause.firstChild.innerHTML = icon(run.start ? 'pause' : 'play', 18);
       tmUi.pause.lastChild.textContent = run.start ? 'Pausa' : 'Riprendi';
       tmUi.pause.setAttribute('aria-label', run.start ? 'Pausa' : 'Riprendi');
-      tmUi.root.classList.toggle('paused', !run.start);
+      tmUi.root.classList.toggle('paused', !run.start && !run.prep);
+      tmUi.root.classList.toggle('prep', !!run.prep); tmUi.root.classList.toggle('over', tmOver(run));
     }
     function openPanel() {
       if (!timer) return;
@@ -1623,6 +1677,9 @@
     }
 
     const workTxt = w => w.t ? fmt.time(w.v) : w.bw ? w.v + ' rip.' : fmt.num(wDisp(w.v), 0) + ' ' + unit();
+    // 5.3.2: badge leggeri "Peso massimo" / "Più ripetizioni" (non sono record; markup in progress.js)
+    const marks = Store.sessionMarks ? Store.sessionMarks(s) : {};
+    const markTags = id => window.GFProgress && GFProgress.markTags ? GFProgress.markTags(marks[id]) : null;
     const setTxt = s => setLabel(s, false);
     if (cmp.length) {
       // riga riassuntiva: quanti esercizi sono migliorati / uguali / peggiorati
@@ -1656,10 +1713,12 @@
             h('span', { class: 'wk-sq', html: App.exIcon(ex, 20) }),
             h('span', { class: 'wk-exrow-main' },
               h('span', { class: 'wk-exrow-name' }, ex.name, c.pr ? h('span', { class: 'wk-exrow-medal', title: 'Nuovo record', 'aria-label': 'Nuovo record' }, ic('medal', 14)) : null),
-              h('span', { class: 'wk-exrow-sub' }, normal.length + ' serie · ' + workTxt(c.work))),
+              h('span', { class: 'wk-exrow-sub' }, normal.length + ' serie · ' + workTxt(c.work), markTags(c.exId))),
             chip),
           h('div', { class: 'wk-setchips' }, c.sets.map(s => h('span', { class: 'wk-setchip num' + (s.type === 'warmup' ? ' warm' : '') }, (s.type === 'warmup' ? 'R · ' : '') + setTxt(s)))),
-          foot.length ? h('div', { class: 'wk-exrow-foot' }, foot) : null);
+          foot.length ? h('div', { class: 'wk-exrow-foot' }, foot) : null,
+          // 5.3.2: la nota scritta durante l'allenamento su questo esercizio
+          (() => { const en = (s.entries || []).find(e => e.exId === c.exId && e.note && String(e.note).trim()); return en ? h('div', { class: 'prog-notes wk-exrow-note' }, ic('notes', 13), h('span', { class: 'prog-notes-t' }, String(en.note).trim())) : null; })());
         rowEls.push([c.exId, row]); return row;
       })));
       // sagoma del corpo, fronte e retro: muscoli che hanno lavorato di più, di meno o per niente

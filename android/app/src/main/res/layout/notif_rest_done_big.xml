@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notifica "Recupero finito", vista aperta (~120dp).
-       (✓)  Recupero finito
+<!-- Notifica "Recupero finito" = recupero extra (5.3.2), vista aperta (~120dp).
+       (✓)  Recupero finito · +00:12             (Chronometer che conta in avanti dalla fine)
             Via! Tocca per tornare all'allenamento
        Panca piana · prossima: serie 3 di 4
-       (        Torna all'allenamento        )     (pillola piena nell'accento)
+       (   Torna all'allenamento   ) ( Chiudi )  (pillola piena nell'accento + pillola neutra)
      Il cerchio con la spunta e' un'immagine disegnata dal codice con l'accento dell'app. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -31,13 +31,13 @@
             android:layout_weight="1"
             android:orientation="vertical">
 
-            <TextView
+            <Chronometer
                 android:id="@+id/rest_d_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
                 android:singleLine="true"
-                android:text="Recupero finito"
                 android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
                 android:textSize="18sp" />
 
@@ -62,11 +62,17 @@
         android:singleLine="true"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Line2" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
     <FrameLayout
         android:id="@+id/rest_d_open"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="40dp"
-        android:layout_marginTop="12dp"
+        android:layout_weight="2"
         android:contentDescription="Torna all'allenamento"
         android:foreground="@drawable/notif_pill_ripple">
 
@@ -90,4 +96,26 @@
             android:textColor="#FFFFFFFF"
             android:textSize="14sp" />
     </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/rest_d_close"
+        android:layout_width="0dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/notif_pill_tonal"
+        android:contentDescription="Chiudi il recupero">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:singleLine="true"
+            android:text="Chiudi"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
+            android:textSize="14sp" />
+    </FrameLayout>
+    </LinearLayout>
 </LinearLayout>

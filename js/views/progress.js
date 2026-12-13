@@ -49,6 +49,27 @@
   const ic = (n, s) => h('span', { class: 'prog-i', 'aria-hidden': 'true', html: App.icon(n, s || 20) });
   /** etichetta "Record": accento tenue, trofeo lineare */
   const tag = label => h('span', { class: 'badge accent prog-tag' }, ic('trophy', 12), label);
+  /** 5.3.2: badge leggeri che NON sono record: "Peso massimo" (peso principale mai sollevato prima, anche per 1 ripetizione) e
+      "Più ripetizioni" (più ripetizioni di ogni serie precedente fatta con lo stesso peso o di più; nascosto se è già un record).
+      m = {pr, heavy, reps} da Store.sessionMarks / Store.exerciseMarks. Usato anche dal riepilogo (workout.js). */
+  function markTags(m) {
+    if (!m) return null;
+    const out = [];
+    if (m.heavy) out.push(h('span', { class: 'prog-mark' }, ic('arrow-up', 11), 'Peso massimo'));
+    if (m.reps && !m.pr) out.push(h('span', { class: 'prog-mark' }, ic('repeat', 11), 'Più ripetizioni'));
+    return out.length ? out : null;
+  }
+  /** 5.3.2: note scritte in allenamento (nota dell'allenamento + note degli esercizi), in una riga discreta (max 2 righe) */
+  function noteLine(txt) {
+    txt = String(txt || '').replace(/\s+/g, ' ').trim();
+    return txt ? h('div', { class: 'prog-notes' }, ic('notes', 13), h('span', { class: 'prog-notes-t' }, txt)) : null;
+  }
+  function sessionNotes(s) {
+    const out = [];
+    if (s.note && String(s.note).trim()) out.push(String(s.note).trim());
+    (s.entries || []).forEach(e => { if (e && e.note && String(e.note).trim()) out.push(Store.exercise(e.exId).name + ': ' + String(e.note).trim()); });
+    return out.join(' · ');
+  }
   /** sezione: .section-head (titolo + extra a destra) e contenuto. Entra scorrendo (.rv). */
   function sect(title, extra, ...kids) {
     return h('section', { class: 'prog-sect rv' },
@@ -122,7 +143,8 @@
           sessionIcon(s, 15),
           h('span', { class: 'prog-name' }, s.name || 'Allenamento'),
           pr ? tag('Record') : null),
-        h('div', { class: 'li-sub prog-srow-sub' }, `${fmt.dur(s.durationSec || 0)} · ${n} serie`)),
+        h('div', { class: 'li-sub prog-srow-sub' }, `${fmt.dur(s.durationSec || 0)} · ${n} serie`),
+        noteLine(sessionNotes(s))),
       h('div', { class: 'li-trailing' }, h('span', { class: 'prog-val' }, vol(sessionVol(s))), h('span', { class: 'li-chev', html: App.icon('chevron-right', 18) })));
     return tappable(row, () => (onTap || sessionSheet)(s));
   }
@@ -142,7 +164,7 @@
         window.GF_DEMO ? h('button', { class: 'btn ghost', type: 'button', onClick: () => { GF_DEMO.load(); App.toast('Dati di esempio caricati'); } }, 'Prova con dati di esempio') : null));
   }
 
-  window.GFProgress = { sessionSheet, sessionRow, relDate, vol, W, WU, emptyState };
+  window.GFProgress = { sessionSheet, sessionRow, relDate, vol, W, WU, emptyState, markTags };
 
   /** selettore a capsula di vetro DENTRO la Spotlight (pollice bianco che scivola). items: [[chiave, etichetta]] */
   function spotSeg(items, cls, label, onPick) {
@@ -297,7 +319,7 @@
     count: { tab: 'Allenamenti', long: 'Allenamenti', icon: 'calendar-check', render: v => Math.round(v) + `<small>${Math.round(v) === 1 ? 'allenamento' : 'allenamenti'}</small>` },
     time: { tab: 'Tempo', long: 'Tempo in palestra', icon: 'clock', render: timeRender }
   };
-  let lastPeriod = '1M', lastMetric = 'load', lastExMetric = 'e1';
+  let lastPeriod = '1M', lastMetric = 'load', lastExMetric = 'w';   // 5.3.2: nel dettaglio esercizio prima il peso, poi la forza stimata
   const TABS = [['overview', 'Panoramica'], ['exercises', 'Esercizi'], ['history', 'Storico']];
 
   /** finestra a ritroso da oggi, divisa in n bucket da b giorni; totali anche del periodo precedente (stessa lunghezza) */
@@ -781,10 +803,10 @@
       : useReps
       ? { reps: { tab: 'Ripetizioni massime', get: c => c.maxR, render: v => Math.round(v) + '<small>rip.</small>' } }
       : {
-        e1: { tab: 'Forza stimata', short: 'Forza', get: c => Store.toDisplay(c.e1), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` },
-        w: { tab: 'Carico massimo', short: 'Carico', get: c => Store.toDisplay(c.maxW), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` }
+        w: { tab: 'Peso massimo', short: 'Peso', get: c => Store.toDisplay(c.maxW), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` },
+        e1: { tab: 'Forza stimata', short: 'Forza stimata', get: c => Store.toDisplay(c.e1), render: v => (v >= 100000 ? num(v / 1000, 1) + 'k' : num(v, 1)) + `<small>${unit}</small>` }
       };
-    let key = useTime ? 'sec' : useReps ? 'reps' : (SER[lastExMetric] ? lastExMetric : 'e1');
+    let key = useTime ? 'sec' : useReps ? 'reps' : (SER[lastExMetric] ? lastExMetric : 'w');
 
     // Spotlight dell'esercizio (stessa composizione della Panoramica)
     const labEl = h('span', { class: 'prog-spot-lab' });
@@ -823,7 +845,7 @@
       if (t.type === 'warmup') return;
       const e1 = Store.est1RM(t.weight, t.reps), v = Store.setVolume(t);   // con i drop set (5.3)
       if (!bestW || t.weight > bestW.val) bestW = { val: t.weight || 0, date: x.date, reps: t.reps };
-      if (!bestE || e1 > bestE.val) bestE = { val: e1, date: x.date };
+      if (!bestE || e1 > bestE.val) bestE = { val: e1, date: x.date, w: t.weight || 0, reps: t.reps };
       if (!bestV || v > bestV.val) bestV = { val: v, date: x.date, w: t.weight, reps: t.reps, drops: (Store.setDrops ? Store.setDrops(t) : []) };
     }));
     const dshort = d => fmt.date(d, new Date(d).getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
@@ -832,15 +854,18 @@
     if (!useReps && bestW) {
       box.append(sect('Migliori serie', null,
         h('div', { class: 'grid-3 prog-recgrid' },
-          rec('trophy', 'Più pesante', WUc(bestW.val), `× ${bestW.reps} · ${dshort(bestW.date)}`, true),
-          rec('bolt', 'Forza stimata', num(Store.toDisplay(bestE.val), 1) + ' ' + unit, dshort(bestE.date)),
+          rec('arrow-up', 'Peso massimo', WUc(bestW.val), `× ${bestW.reps} · ${dshort(bestW.date)}`),
+          // 5.3.2: il record è la forza stimata (conta anche le ripetizioni); sotto la serie che l'ha fatto
+          rec('trophy', 'Record', num(Store.toDisplay(bestE.val), 1) + ' ' + unit, `${W(bestE.w)} × ${bestE.reps} · ${dshort(bestE.date)}`, true),
           rec('target', 'Serie top', `${Store.toDisplay(bestV.w) >= 100000 ? num(Store.toDisplay(bestV.w) / 1000, 1) + 'k' : W(bestV.w)} × ${bestV.reps}` + (bestV.drops || []).map(d => ` + ${W(d.weight)} × ${d.reps}`).join(''), `${WUc(bestV.val)} · ${dshort(bestV.date)}`))));
     }
 
     // ultime volte
+    const marks = Store.exerciseMarks ? Store.exerciseMarks(exId) : {};   // 5.3.2: "Peso massimo" / "Più ripetizioni"
     box.append(sect('Ultime volte', null, h('div', { class: 'list prog-hist' }, hist.slice(0, 8).map(x => {
       const s = sessById[x.sessionId];
       const pr = s && (s.prs || []).includes(exId);
+      const notes = s ? s.entries.filter(e => e.exId === exId && e.note && String(e.note).trim()).map(e => String(e.note).trim()).join(' · ') : '';
       const d = new Date(x.date);
       const row = h('div', { class: 'list-item prog-hrow' },
         h('div', { class: 'prog-dblock', 'aria-hidden': 'true' },
@@ -848,7 +873,8 @@
           h('span', { class: 'prog-dblock-d' }, String(d.getDate()))),
         h('div', { class: 'li-main' },
           h('div', { class: 'prog-hsub' }, s ? sessionIcon(s, 14) : null, h('span', { class: 'prog-hsub-t' }, s ? (s.name || 'Allenamento') : cap(fmt.date(d, { weekday: 'long' }))), pr ? tag('Record') : null),
-          h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-set' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}` + Store.setDrops(t).map(d => ` + ${W(d.weight || 0)}×${d.reps}`).join(''))))),
+          h('div', { class: 'prog-sets' }, x.sets.map(t => h('span', { class: 'prog-set' + (t.type === 'warmup' ? ' warm' : '') }, t.sec && !t.reps ? (t.weight ? W(t.weight) + '×' : '') + fmt.time(t.sec) : `${W(t.weight || 0)}×${t.reps}` + Store.setDrops(t).map(d => ` + ${W(d.weight || 0)}×${d.reps}`).join(''))), markTags(marks[x.sessionId])),
+          noteLine(notes)),
         s ? h('span', { class: 'li-chev', html: App.icon('chevron-right', 18) }) : null);
       if (s) tappable(row, () => sessionSheet(s));
       return row;

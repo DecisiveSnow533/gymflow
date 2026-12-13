@@ -276,31 +276,54 @@
   }
   function buildTabbar() {
     const nav = $('#tabbar'); nav.innerHTML = '';
+    nav.append(h('span', { class: 'tab-lens', 'aria-hidden': 'true' }));   // la lente (posizionata con le misure vere delle schede)
+    nav.classList.add('lens-init');
     // pulsanti (non link): su Android la pressione lunga su un link apre il menu del sistema e interrompe il trascinamento della lente
     TABS.forEach(t => nav.append(h('button', { class: 'tab', type: 'button', 'data-tab': t.id, 'aria-label': t.label, title: t.label, onClick: () => { if (t.id !== tabOf(currentName) || location.hash !== '#/' + t.id) navigate(t.id); } },
       h('span', { class: 'tab-icon', html: icon(t.icon, 26) }), h('span', { class: 'tab-label' }, t.label))));
     markTabs();
     setupTabDrag(nav);
+    // la prima posizione arriva senza animazione; poi si ricalcola se la barra cambia larghezza (rotazione, finestra)
+    requestAnimationFrame(() => { placeLens(); requestAnimationFrame(() => nav.classList.remove('lens-init')); });
+    if ('ResizeObserver' in window) new ResizeObserver(() => { if (!nav.classList.contains('dragging')) placeLens(true); }).observe(nav);
+    window.addEventListener('resize', () => placeLens(true));
   }
+  /** mette la lente esattamente sotto la scheda attiva (sinistra e larghezza misurate sul bottone vero) */
+  function placeLens(instant) {
+    const nav = $('#tabbar'); if (!nav) return;
+    const idx = TABS.findIndex(t => t.id === tabOf(currentName));
+    const tab = nav.querySelectorAll('.tab')[Math.max(idx, 0)];
+    if (!tab || !tab.offsetWidth) return;
+    if (instant) nav.classList.add('lens-init');
+    nav.style.setProperty('--lw', tab.offsetWidth + 'px');
+    if (!nav.classList.contains('dragging')) nav.style.setProperty('--lx', tab.offsetLeft + 'px');
+    if (instant) requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.remove('lens-init')));
+  }
+
   /* Tieni premuto sulla capsula (o scorri di lato): la lente si ingrandisce e la trascini sulle altre schede;
      lasciando il dito si apre la scheda sotto la lente. Solo nella capsula del telefono (non nella barra laterale). */
   function setupTabDrag(nav) {
     if (!nav || nav._drag) return; nav._drag = true;
     const capsule = () => !window.matchMedia || matchMedia('(max-width: 899px), (max-height: 500px)').matches;
-    const PAD = 6, GROW = 1.1;   // GROW = scale della lente in css/core.css (.tabbar.dragging::before)
+    const PAD = 6, GROW = 1.22;  // GROW = scale orizzontale della lente in css/core.css (.tabbar.dragging .tab-lens)
     const HOLD = 180;            // ms di pressione prima che la lente si ingrandisca
     let timer = 0, down = null, drag = false, hover = -1, eatClick = false;
-    const tabs = () => $$('#tabbar .tab');
+    const tabs = () => [...nav.querySelectorAll('.tab')];
     function place(x) {
-      const r = nav.getBoundingClientRect(), w = (nav.clientWidth - PAD * 2) / TABS.length;
-      // la lente ingrandita resta tutta dentro la capsula: ai lati si ferma qualche pixel prima del bordo curvo
-      const inset = w * (GROW - 1) / 2 + 3;
-      const lx = Math.max(inset, Math.min(w * (TABS.length - 1) - inset, x - r.left - PAD - w / 2));
+      const r = nav.getBoundingClientRect(), list = tabs();
+      if (!list.length) return;
+      const lw = list[0].offsetWidth, first = list[0].offsetLeft, last = list[list.length - 1].offsetLeft;
+      // la lente ingrandita (GROW in larghezza) non supera mai i bordi della capsula
+      const ext = lw * (GROW - 1) / 2;
+      const lx = Math.max(first + ext - PAD + 2, Math.min(last - ext + PAD - 2, x - r.left - lw / 2));
       nav.style.setProperty('--lx', lx.toFixed(1) + 'px');
-      const i = Math.max(0, Math.min(TABS.length - 1, Math.round(lx / w)));
+      // scheda sotto il dito = quella col centro più vicino al centro della lente
+      const cx = lx + lw / 2;
+      let i = 0, best = Infinity;
+      list.forEach((t, k) => { const d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - cx); if (d < best) { best = d; i = k; } });
       if (i !== hover) {
         hover = i;
-        tabs().forEach((a, k) => a.classList.toggle('hover', k === i));
+        list.forEach((a, k) => a.classList.toggle('hover', k === i));
         if (drag) { try { haptic(5); } catch (e) { } }
       }
     }
@@ -322,7 +345,7 @@
       nav.classList.remove('dragging', 'grab');
       tabs().forEach(a => a.classList.remove('hover'));
       const t = TABS[hover];
-      if (!cancel && t && t.id !== tabOf(currentName)) navigate(t.id);
+      if (!cancel && t && t.id !== tabOf(currentName)) navigate(t.id); else placeLens();
       setTimeout(() => { eatClick = false; }, 450);
       return true;
     }
@@ -378,6 +401,7 @@
       }
       if (idx >= 0) lensIdx = idx;
       nav.style.setProperty('--i', Math.max(idx, 0)); nav.style.setProperty('--n', TABS.length); nav.classList.toggle('no-active', idx < 0);
+      placeLens();
     }
   }
   let lensIdx = -1, lensTimer = 0;
@@ -568,7 +592,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
-    VERSION: '5.3.1',
+    VERSION: '5.3.2',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

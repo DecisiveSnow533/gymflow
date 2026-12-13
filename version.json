@@ -1,11 +1,11 @@
 {
-  "version": "5.3.1",
+  "version": "5.3.2",
   "notes": [
-    "Barra in basso: tieni premuto e trascina la lente con il dito",
-    "Allenamento: testata in alto fluida, senza salti né spazi vuoti",
-    "Aggiungere il primo riscaldamento non fa più saltare la pagina",
-    "Grafici aperti in grande: linea o colonne come hai scelto",
-    "Puoi eliminare gli esercizi che hai creato",
-    "Animazioni più leggere e fluide su Android"
+    "Il recupero continua oltre il tempo: vedi quanto recuperi davvero",
+    "Esercizi a tempo: 3 secondi di preparazione e il tempo continua oltre l'obiettivo",
+    "Record più equilibrati: contano anche le ripetizioni, più badge Peso massimo",
+    "Le note degli esercizi si vedono nello storico e nei dettagli",
+    "Barra in basso: lente allineata e più grande mentre la trascini",
+    "Avviso di aggiornamento più piccolo, in stile iOS"
   ]
 }

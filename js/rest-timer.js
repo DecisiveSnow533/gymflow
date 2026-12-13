@@ -2,18 +2,22 @@
    Basato su timestamp di fine (Date.now) => preciso anche con tab in background.
    App Android: notifica con conto alla rovescia, pulsanti e vibrazione finale li gestisce il plugin nativo GymNative.
    Web/PWA: notifica del service worker con −15 s / +15 s / Salta quando la pagina va in background.
-   API: RestTimer.init(), start(sec,{label}), stop(), active(), beep() (+ remaining(), adjust(sec)). */
+   5.3.2: a 0 il recupero NON si ferma: avvisa una volta (vibrazione/suono/notifica) e passa al "recupero extra" (+0:12, arancio)
+   finché l'utente non completa la serie dopo, tocca Chiudi o termina l'allenamento (oltre 15 min si chiude da solo).
+   API: RestTimer.init(), start(sec,{label}), stop(), active(), beep() (+ remaining(), overtime(), adjust(sec)). */
 (function () {
   const KEY = 'gymflow.rest', TAG = 'gymflow-rest';
   const R_S = 18, C_S = 2 * Math.PI * R_S;      // anello pillola (viewBox 44, tratto 4px)
   const R_B = 92, C_B = 2 * Math.PI * R_B;      // anello grande (viewBox 200)
-  let st = null;                                 // {end,total,label}
+  const OVER_MAX = 15 * 60000;                   // recupero extra oltre questo tempo: si chiude da solo (dimenticato)
+  let st = null;                                 // {end,total,label,alerted}  alerted = avviso di fine già dato
   let root, pill, full, els = {};
-  let tickId = null, doneTimer = null, finished = false, expanded = false, audioCtx = null, lastSec = -1;
+  let tickId = null, over = false, expanded = false, audioCtx = null, lastSec = -1;
   let seq = 0, webShown = false;                 // seq: cambi locali (scarta risposte restGet vecchie)
 
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const mmss = sec => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+  const hasWorkout = () => !!(window.Store && Store.state && Store.state.active);
   const settings = () => (window.Store && Store.state && Store.state.settings) || {};
   // anello con il gradiente del marchio (accento → indaco): ogni anello ha il suo <linearGradient> (id univoco)
   const ring = (r, c, cls, pad, gid) => { const m = r + pad, n = m * 2; return `<svg class="${cls}" viewBox="0 0 ${n} ${n}" aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="rt-st-a"/><stop offset="1" class="rt-st-b"/></linearGradient></defs><circle class="rt-ring-bg" cx="${m}" cy="${m}" r="${r}"/><circle class="rt-ring-fg" cx="${m}" cy="${m}" r="${r}" transform="rotate(-90 ${m} ${m})" stroke="url(#${gid})" stroke-dasharray="${c}" stroke-dashoffset="0"/></svg>`; };
@@ -42,7 +46,7 @@
     g.restGet().then(r => {
       if (my !== seq) return;                    // nel frattempo l'utente ha cambiato qualcosa nell'app
       if (r && r.active && r.end) adopt(r);
-      else if (st) { if (st.end <= Date.now()) finish('native'); else stopLocal(); }
+      else if (st) stopLocal();                  // Salta dalla notifica o recupero extra scaduto
     }).catch(() => { });
   }
   function adopt(r) {
@@ -50,9 +54,10 @@
     const total = Math.max(1, Math.round(Number(r.total) || Math.ceil((end - Date.now()) / 1000)));
     if (st && st.end === end && st.total === total && st.label === label) return;
     const fresh = !st;
-    st = { end, total, label };
+    // fine già passata = il plugin ha già vibrato/avvisato (o il recupero è finito ad app chiusa): niente secondo avviso
+    st = { end, total, label, alerted: !!r.over || end <= Date.now() + 1000 || !!(st && st.end === end && st.alerted) };
     persist(); lastSec = -1;
-    if (fresh) { clearTimeout(doneTimer); finished = false; els.bSub.textContent = 'Recupero'; show(); startTick(); }
+    if (fresh) { els.bSub.textContent = 'Recupero'; show(); startTick(); }
     setLabels();
     tick(); syncRings();
   }
@@ -62,12 +67,15 @@
     if ((a === 'add' || a === 'sub') && ev.end) {
       if (!st) { reconcile(); return; }
       st.end = Number(ev.end); if (ev.total) st.total = Number(ev.total);
+      if (st.end > Date.now()) st.alerted = false;   // +15 nel recupero extra: riparte un conto alla rovescia
       persist(); lastSec = -1; tick(); syncRings(450);
     }
   }
   function onNativeDone() {
-    // ignora "fatto" vecchi: vale solo se il recupero in corso è davvero alla fine
-    if (st && st.end - Date.now() < 3000) finish('native');
+    // ignora "fatto" vecchi: vale solo se il recupero in corso è davvero alla fine (il plugin ha già vibrato)
+    if (!st || st.end - Date.now() >= 3000) return;
+    if (st.end > Date.now()) { st.end = Date.now(); persist(); }
+    tick();
   }
 
   // ---------- web/PWA: notifica del service worker ----------
@@ -78,14 +86,16 @@
   }
   function webNotify() {
     if (!st || !document.hidden || !canWebNotify()) return;
-    const m = meta(st.label), end = st.end;
+    const m = meta(st.label), end = st.end, ot = end <= Date.now();
     withReg(reg => {
       if (!st || st.end !== end || !document.hidden) return;
       webShown = true;
-      reg.showNotification(m.label ? 'Recupero · ' + m.label : 'Recupero', {
-        body: 'Finisce alle ' + hms(end) + ' · ' + m.next, tag: TAG, renotify: false, silent: true, requireInteraction: true,
+      reg.showNotification(ot ? 'Recupero finito' + (m.label ? ' · ' + m.label : '') : m.label ? 'Recupero · ' + m.label : 'Recupero', {
+        body: ot ? 'Recupero extra dalle ' + hms(end) + ' · ' + m.next : 'Finisce alle ' + hms(end) + ' · ' + m.next,
+        tag: TAG, renotify: false, silent: true, requireInteraction: true,
         icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { end },
-        actions: [{ action: 'sub', title: '−15 s' }, { action: 'add', title: '+15 s' }, { action: 'skip', title: 'Salta' }]
+        actions: ot ? [{ action: 'add', title: '+15 s' }, { action: 'skip', title: 'Chiudi' }]
+          : [{ action: 'sub', title: '−15 s' }, { action: 'add', title: '+15 s' }, { action: 'skip', title: 'Salta' }]
       }).catch(() => { });
     });
   }
@@ -132,7 +142,8 @@
     main.addEventListener('click', () => setExpanded(true));
     const mk = (cls, text, label, fn) => { const b = el('button', 'rt-btn ' + cls, text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
     const actions = el('div', 'rt-actions');
-    actions.append(mk('rt-round', '−15', 'Togli 15 secondi', () => adjust(-15)), mk('rt-round', '+15', 'Aggiungi 15 secondi', () => adjust(15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()));
+    const skipS = mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop());
+    actions.append(mk('rt-round', '−15', 'Togli 15 secondi', () => adjust(-15)), mk('rt-round', '+15', 'Aggiungi 15 secondi', () => adjust(15)), skipS);
     pill.append(main, actions);
     // --- vista grande
     full = el('div', 'rt-full');
@@ -143,11 +154,12 @@
     const big = el('div', 'rt-big');
     big.innerHTML = `${ring(R_B, C_B, 'rt-ring', 8, 'rt-g-b')}<div class="rt-big-txt"><div class="rt-big-time num"></div><div class="rt-big-sub num">Recupero</div></div>`;
     // intestazione come il widget del sito: "Recupero" in accento + esercizio; sotto l'anello i pulsanti e la riga "Dopo"
-    const head = el('div', 'rt-head', '<span class="rt-eyebrow"><span class="rt-dot"></span>Recupero</span>');
+    const head = el('div', 'rt-head', '<span class="rt-eyebrow"><span class="rt-dot"></span><span class="rt-eb-t">Recupero</span></span>');
     const lab = el('div', 'rt-big-label');
     head.append(lab);
     const row = el('div', 'rt-big-actions');
-    row.append(mk('', '−15 s', 'Togli 15 secondi', () => adjust(-15)), mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop()), mk('', '+15 s', 'Aggiungi 15 secondi', () => adjust(15)));
+    const skipB = mk('rt-skip', 'Salta', 'Salta il recupero', () => RestTimer.stop());
+    row.append(mk('', '−15 s', 'Togli 15 secondi', () => adjust(-15)), skipB, mk('', '+15 s', 'Aggiungi 15 secondi', () => adjust(15)));
     const next = el('div', 'rt-next', '<span class="rt-next-k">Dopo</span><span class="rt-next-v"></span>');
     card.append(close, head, big, row, next);
     full.append(card);
@@ -157,7 +169,7 @@
     els = {
       time: pill.querySelector('.rt-time'), label: pill.querySelector('.rt-label'), fg: pill.querySelector('.rt-ring-fg'),
       bTime: big.querySelector('.rt-big-time'), bSub: big.querySelector('.rt-big-sub'), bFg: big.querySelector('.rt-ring-fg'), bLabel: lab,
-      nextV: next.querySelector('.rt-next-v')
+      nextV: next.querySelector('.rt-next-v'), eb: head.querySelector('.rt-eb-t'), skips: [skipS, skipB]
     };
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && expanded) setExpanded(false); });
     document.addEventListener('visibilitychange', () => {
@@ -187,22 +199,29 @@
   }
 
   function setExpanded(v) {
-    expanded = !!v && (!!st || finished);
+    expanded = !!v && !!st;
     root.classList.toggle('expanded', expanded);
     if (st) syncRings();   // l'anello grande si anima solo mentre il pannello è aperto
   }
 
   function show() {
-    root.classList.add('on'); root.classList.toggle('finished', finished);
+    clearTimeout(hide.t);
+    root.classList.add('on');
     document.body.classList.add('rt-on');
   }
   function hide() {
-    clearTimeout(doneTimer); doneTimer = null; finished = false; expanded = false;
+    over = false; expanded = false;
     if (!root) return;
     root.classList.remove('on', 'expanded');
-    // "Via!" resta finché la pillola e il pannello non hanno finito di sparire (niente pulsanti che ricompaiono a metà)
-    clearTimeout(hide.t); hide.t = setTimeout(() => { if (root && !root.classList.contains('on')) root.classList.remove('finished'); }, 400);
+    // l'arancio del recupero extra resta finché la pillola e il pannello non hanno finito di sparire
+    clearTimeout(hide.t); hide.t = setTimeout(() => { if (root && !root.classList.contains('on')) setOver(false); }, 400);
     document.body.classList.remove('rt-on');
+  }
+  /** aspetto "recupero extra": colore, testi, −15 nascosto (vedi .rt-root.over in workout.css) */
+  function setOver(v) {
+    root.classList.toggle('over', v);
+    els.eb.textContent = v ? 'Recupero extra' : 'Recupero';
+    els.skips.forEach(b => { b.textContent = v ? 'Chiudi' : 'Salta'; b.setAttribute('aria-label', v ? 'Chiudi il recupero' : 'Salta il recupero'); });
   }
 
   // Anelli che si svuotano: UNA animazione lineare (Web Animations) dal valore attuale fino a vuoto, niente JS a ogni
@@ -219,8 +238,9 @@
         anims[k].cancel(); anims[k] = null;
       }
       if (!st || !on) return;
+      if (ms <= 0) { e.style.strokeDashoffset = '0'; return; }   // recupero extra: anello pieno, fermo (colore in css)
       const tot = st.total * 1000, from = C * (1 - Math.max(0, Math.min(1, ms / tot)));
-      if (!e.animate || ms <= 0) { e.style.strokeDashoffset = from.toFixed(2); return; }
+      if (!e.animate) { e.style.strokeDashoffset = from.toFixed(2); return; }
       // anellino della pillola (5.3.1): a scatti di ~1/4 s invece che a ogni fotogramma. stroke-dashoffset non va sul
       // compositor: animato in continuo ridisegnava la pillola di VETRO 60 volte al secondo per tutto il recupero (Android).
       // L'anello grande (solo a pannello aperto) resta continuo.
@@ -239,24 +259,28 @@
   }
 
   function paint(ms) {
-    const sec = Math.ceil(ms / 1000);
-    if (sec !== lastSec) {
-      lastSec = sec;
-      const t = mmss(sec);
-      els.time.textContent = t; els.bTime.textContent = t;
-      if (st) els.bSub.textContent = 'di ' + mmss(st.total);
-      // il numero grande "scorre" a ogni secondo mentre la vista espansa è aperta
-      if (expanded && els.bTime.animate && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-        try { els.bTime.animate([{ transform: 'translateY(-10px)', opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.22,.9,.28,1)' }); } catch (e) { }
-      }
-      pill.setAttribute('aria-label', 'Recupero: ' + t);
+    const ot = ms <= 0, o = ot ? Math.floor(-ms / 1000) : 0;
+    const sec = ot ? -2 - o : Math.ceil(ms / 1000);    // chiave: negativa nel recupero extra
+    if (sec === lastSec) return;
+    lastSec = sec;
+    // recupero extra: "Via!" per i primi 2 s, poi quanto stai recuperando in più (+0:12)
+    const t = ot ? (o < 2 ? 'Via!' : '+' + mmss(o)) : mmss(sec);
+    els.time.textContent = t; els.bTime.textContent = t;
+    if (st) els.bSub.textContent = ot ? 'Previsto ' + mmss(st.total) : 'di ' + mmss(st.total);
+    // il numero grande "scorre" a ogni secondo mentre la vista espansa è aperta
+    if (expanded && els.bTime.animate && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      try { els.bTime.animate([{ transform: 'translateY(-10px)', opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.22,.9,.28,1)' }); } catch (e) { }
     }
+    pill.setAttribute('aria-label', ot ? 'Recupero extra: +' + mmss(o) : 'Recupero: ' + t);
   }
 
   function tick() {
     if (!st) return;
     const ms = st.end - Date.now();
-    if (ms <= 0) { finish(); return; }
+    if (ms <= 0) {
+      if (-ms > OVER_MAX) { RestTimer.stop(); return; }
+      if (!over) enterOver();
+    } else if (over) { over = false; setOver(false); lastSec = -1; syncRings(); }
     paint(ms);
   }
 
@@ -265,40 +289,38 @@
 
   function adjust(sec) {
     if (!st) return;
-    st.end += sec * 1000;
-    const ms = st.end - Date.now();
-    if (ms <= 0) { finish('adjust'); return; }
-    st.total = Math.max(st.total, Math.ceil(ms / 1000));
+    const now = Date.now();
+    if (st.end <= now) {
+      // recupero extra: −15 non c'è; +15 = altri 15 s da adesso (nuovo conto alla rovescia, con il suo avviso a 0)
+      if (sec <= 0) return;
+      st.end = now + sec * 1000; st.total = sec; st.alerted = false;
+    } else {
+      st.end += sec * 1000;
+      if (st.end <= now) st.end = now;          // tolti più secondi di quelli che restavano: finisce adesso
+      else st.total = Math.max(st.total, Math.ceil((st.end - now) / 1000));
+    }
     persist(); lastSec = -1; tick(); syncRings(450);
-    nativeStart();
+    nativeStart();   // app nativa: con la fine già passata il plugin vibra e passa da solo al recupero extra
     if (document.hidden) webNotify();
     if (window.App && App.haptic) App.haptic(8);
   }
 
-  /** why: undefined = il timer JS è arrivato a 0; 'native' = l'ha deciso il plugin (ha già vibrato); 'adjust' = −15 oltre la fine */
-  function finish(why) {
-    const next = st ? meta(st.label).next : 'Prossima serie';
-    stopTick(); st = null; persist();
-    finished = true; lastSec = -1;
-    els.time.textContent = 'Via!'; els.bTime.textContent = 'Via!'; els.bSub.textContent = 'Recupero finito';
-    clearRings(true);
-    show();
+  /** fine del conto alla rovescia: si passa al recupero extra. L'avviso (suono, vibrazione, notifica) UNA volta sola. */
+  function enterOver() {
+    over = true; lastSec = -1;
+    setOver(true);
+    syncRings();
+    if (st.alerted) return;
+    st.alerted = true; persist();
     const s = settings(), g = gn();
     if (g) {
-      // app nativa: la vibrazione finale e la notifica le fa il plugin (sveglia di sistema). Niente restStop qui:
-      // annullerebbe la sveglia prima che vibri. Solo il −15 oltre la fine (app aperta) la anticipa a mano.
-      if (why === 'adjust') {
-        nativeStop();
-        if (s.haptics !== false) g.vibrate({ pattern: [0, 400, 150, 400, 150, 600] }).catch(() => { });
-      }
+      // app nativa: vibrazione e notifica le fa il plugin (sveglia di sistema), qui solo il suono ad app aperta
       if (s.sound && !document.hidden) RestTimer.beep();
     } else {
       if (s.sound) RestTimer.beep();
       if (s.haptics && navigator.vibrate) { try { navigator.vibrate([200, 100, 200, 100, 350]); } catch (e) { } }
-      webDone(next);
+      webDone(meta(st.label).next);
     }
-    clearTimeout(doneTimer);
-    doneTimer = setTimeout(hide, 3000);
   }
 
   // ferma solo l'interfaccia (senza avvisare il plugin)
@@ -320,8 +342,10 @@
       buildDom();
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
-      if (saved && saved.end && saved.total && saved.end > Date.now()) {
-        st = { end: saved.end, total: saved.total, label: saved.label || '' };
+      const now = Date.now();
+      // recupero extra salvato: si riprende solo con un allenamento in corso e se non è scaduto
+      if (saved && saved.end && saved.total && (saved.end > now || (saved.end + OVER_MAX > now && hasWorkout()))) {
+        st = { end: saved.end, total: saved.total, label: saved.label || '', alerted: !!saved.alerted || saved.end <= now };
         setLabels();
         els.bSub.textContent = 'Recupero'; lastSec = -1;
         show(); tick(); startTick();
@@ -331,8 +355,8 @@
     start(sec, opts) {
       buildDom();
       sec = Math.max(1, Math.round(Number(sec) || 0)); opts = opts || {};
-      clearTimeout(doneTimer); finished = false; lastSec = -1;
-      st = { end: Date.now() + sec * 1000, total: sec, label: opts.label || '' };
+      lastSec = -1;
+      st = { end: Date.now() + sec * 1000, total: sec, label: opts.label || '', alerted: false };
       persist();
       setLabels();
       els.bSub.textContent = 'Recupero';
@@ -348,6 +372,8 @@
     },
     active() { return !!st; },
     remaining() { return st ? Math.max(0, Math.ceil((st.end - Date.now()) / 1000)) : 0; },
+    /** secondi di recupero extra (0 se il conto alla rovescia non è finito o non c'è recupero) */
+    overtime() { return st && st.end <= Date.now() ? Math.floor((Date.now() - st.end) / 1000) : 0; },
     adjust,
     /** 3 toni brevi (WebAudio). Riprodotto sempre: il controllo su settings.sound è fatto da chi lo chiama a fine timer. */
     beep() {

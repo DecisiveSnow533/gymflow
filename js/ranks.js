@@ -74,7 +74,8 @@
        massimo). La prima volta che fai un esercizio vale ×1;
      - volume utile: in una settimana, per ogni muscolo, oltre 15 punti di serie quelli in più valgono solo un quarto;
      - costanza: +2 per ogni settimana in cui un muscolo prende almeno 4 punti, +1 in più se anche la settimana prima;
-     - record: +3 ai muscoli principali (una volta per esercizio per allenamento, dalla seconda volta). */
+     - record: +3 ai muscoli principali (una volta per esercizio per allenamento, dalla seconda volta; stesse regole di
+       Store.sessionPRs: forza stimata che batte la migliore, "Peso massimo" e "Più ripetizioni" da soli non contano). */
   const WEEK_CAP = 15, CAP_REST = 0.25, WEEK_MIN = 4, WEEK_BONUS = 2, STREAK_BONUS = 1, PR_BONUS = 3;
   const intensity = ratio => (!ratio || !isFinite(ratio)) ? 1 : Math.max(0.6, Math.min(1.25, 0.6 + (ratio - 0.6) * 1.6));
   const weekOf = d => { try { return +Store.startOfWeek(new Date(d)); } catch (e) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return +x; } };
@@ -119,7 +120,7 @@
             if (x.weight) {
               const v = est1RM(x.weight, x.reps);
               if (b.r && b.e1) f = intensity(v / b.e1);
-              if (b.r && v > b.e1 + 1e-6) recs[e.exId] = 1;
+              if (b.r && (window.Store && Store.beats ? Store.beats(v, b.e1) : v > b.e1 + 1e-6)) recs[e.exId] = 1;   // 5.3.2: forza stimata bilanciata (+0,25%), il solo peso più alto non è un record
               nb.e1 = Math.max(nb.e1, v);
             } else {
               if (b.r && b.bw) f = intensity(x.reps / b.bw);

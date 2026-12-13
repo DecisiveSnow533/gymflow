@@ -820,39 +820,44 @@ html[data-glass="off"] .note::before, html[data-glass="off"] .sheet::before { di
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
     opacity: .85;
   }
-  /* "lente" di vetro sotto la tab attiva; durante lo spostamento si allunga come una goccia (.moving, da app.js) */
-  .tabbar::before {
-    content: ""; position: absolute; z-index: 1; top: 6px; bottom: 6px; left: 6px;
-    width: calc((100% - 12px) / var(--n, 4));
+  /* (5.3.2) "lente" di vetro: un elemento vero (.tab-lens) posizionato da app.js con le misure REALI della scheda attiva
+     (--lx = sinistra, --lw = larghezza, in px): sempre allineata ai bordi della capsula su qualunque telefono. */
+  .tabbar .tab-lens {
+    position: absolute; z-index: 1; top: 6px; bottom: 6px; left: 0;
+    width: var(--lw, 0px);
     border-radius: 999px;
     background: var(--lens-bg);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 .5px rgba(var(--accent-rgb), .12);
-    transform: translateX(calc(var(--i, 0) * 100%));
-    transition: transform .42s var(--ease-ios), scale .35s var(--ease), background-color .3s ease-out, box-shadow .3s ease-out, opacity .2s;
+    transform: translateX(var(--lx, 0px));
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    transition: transform .42s var(--ease-ios), scale .35s var(--ease), width .42s var(--ease-ios), background-color .3s ease-out, box-shadow .3s ease-out, opacity .2s;
   }
-  html[data-theme="dark"] .tabbar::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 .5px rgba(255, 255, 255, .08); }
-  .tabbar.moving::before {
+  .tabbar.lens-init .tab-lens { transition: none; }
+  html[data-theme="dark"] .tabbar .tab-lens { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 .5px rgba(255, 255, 255, .08); }
+  .tabbar.moving .tab-lens {
     background: var(--lens-move);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .5);
-    transition: transform .42s var(--ease-ios), background-color .16s ease-out, box-shadow .16s ease-out;
   }
-  .tabbar.no-active::before { opacity: 0; }
-  /* tieni premuto e trascina (app.js setupTabDrag): la lente si ingrandisce un poco e segue il dito, SEMPRE dentro la capsula */
+  .tabbar.no-active .tab-lens { opacity: 0; }
+  /* tieni premuto e trascina (app.js setupTabDrag): la lente diventa grande e sale sopra la capsula, così resta visibile
+     sotto il dito; segue il dito senza ritardo e ai lati non supera i bordi della barra */
   .tabbar { touch-action: none; -webkit-user-select: none; user-select: none; }
   .tabbar .tab { -webkit-touch-callout: none; -webkit-user-drag: none; }
-  .tabbar.dragging::before {
+  .tabbar.dragging { overflow: visible; }
+  .tabbar.dragging .tab-lens {
     opacity: 1;
-    transform: translateX(var(--lx, 0px));
-    scale: 1.1;
+    scale: 1.22 1.4;
     background: var(--lens-move);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .5), 0 12px 28px -10px rgba(0, 0, 0, .3);
-    transition: scale .35s var(--spring), background-color .2s ease-out, box-shadow .2s ease-out;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 .5px rgba(255, 255, 255, .55), 0 14px 32px -10px rgba(0, 0, 0, .35);
+    -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
+    transition: scale .38s var(--spring), background-color .2s ease-out, box-shadow .2s ease-out;
   }
-  .tabbar.dragging.grab::before { transition: transform .22s var(--ease), scale .35s var(--spring), background-color .2s ease-out, box-shadow .2s ease-out; }
+  .tabbar.dragging.grab .tab-lens { transition: transform .22s var(--ease), scale .38s var(--spring), background-color .2s ease-out, box-shadow .2s ease-out; }
   .tabbar.dragging .tab { transition: color .15s ease-out; }
   .tabbar.dragging .tab.active:not(.hover) { color: var(--fg-2); }
   .tabbar.dragging .tab.hover { color: var(--accent-text); }
-  .tabbar.dragging .tab.hover .tab-icon { transform: scale(1.12); }
+  .tabbar.dragging .tab.hover .tab-icon { transform: scale(1.18) translateY(-2px); }
   html[data-glass="off"] .tabbar::after { display: none; }
   .tab { flex: 1 1 0; flex-direction: column; gap: 0; border-radius: 999px; }
   .tab:active .tab-icon { transform: scale(.82); transition-duration: .12s; }
@@ -866,6 +871,7 @@ html[data-glass="off"] .note::before, html[data-glass="off"] .sheet::before { di
 }
 
 /* ---- sidebar (schermi larghi e alti) ---- */
+@media (min-width: 900px) and (min-height: 501px) { .tabbar .tab-lens { display: none; } }
 @media (min-width: 900px) and (min-height: 501px) {
   :root { --tabbar-h: 0px; --gutter: 40px; --topbar-h: 0px; }
   #app { padding-left: calc(var(--sidebar-w) + var(--safe-l)); }
@@ -1152,7 +1158,7 @@ html[data-ime="on"] .wk-root.wk-active, html.kb-vv .wk-root.wk-active { padding-
     --live-w: min(440px, calc(100vw - 24px - var(--safe-l) - var(--safe-r)));
   }
   .tabbar { bottom: calc(var(--safe-b) + 8px); padding: 5px; }
-  .tabbar::before { top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / var(--n, 4)); }
+  .tabbar .tab-lens { top: 5px; bottom: 5px; }
   .tab-icon svg { width: 22px; height: 22px; }
   .screen { padding-top: calc(var(--safe-t) + 8px); padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); }
   .large-title { font-size: 28px; margin-bottom: 8px; }

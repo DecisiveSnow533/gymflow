@@ -59,42 +59,102 @@
       });
     },
     lastSets(exId) { const h = this.history(exId); return h.length ? h[0].sets : []; },
-    est1RM(w, r) { return !w || !r ? 0 : r === 1 ? w : w * (1 + r / 30); },
+    /** Forza stimata (e1RM, kg) — record bilanciati (5.3.2).
+        1 ripetizione = il peso stesso; 2–10 ripetizioni = media di Epley (w·(1 + r/30)) e Brzycki (w·36/(37 − r)), che a 10
+        coincidono (×1,333); oltre 10 le ripetizioni in più contano sempre meno, con l'esponente della formula di Lombardi
+        (w·r^0,10): stima(10) × (r/10)^0,10. Così 100 × 10 kg ≈ 16,8 kg (Epley puro: 43 kg), ma batte comunque 1 × 10,5 kg. */
+    est1RM(w, r) {
+      if (!w || !r || r < 1) return 0;
+      if (r <= 1) return w;
+      const k = n => (1 + n / 30 + 36 / (37 - n)) / 2;
+      return r <= 10 ? w * k(r) : w * k(10) * Math.pow(r / 10, 0.1);
+    },
+    /** margine minimo per un nuovo record di forza stimata (+0,25%): niente record per l'arrotondamento */
+    REC_GAIN: 0.0025,
+    /** v batte il meglio precedente "best" (forza stimata)? */
+    beats(v, best) { return v > (best || 0) * (1 + this.REC_GAIN) + 1e-6; },
     /** Record personali (kg): {weight, e1rm}; excludeSessionId per confrontare una sessione appena fatta */
     records(exId, excludeSessionId) {
       let weight = 0, e1rm = 0, bwReps = 0, sec = 0;   // bwReps = max ripetizioni a corpo libero (peso 0); sec = serie a tempo più lunga
       this.history(exId).forEach(h => { if (h.sessionId === excludeSessionId) return; h.sets.forEach(x => { if (x.type === 'warmup') return; if (x.sec && !x.reps) { sec = Math.max(sec, x.sec); return; } weight = Math.max(weight, x.weight || 0); e1rm = Math.max(e1rm, this.est1RM(x.weight, x.reps)); if (!x.weight) bwReps = Math.max(bwReps, x.reps || 0); }); });
       return { weight, e1rm, bwReps, sec };
     },
-    /** Esercizi in cui la sessione ha stabilito un record. La prima volta che si fa un esercizio non c'è nulla da battere:
-        serve almeno una sessione precedente con una serie vera completata dello stesso tipo (a tempo / a ripetizioni). */
+    /* ---------- record e segni (5.3.2) ----------
+       Per ogni esercizio di un allenamento, confrontando con gli allenamenti PRIMA (dalla seconda volta, stessa misura):
+       - pr     = RECORD vero (conta in "Nuovi record", elenco Record, +3 nel rank): forza stimata che batte la migliore di
+                  almeno REC_GAIN; a corpo libero più ripetizioni; a tempo la serie più lunga;
+       - heavy  = "Peso massimo": peso principale mai sollevato prima (anche 1 ripetizione). NON è un record;
+       - reps   = "Più ripetizioni": più ripetizioni di ogni serie precedente fatta con lo stesso peso o di più. NON è un record.
+       Riscaldamento, serie non fatte e segmenti dei drop set non contano. */
+    _acc() { return { r: false, t: false, w: 0, e1: 0, bw: 0, sec: 0, sets: [] }; },
+    _feed(a, y) {   // aggiunge una serie al "meglio precedente"
+      if (!y || y.done === false || y.type === 'warmup') return;
+      if (y.sec && !y.reps) { a.t = true; a.sec = Math.max(a.sec, y.sec); return; }
+      if (!y.reps) return;
+      a.r = true;
+      if (y.weight) { a.w = Math.max(a.w, y.weight); a.e1 = Math.max(a.e1, this.est1RM(y.weight, y.reps)); a.sets.push([y.weight, y.reps]); }
+      else a.bw = Math.max(a.bw, y.reps);
+    },
+    _mark(a, sets) {   // segni di un esercizio (tutte le sue serie in questo allenamento) rispetto al meglio precedente a
+      const m = { pr: false, heavy: false, reps: false };
+      sets.forEach(y => {
+        if (!y || y.done === false || y.type === 'warmup') return;
+        if (y.sec && !y.reps) { if (a.t && y.sec > a.sec) m.pr = true; return; }
+        if (!y.reps || !a.r) return;
+        if (!y.weight) { if (y.reps > a.bw) m.pr = true; return; }
+        if (this.beats(this.est1RM(y.weight, y.reps), a.e1)) m.pr = true;
+        if (y.weight > a.w + 1e-6) m.heavy = true;
+        else {
+          let top = 0;
+          a.sets.forEach(p => { if (p[0] >= y.weight - 1e-6 && p[1] > top) top = p[1]; });
+          if (top && y.reps > top) m.reps = true;
+        }
+      });
+      return m;
+    },
+    _marksOf(s, accs) {   // {exId: {pr, heavy, reps}} per gli esercizi della sessione s; accs = {exId: meglio precedente}
+      const by = {};
+      (s.entries || []).forEach(e => { if (e && Array.isArray(e.sets)) (by[e.exId] = by[e.exId] || []).push(...e.sets); });
+      const out = {};
+      Object.keys(by).forEach(id => { out[id] = this._mark(accs[id] || this._acc(), by[id]); });
+      return { out, by };
+    },
+    /** segni di un allenamento: {exId: {pr, heavy, reps}}. before = sessioni precedenti (default: quelle salvate prima di s) */
+    sessionMarks(s, before) {
+      if (!s) return {};
+      if (!before) before = state.sessions.filter(x => x.id !== s.id && x.date < s.date);
+      const accs = {};
+      before.forEach(h => (h.entries || []).forEach(e => { if (!e || !Array.isArray(e.sets)) return; const a = accs[e.exId] || (accs[e.exId] = this._acc()); e.sets.forEach(y => this._feed(a, y)); }));
+      return this._marksOf(s, accs).out;
+    },
+    /** Esercizi in cui la sessione ha stabilito un RECORD (vedi sopra). La prima volta che si fa un esercizio non c'è nulla
+        da battere: serve almeno una sessione precedente con una serie vera completata dello stesso tipo (a tempo / a ripetizioni). */
     sessionPRs(s, before) {
-      const out = [];
-      s.entries.forEach(e => {
-        let bw = 0, be = 0, br = 0, bs = 0, hit = false, prevT = false, prevR = false;   // prevT/prevR = già fatto prima (a tempo / a ripetizioni)
-        before.forEach(h => h.entries.filter(x => x.exId === e.exId).forEach(x => x.sets.forEach(y => {
-          if (y.done === false || y.type === 'warmup') return;
-          if (y.sec && !y.reps) { prevT = true; bs = Math.max(bs, y.sec); return; }
-          if (y.reps) prevR = true;
-          bw = Math.max(bw, y.weight || 0); be = Math.max(be, this.est1RM(y.weight, y.reps)); if (!y.weight) br = Math.max(br, y.reps || 0);
-        })));
-        e.sets.forEach(y => {
-          if (y.done === false || y.type === 'warmup') return;
-          if (y.sec && !y.reps) { if (prevT && y.sec > bs) { hit = true; bs = y.sec; } return; }   // serie a tempo: record = più lunga
-          if (!y.reps || !prevR) return;
-          if (y.weight) { const v = this.est1RM(y.weight, y.reps); if (y.weight > bw + 1e-6 || v > be + 1e-6) { hit = true; bw = Math.max(bw, y.weight); be = Math.max(be, v); } }
-          else if (y.reps > br) { hit = true; br = y.reps; }
-        });
-        if (hit && !out.includes(e.exId)) out.push(e.exId);
+      const m = this.sessionMarks(s, before || []);
+      return (s.entries || []).map(e => e.exId).filter((id, i, arr) => arr.indexOf(id) === i && m[id] && m[id].pr);
+    },
+    /** segni di un esercizio in ogni allenamento: {sessionId: {pr, heavy, reps}} (un passaggio cronologico) */
+    exerciseMarks(exId) {
+      const a = this._acc(), out = {};
+      [...state.sessions].sort((x, y) => x.date.localeCompare(y.date)).forEach(s => {
+        const sets = (s.entries || []).filter(e => e && e.exId === exId && Array.isArray(e.sets)).flatMap(e => e.sets);
+        if (!sets.length) return;
+        out[s.id] = this._mark(a, sets);
+        sets.forEach(y => this._feed(a, y));
       });
       return out;
     },
-    /** Ricalcola s.prs di tutte le sessioni in ordine cronologico (una tantum, per i dati salvati prima della correzione;
-        prsV3: niente record la prima volta che si fa un esercizio) */
-    recomputePRs() {
-      const asc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
-      asc.forEach((s, i) => { s.prs = this.sessionPRs(s, asc.slice(0, i)); });
-      state.settings.prsV2 = true; state.settings.prsV3 = true; this.save('change');
+    /** Ricalcola s.prs di tutte le sessioni in ordine cronologico (una tantum quando cambiano le regole;
+        prsV3: niente record la prima volta; prsV4: record bilanciati 5.3.2, il solo peso più alto non è più un record) */
+    recomputePRs(silent) {
+      const asc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date)), accs = {};
+      asc.forEach(s => {
+        const r = this._marksOf(s, accs);
+        s.prs = (s.entries || []).map(e => e.exId).filter((id, i, arr) => arr.indexOf(id) === i && r.out[id] && r.out[id].pr);
+        Object.keys(r.by).forEach(id => { const a = accs[id] || (accs[id] = this._acc()); r.by[id].forEach(y => this._feed(a, y)); });
+      });
+      state.settings.prsV2 = true; state.settings.prsV3 = true; state.settings.prsV4 = true;
+      if (!silent) this.save('change');
     },
 
     // ---------- piano: cosa c'è in una data ----------
@@ -136,8 +196,10 @@
 
     // ---------- backup ----------
     exportJSON() { return JSON.stringify(state, null, 2); },
-    importJSON(str) { const s = JSON.parse(str); if (!s || typeof s !== 'object' || !Array.isArray(s.sessions)) throw new Error('File non valido'); const d = DEFAULTS(); state = { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; this.save('import'); },
+    importJSON(str) { const s = JSON.parse(str); if (!s || typeof s !== 'object' || !Array.isArray(s.sessions)) throw new Error('File non valido'); const d = DEFAULTS(); state = { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } }; if (!state.settings.prsV4) try { this.recomputePRs(true); } catch (e) { console.warn('PR', e); } this.save('import'); },
     reset() { state = DEFAULTS(); this.save('reset'); }
   };
   window.Store = Store;
+  // migrazione 5.3.2 (prsV4): i record salvati si ricalcolano con le regole bilanciate (una volta sola)
+  try { if (!state.settings.prsV4 && state.sessions && state.sessions.length) Store.recomputePRs(); } catch (e) { console.warn('PR', e); }
 })();

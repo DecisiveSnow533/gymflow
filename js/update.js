@@ -24,32 +24,29 @@
       .map(l => l.replace(/^[-*]\s+/, '').replace(/\*\*|__|`/g, '')).slice(0, 3);
   }
 
-  // ---------- pop-up: foglio di vetro pulito (stile "Novità" di Apple) ----------
+  // ---------- pop-up: avviso compatto in stile iOS ----------
   const MARK = '<img class="gf-mark" src="icons/mark-glyph.png" alt="" draggable="false">';
   function showUpdate(o) {
     if (open) return open;
     const h = App.h, root = App.$('#overlay-root');
-    const lines = (o.notes || []).slice(0, 4);
-    const ico = n => (App.icon ? App.icon(n, 16) : '');
-    const later = h('button', { class: 'btn ghost block upd-later', type: 'button', onClick: () => close(true) }, 'Più tardi');
+    // (5.3.2) avviso compatto in stile iOS: piccolo riquadro al centro, marchio, versione, al massimo 3 novità brevi,
+    // due pulsanti affiancati separati da una linea sottile (come gli avvisi di iPhone)
+    const lines = (o.notes || []).slice(0, 3);
+    const later = h('button', { class: 'upd-btn upd-later', type: 'button', onClick: () => close(true) }, 'Più tardi');
     const go = h('button', {
-      class: 'btn primary lg block upd-go', type: 'button', onClick: () => {
-        go.disabled = true; go.classList.add('busy'); go.replaceChildren(h('span', { class: 'upd-spin', 'aria-hidden': 'true' }), h('span', {}, 'Aggiornamento…'));
+      class: 'upd-btn upd-go', type: 'button', onClick: () => {
+        go.disabled = true; go.replaceChildren(h('span', { class: 'upd-spin', 'aria-hidden': 'true' }));
         try { o.onUpdate && o.onUpdate(); } catch (e) { console.error(e); }
         setTimeout(() => close(false), 600);
       }
-    }, h('span', { html: ico('download') }), h('span', {}, 'Aggiorna ora'));
-    const card = h('div', { class: 'upd-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title', 'aria-describedby': 'upd-text' },
-      h('div', { class: 'upd-handle', 'aria-hidden': 'true' }),
-      h('div', { class: 'upd-hero' },
+    }, 'Aggiorna');
+    const card = h('div', { class: 'upd-card', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'upd-title', 'aria-describedby': 'upd-text' },
+      h('div', { class: 'upd-body' },
         h('div', { class: 'upd-logo', html: MARK }),
-        h('div', { class: 'upd-eyebrow' }, 'Aggiornamento disponibile'),
         h('h2', { class: 'upd-title', id: 'upd-title' }, 'GymFlow ', h('span', { class: 'upd-ver num' }, o.version)),
-        h('p', { class: 'upd-text', id: 'upd-text' }, 'Aggiorna ora o la prossima volta: i tuoi dati restano dove sono.')),
-      lines.length ? h('div', { class: 'upd-notes' },
-        h('div', { class: 'upd-notes-t' }, 'Novità'),
-        h('ul', {}, lines.map((l, i) => h('li', { style: { '--i': i } }, h('span', { class: 'upd-li-ic', html: ico('check') }), h('span', {}, l))))) : null,
-      h('div', { class: 'upd-actions' }, go, later));
+        h('p', { class: 'upd-text', id: 'upd-text' }, 'È disponibile un aggiornamento. I tuoi dati restano dove sono.'),
+        lines.length ? h('ul', { class: 'upd-notes' }, lines.map(l => h('li', {}, l))) : null),
+      h('div', { class: 'upd-actions' }, later, go));
     const backdrop = h('div', { class: 'upd-backdrop' }, card);
     let closed = false, fromBack = false;
     const release = App.pushBack ? App.pushBack(() => { fromBack = true; close(true); }) : () => { };
@@ -60,34 +57,14 @@
       if (!fromBack) release();
       document.removeEventListener('keydown', onKey);
       backdrop.classList.remove('open');
-      setTimeout(() => backdrop.remove(), 450);
+      setTimeout(() => backdrop.remove(), 300);
       open = null;
     }
     document.addEventListener('keydown', onKey);
-    // tocco sul velo scuro = "Più tardi"; trascinando il foglio verso il basso (dalla maniglia o dalla testata) si chiude
-    backdrop.addEventListener('click', e => { if (e.target === backdrop) close(true); });
-    (function swipe() {
-      let y0 = null, dy = 0, id = null;
-      const grab = e => {
-        if (closed || !e.target.closest('.upd-handle, .upd-hero') || card.scrollTop > 0) return;
-        if (window.matchMedia && matchMedia('(min-width: 700px) and (min-height: 501px), (max-height: 500px)').matches) return;
-        y0 = e.clientY; dy = 0; id = e.pointerId; card.classList.add('dragging');
-        try { card.setPointerCapture(id); } catch (err) { }
-      };
-      const move = e => { if (y0 === null || e.pointerId !== id) return; dy = Math.max(0, e.clientY - y0); card.style.transform = 'translate3d(0,' + dy + 'px,0)'; };
-      const end = e => {
-        if (y0 === null || (e && e.pointerId !== id)) return;
-        y0 = null; card.classList.remove('dragging'); card.style.transform = '';
-        if (dy > 90) close(true);
-      };
-      card.addEventListener('pointerdown', grab);
-      card.addEventListener('pointermove', move);
-      card.addEventListener('pointerup', end);
-      card.addEventListener('pointercancel', end);
-    })();
+    backdrop.addEventListener('click', e => { if (e.target === backdrop) close(true); });   // tocco fuori = "Più tardi"
     root.append(backdrop);
     requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('open')));
-    setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { } }, 450);
+    setTimeout(() => { try { go.focus({ preventScroll: true }); } catch (e) { } }, 300);
     open = { close };
     return open;
   }

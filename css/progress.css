@@ -249,6 +249,17 @@ html[data-glass="off"] .prog-bar::before { background: var(--bg-elev); box-shado
 .prog-sets { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; margin-top: 6px; }
 .prog-set { padding: 3px 9px; border-radius: 999px; background: var(--fill); color: var(--fg); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .prog-set.warm { background: transparent; color: var(--fg-2); box-shadow: inset 0 0 0 1px var(--sep); }
+/* 5.3.2: badge leggeri "Peso massimo" / "Più ripetizioni" (NON sono record): contorno sottile, freccia d'accento.
+   Usati anche nel riepilogo di fine allenamento (dentro .wk-exrow-sub, workout.js) */
+.prog-mark { display: inline-flex; align-items: center; gap: 3px; min-height: 20px; padding: 0 8px 0 6px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--fill-strong); color: var(--fg-2); font-size: 11.5px; font-weight: 600; letter-spacing: -.005em; line-height: 1; white-space: nowrap; vertical-align: 1px; }
+.prog-mark .prog-i { color: var(--accent-text); }
+.prog-mark svg { width: 11px; height: 11px; stroke-width: 2.1; }
+.prog-sets .prog-mark { min-height: 22px; }
+.wk-exrow-sub .prog-mark { display: flex; width: fit-content; margin-top: 5px; }
+/* 5.3.2: note scritte in allenamento (Storico e Ultime volte): discrete, al massimo 2 righe */
+.prog-notes { display: flex; align-items: flex-start; gap: 5px; min-width: 0; margin-top: 5px; font-size: 12.5px; line-height: 1.35; color: var(--fg-2); }
+.prog-notes .prog-i { margin-top: 1px; color: var(--fg-3); }
+.prog-notes-t { min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-style: italic; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 
 /* ---------- stato vuoto ---------- */
 .prog-empty { padding-top: 36px; padding-bottom: 30px; }
