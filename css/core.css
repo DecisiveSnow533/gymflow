@@ -829,7 +829,7 @@ html[data-glass="off"] .note::before, html[data-glass="off"] .sheet::before { di
     background: var(--lens-bg);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 0 0 .5px rgba(var(--accent-rgb), .12);
     transform: translateX(var(--lx, 0px));
-    transform-origin: 50% 100%;
+    transform-origin: 50% 50%;
     pointer-events: none;
     transition: transform .42s var(--ease-ios), scale .35s var(--ease), width .42s var(--ease-ios), background-color .3s ease-out, box-shadow .3s ease-out, opacity .2s;
   }
@@ -840,24 +840,25 @@ html[data-glass="off"] .note::before, html[data-glass="off"] .sheet::before { di
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 .5px rgba(255, 255, 255, .5);
   }
   .tabbar.no-active .tab-lens { opacity: 0; }
-  /* tieni premuto e trascina (app.js setupTabDrag): la lente diventa grande e sale sopra la capsula, così resta visibile
-     sotto il dito; segue il dito senza ritardo e ai lati non supera i bordi della barra */
+  /* tieni premuto e trascina (app.js setupTabDrag): la lente diventa una bolla di vetro grande, CENTRATA sulla barra
+     (cresce uguale sopra e sotto, come iOS 26), segue il dito senza ritardo e ai lati non supera i bordi della barra */
   .tabbar { touch-action: none; -webkit-user-select: none; user-select: none; }
   .tabbar .tab { -webkit-touch-callout: none; -webkit-user-drag: none; }
   .tabbar.dragging { overflow: visible; }
   .tabbar.dragging .tab-lens {
     opacity: 1;
-    scale: 1.22 1.4;
-    background: var(--lens-move);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 .5px rgba(255, 255, 255, .55), 0 14px 32px -10px rgba(0, 0, 0, .35);
-    -webkit-backdrop-filter: blur(6px) saturate(1.6); backdrop-filter: blur(6px) saturate(1.6);
+    scale: 1.42 1.55;
+    background: rgba(255, 255, 255, .5);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .35), inset 0 0 0 .5px rgba(255, 255, 255, .7), 0 10px 26px -8px rgba(0, 0, 0, .28);
+    -webkit-backdrop-filter: blur(3px) saturate(1.8) brightness(1.05); backdrop-filter: blur(3px) saturate(1.8) brightness(1.05);
     transition: scale .38s var(--spring), background-color .2s ease-out, box-shadow .2s ease-out;
   }
   .tabbar.dragging.grab .tab-lens { transition: transform .22s var(--ease), scale .38s var(--spring), background-color .2s ease-out, box-shadow .2s ease-out; }
   .tabbar.dragging .tab { transition: color .15s ease-out; }
   .tabbar.dragging .tab.active:not(.hover) { color: var(--fg-2); }
   .tabbar.dragging .tab.hover { color: var(--accent-text); }
-  .tabbar.dragging .tab.hover .tab-icon { transform: scale(1.18) translateY(-2px); }
+  .tabbar.dragging .tab.hover .tab-icon { transform: scale(1.18); }
+  html[data-theme="dark"] .tabbar.dragging .tab-lens { background: rgba(255, 255, 255, .16); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .35), inset 0 0 0 .5px rgba(255, 255, 255, .25), 0 10px 26px -8px rgba(0, 0, 0, .5); }
   html[data-glass="off"] .tabbar::after { display: none; }
   .tab { flex: 1 1 0; flex-direction: column; gap: 0; border-radius: 999px; }
   .tab:active .tab-icon { transform: scale(.82); transition-duration: .12s; }

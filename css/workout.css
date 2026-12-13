@@ -860,3 +860,4 @@ body.rt-on #view > .screen:not(:has(> .wk-root)) { padding-bottom: calc(var(--ta
   .wk-live::after, .rt-dot::after { animation: none; }
 }
 .wk-exrow-note { margin-top: 10px; }
+.wk-sum > .prog-notes { margin: 4px 4px 14px; }

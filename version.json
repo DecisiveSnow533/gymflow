@@ -1,11 +1,7 @@
 {
-  "version": "5.3.2",
+  "version": "5.3.3",
   "notes": [
-    "Il recupero continua oltre il tempo: vedi quanto recuperi davvero",
-    "Esercizi a tempo: 3 secondi di preparazione e il tempo continua oltre l'obiettivo",
-    "Record più equilibrati: contano anche le ripetizioni, più badge Peso massimo",
-    "Le note degli esercizi si vedono nello storico e nei dettagli",
-    "Barra in basso: lente allineata e più grande mentre la trascini",
-    "Avviso di aggiornamento più piccolo, in stile iOS"
+    "Barra in basso: bolla di vetro centrata e più grande mentre la trascini",
+    "Le note della scheda si vedono nello storico e nel riepilogo"
   ]
 }

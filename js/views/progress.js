@@ -67,6 +67,9 @@
   function sessionNotes(s) {
     const out = [];
     if (s.note && String(s.note).trim()) out.push(String(s.note).trim());
+    // nota della scheda (scritta nel Piano): quella salvata con l'allenamento, altrimenti quella attuale della scheda
+    const rn = s.routineNote != null ? s.routineNote : (((Store.state.routines || []).find(r => r.id === s.routineId) || {}).notes || '');
+    if (String(rn).trim()) out.unshift('Scheda: ' + String(rn).trim());
     (s.entries || []).forEach(e => { if (e && e.note && String(e.note).trim()) out.push(Store.exercise(e.exId).name + ': ' + String(e.note).trim()); });
     return out.join(' · ');
   }
@@ -164,7 +167,7 @@
         window.GF_DEMO ? h('button', { class: 'btn ghost', type: 'button', onClick: () => { GF_DEMO.load(); App.toast('Dati di esempio caricati'); } }, 'Prova con dati di esempio') : null));
   }
 
-  window.GFProgress = { sessionSheet, sessionRow, relDate, vol, W, WU, emptyState, markTags };
+  window.GFProgress = { sessionSheet, sessionRow, relDate, vol, W, WU, emptyState, markTags, noteLine, sessionNotes };
 
   /** selettore a capsula di vetro DENTRO la Spotlight (pollice bianco che scivola). items: [[chiave, etichetta]] */
   function spotSeg(items, cls, label, onPick) {

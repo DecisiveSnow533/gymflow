@@ -305,7 +305,7 @@
   function setupTabDrag(nav) {
     if (!nav || nav._drag) return; nav._drag = true;
     const capsule = () => !window.matchMedia || matchMedia('(max-width: 899px), (max-height: 500px)').matches;
-    const PAD = 6, GROW = 1.22;  // GROW = scale orizzontale della lente in css/core.css (.tabbar.dragging .tab-lens)
+    const PAD = 6, GROW = 1.42;  // GROW = scale orizzontale della lente in css/core.css (.tabbar.dragging .tab-lens)
     const HOLD = 180;            // ms di pressione prima che la lente si ingrandisca
     let timer = 0, down = null, drag = false, hover = -1, eatClick = false;
     const tabs = () => [...nav.querySelectorAll('.tab')];
@@ -592,7 +592,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
-    VERSION: '5.3.2',
+    VERSION: '5.3.3',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

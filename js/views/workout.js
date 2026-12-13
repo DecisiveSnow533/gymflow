@@ -1475,7 +1475,7 @@
       const prev = a.routineId ? Store.state.sessions.find(s => s.routineId === a.routineId) : null;
       const session = {
         id: a.id, date: a.date, end: new Date(now).toISOString(), durationSec: Math.max(1, Math.round((now - (a.startedAt || Date.parse(a.date))) / 1000)),
-        routineId: a.routineId || null, name: a.name, note: a.note || '', entries, volume: 0, prs: prList.map(p => p.exId)
+        routineId: a.routineId || null, name: a.name, note: a.note || '', routineNote: (((Store.state.routines || []).find(r => r.id === a.routineId) || {}).notes || ''), entries, volume: 0, prs: prList.map(p => p.exId)
       };
       session.volume = Store.sessionVolume(session);
       const prevVol = prev ? (prev.volume || Store.sessionVolume(prev)) : null;
@@ -1698,6 +1698,8 @@
       const pick = (id) => { sel = sel === id ? null : id; rowEls.forEach(([k, r]) => r.classList.toggle('picked', k === sel)); if (bm) { bm.setFilter(sel); bm.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' }); } };
       root.append(h('h2', { class: 'section-title' }, 'Esercizio per esercizio'));
       if (hasMap) root.append(h('p', { class: 'wk-note wk-note-top' }, ic('info', 15), 'Tocca un esercizio per vedere quali muscoli ha lavorato.'));
+      // 5.3.3: nota dell'allenamento e della scheda, sopra l'elenco degli esercizi
+      { const sn = window.GFProgress && GFProgress.sessionNotes ? GFProgress.sessionNotes(Object.assign({}, s, { entries: [] })) : ''; if (sn) root.append(GFProgress.noteLine(sn)); }
       root.append(h('div', { class: 'wk-exlist' }, cmp.map((c, i) => {
         const ex = Store.exercise(c.exId), normal = c.sets.filter(x => x.type !== 'warmup');
         const chip = c.pct === null
