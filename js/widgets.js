@@ -6,7 +6,9 @@
    {"v":1, "name":"Marco",
     "schedule":{"0":null,"1":{"id":"ab","name":"Push","time":"18:30","count":6,"mins":40}, ...},   // chiave = Date.getDay(), 0 = Dom
     "sessions":["2026-12-02", ...],                                                                  // data locale di OGNI sessione salvata (ultimi ~400 gg)
-    "active":{"name":"Push","startedAt":1700000000000} | null} */
+    "active":{"name":"Push","startedAt":1700000000000} | null,
+    "look":{"mode":"light|dark|auto","light":{a,a2,l,on,t,b},"dark":{…}}}                              // colori dell'app (Theme.palette)
+   v5.4: ogni allenamento porta anche "icon" (interno dell'SVG 24x24 dell'icona della scheda) e "ex" (primi esercizi: [nome, "4 × 8"]). */
 (function () {
   const HISTORY_DAYS = 400;   // abbastanza per una costanza lunga senza inviare tutta la cronologia
 
@@ -23,6 +25,23 @@
     return Math.max(5, Math.round(sec / 300) * 5);
   }
 
+  /** un allenamento in programma, con l'icona della scheda e i primi esercizi (li mostra il widget grande, come la Home) */
+  function entry(r, time) {
+    const out = { id: r.id, name: r.name || 'Allenamento', time: time || '', count: (r.exercises || []).length, mins: estMinutes(r) };
+    try {
+      out.icon = App.routineIcon(r, 24).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+      out.ex = (r.exercises || []).slice(0, 4).map(e => [Store.exercise(e.exId).name, (e.sets || 3) + (e.timed ? ' × ' + (e.secs || 30) + 's' : ' × ' + (e.reps || 10))]);
+    } catch (e) { }
+    return out;
+  }
+  /** aspetto dell'app: i widget usano lo stesso accento e lo stesso tema ("auto" = segue il telefono) */
+  function look() {
+    try {
+      const t = ((Store.state || {}).settings || {}).theme;
+      return { mode: t === 'light' || t === 'dark' ? t : 'auto', light: Theme.palette('light'), dark: Theme.palette('dark') };
+    } catch (e) { return null; }
+  }
+
   function buildData() {
     const st = (window.Store && Store.state) || {};
     const routines = st.routines || [];
@@ -32,9 +51,7 @@
     for (let d = 0; d < 7; d++) {
       const e = sch[d] || sch[String(d)];
       const r = e && routines.find(x => x.id === e.routineId);
-      schedule[d] = r
-        ? { id: r.id, name: r.name || 'Allenamento', time: e.time || '', count: (r.exercises || []).length, mins: estMinutes(r) }
-        : null;
+      schedule[d] = r ? entry(r, e.time) : null;
     }
 
     const cutoff = Date.now() - HISTORY_DAYS * 86400000;
@@ -58,10 +75,10 @@
       const dt = new Date(); dt.setDate(dt.getDate() + i);
       const k = Store.dayKey(dt); const o = ov[k]; if (!o) continue;
       const r = !o.skip && o.routineId && routines.find(x => x.id === o.routineId);
-      overrides[k] = r ? { id: r.id, name: r.name || 'Allenamento', time: o.time || '', count: (r.exercises || []).length, mins: estMinutes(r) } : null;
+      overrides[k] = r ? entry(r, o.time) : null;
     }
 
-    return { v: 1, name: (st.settings && st.settings.name) || '', schedule, overrides, sessions, active };
+    return { v: 1, name: (st.settings && st.settings.name) || '', schedule, overrides, sessions, active, look: look() };
   }
 
   function push() {

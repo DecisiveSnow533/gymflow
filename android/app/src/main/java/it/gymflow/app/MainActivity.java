@@ -38,10 +38,6 @@ public class MainActivity extends BridgeActivity {
     setupBackButton();
     setupEdgeToEdge();
     hideScrollbars();
-    // solo nelle versioni di prova: verifica che i layout dei widget si costruiscano (log "GymWidgetTest")
-    if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
-      try { WidgetsHelper.selfTest(this); } catch (Throwable t) { android.util.Log.e("GymWidgetTest", "selfTest crashed: " + t); }
-    }
   }
 
   @Override

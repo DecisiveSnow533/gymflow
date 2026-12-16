@@ -8,17 +8,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import java.io.File;
-import java.io.FileOutputStream;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.RemoteViews;
-import androidx.core.content.ContextCompat;
 import it.gymflow.app.widgets.NextWorkoutWidget;
 import it.gymflow.app.widgets.StreakWidget;
 import it.gymflow.app.widgets.WeekWidget;
@@ -42,13 +35,13 @@ import org.json.JSONObject;
  * Formato JSON: {"v":1,"name":"Marco",
  *   "schedule":{"1":{"id":"ab","name":"Push","time":"18:30","count":6,"mins":40}, ...},   // chiave = Date.getDay(), 0 = Dom
  *   "sessions":["2026-12-02", ...],                                                        // date locali yyyy-mm-dd, una per sessione
- *   "active":{"name":"Push","startedAt":1700000000000} | null}
+ *   "active":{"name":"Push","startedAt":1700000000000} | null,
+ *   "look":{"mode":"auto","light":{...},"dark":{...}}}                                      // colori dell'app, vedi js/widgets.js
  */
 public final class WidgetsHelper {
   private WidgetsHelper() {}
 
   private static final String TAG = "GymWidget";
-  private static final String TEST_TAG = "GymWidgetTest";
   private static final String PREFS = "gymflow_widgets";
   private static final String KEY_JSON = "json";
 
@@ -86,11 +79,8 @@ public final class WidgetsHelper {
     Model m = Model.compute(load(app), Calendar.getInstance());
     for (int id : ids) {
       try {
-        RemoteViews rv;
-        if (kind == KIND_NEXT) rv = buildNext(app, m, isCompact(mgr.getAppWidgetOptions(id)));
-        else if (kind == KIND_STREAK) rv = buildStreak(app, m);
-        else rv = buildWeek(app, m);
-        mgr.updateAppWidget(id, rv);
+        float[] z = size(app, mgr.getAppWidgetOptions(id), kind);
+        mgr.updateAppWidget(id, build(app, m, kind, z[0], z[1]));
       } catch (Throwable t) {
         Log.e(TAG, "update " + kind + "/" + id + ": " + t);
       }
@@ -103,94 +93,7 @@ public final class WidgetsHelper {
         || Intent.ACTION_TIMEZONE_CHANGED.equals(action);
   }
 
-  /** Costruisce ogni layout con dati di esempio e lo "applica" per verificare l'inflazione (log: GymWidgetTest). */
-  public static void selfTest(Context activityCtx) {
-    // contesto dell'applicazione (come fa il launcher): quello di un'Activity AppCompat sostituirebbe ImageView con
-    // AppCompatImageView, che RemoteViews non accetta (falso errore)
-    final Context ctx = activityCtx.getApplicationContext();
-    final Calendar now = Calendar.getInstance();
-    final String[][] cases = {
-        // nome, json
-        {"nodata", ""},
-        {"noplan", sample(now, new int[] {}, new int[] {}, false)},
-        {"today", sample(now, new int[] {0, 2, 4}, new int[] {-3}, false)},
-        {"active", sample(now, new int[] {0, 2, 4}, new int[] {-3}, true)},
-        {"done", sample(now, new int[] {0, 2, 4}, new int[] {0, -2, -9}, false)},
-        {"rest", sample(now, new int[] {1, 3}, new int[] {-1}, false)},
-        {"streak1", sample(now, new int[] {0, 2}, new int[] {0}, false)},
-        {"streak6", sample(now, new int[] {0, 2, 4}, weeklyOffsets(6), false)},
-        {"streak14", sample(now, new int[] {0, 2, 4, 5}, weeklyOffsets(14), false)},
-    };
-    for (String[] c : cases) {
-      Model m = Model.compute(c[1], now);
-      test(ctx, "next/" + c[0], () -> buildNext(ctx, m, false));
-      if (c[0].equals("today") || c[0].equals("nodata")) test(ctx, "next/" + c[0] + "-compact", () -> buildNext(ctx, m, true));
-      test(ctx, "streak/" + c[0], () -> buildStreak(ctx, m));
-      test(ctx, "week/" + c[0], () -> buildWeek(ctx, m));
-    }
-    test(ctx, "layout/widget_next", () -> new RemoteViews(ctx.getPackageName(), R.layout.widget_next));
-    test(ctx, "layout/widget_streak", () -> new RemoteViews(ctx.getPackageName(), R.layout.widget_streak));
-    test(ctx, "layout/widget_week", () -> new RemoteViews(ctx.getPackageName(), R.layout.widget_week));
-  }
-
-  /** SOLO PROVA: disegna i widget su immagini PNG (files/prev_*.png) per controllarne l'aspetto senza la home. */
-  public static void renderPreviews(Context activityCtx) {
-    final Context app0 = activityCtx.getApplicationContext();
-    final Calendar now = Calendar.getInstance();
-    final String[][] cases = {
-        {"today8", sample(now, new int[] {0, 2, 4}, weeklyOffsets(8), false)},
-        {"streak1", sample(now, new int[] {0, 2, 4}, weeklyOffsets(1), false)},
-        {"streak14", sample(now, new int[] {0, 2, 4}, weeklyOffsets(14), false)},
-        {"active", sample(now, new int[] {0, 2, 4}, new int[] {-3}, true)},
-        {"rest", sample(now, new int[] {1, 3}, new int[] {-1}, false)},
-        {"nodata", ""},
-    };
-    for (int night = 0; night < 2; night++) {
-      Configuration cfg = new Configuration(app0.getResources().getConfiguration());
-      cfg.uiMode = (cfg.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | (night == 1 ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
-      Context ctx = app0.createConfigurationContext(cfg);
-      String tag = night == 1 ? "dark" : "light";
-      for (String[] c : cases) {
-        Model m = Model.compute(c[1], now);
-        shoot(ctx, buildNext(ctx, m, false), 250, 110, "prev_next_" + c[0] + "_" + tag, night == 1);
-        if (c[0].equals("today8")) shoot(ctx, buildNext(ctx, m, true), 250, 72, "prev_nextcompact_" + c[0] + "_" + tag, night == 1);
-        shoot(ctx, buildStreak(ctx, m), 110, 110, "prev_streak_" + c[0] + "_" + tag, night == 1);
-        if (c[0].equals("streak14")) shoot(ctx, buildStreak(ctx, m), 92, 92, "prev_streaksmall_" + c[0] + "_" + tag, night == 1);
-        shoot(ctx, buildWeek(ctx, m), 250, 110, "prev_week_" + c[0] + "_" + tag, night == 1);
-      }
-    }
-    Log.i(TEST_TAG, "previews scritti");
-  }
-
-  private static void shoot(Context ctx, RemoteViews rv, int wdp, int hdp, String name, boolean night) {
-    try {
-      float d = ctx.getResources().getDisplayMetrics().density;
-      int w = Math.round(wdp * d), h = Math.round(hdp * d);
-      View v = rv.apply(ctx, new FrameLayout(ctx));
-      v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-      v.layout(0, 0, w, h);
-      Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-      Canvas cv = new Canvas(b);
-      cv.drawColor(night ? 0xFF202124 : 0xFFE4E7EC);
-      v.draw(cv);
-      try (FileOutputStream o = new FileOutputStream(new File(ctx.getFilesDir(), name + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, o); }
-    } catch (Throwable e) { Log.e(TEST_TAG, "shoot " + name + ": " + e); }
-  }
-
   // ------------------------------------------------------------------ interno
-
-  private interface Maker { RemoteViews make() throws Exception; }
-
-  private static void test(Context ctx, String name, Maker maker) {
-    try {
-      RemoteViews rv = maker.make();
-      View v = rv.apply(ctx, new FrameLayout(ctx));
-      if (v == null) throw new IllegalStateException("view nulla");
-      Log.i(TEST_TAG, "OK " + name);
-    } catch (Throwable e) {
-      Log.e(TEST_TAG, "FAIL " + name + ": " + e);
-    }
-  }
 
   private static Class<?> providerClass(int kind) {
     return kind == KIND_NEXT ? NextWorkoutWidget.class : kind == KIND_STREAK ? StreakWidget.class : WeekWidget.class;
@@ -200,12 +103,6 @@ public final class WidgetsHelper {
     return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_JSON, "");
   }
 
-  private static boolean isCompact(Bundle o) {
-    if (o == null) return false;
-    int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
-    return h > 0 && h < 95;
-  }
-
   private static PendingIntent open(Context ctx, int requestCode, String route) {
     Intent i = new Intent(ctx, MainActivity.class)
         .putExtra(EXTRA_ROUTE, route == null ? "home" : route)
@@ -213,82 +110,46 @@ public final class WidgetsHelper {
     return PendingIntent.getActivity(ctx, requestCode, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
   }
 
-  private static boolean isNight(Context ctx) {
-    return (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-  }
+  // ------------------------------------------------------------------ costruzione dei RemoteViews (disegno in WidgetArt)
 
-  // ------------------------------------------------------------------ costruzione dei RemoteViews
-
-  static RemoteViews buildNext(Context ctx, Model m, boolean compact) {
-    RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_next);
-    rv.setTextViewText(R.id.nx_label, m.label);
-    rv.setTextViewText(R.id.nx_title, m.title);
-    rv.setTextViewText(R.id.nx_sub, m.sub);
-    rv.setTextViewText(R.id.nx_cta, m.cta);
-    rv.setViewVisibility(R.id.nx_sub, compact || m.sub.isEmpty() ? View.GONE : View.VISIBLE);
-    rv.setOnClickPendingIntent(R.id.nx_root, open(ctx, 100, m.route));
-    rv.setOnClickPendingIntent(R.id.nx_cta, open(ctx, 101, m.route));
-    return rv;
-  }
-
-  static RemoteViews buildStreak(Context ctx, Model m) {
-    RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_streak);
-    int n = m.runN;
-    rv.setTextViewText(R.id.st_num, String.valueOf(n));
-    rv.setTextViewText(R.id.st_caption, n == 0 ? "Inizia questa settimana" : n == 1 ? "allenamento" : "allenamenti");
-    if (n > 0) {
-      // come in Home: hue 40 -> 0 al crescere da 0 a 30 allenamenti
-      double t = Math.min(n / 30.0, 1.0);
-      float hue = Math.round(40 - 40 * Math.pow(t, 0.8));
-      float alpha = (float) (0.08 + 0.26 * t);   // velo morbido: il testo resta leggibile
-      // colore pieno + alpha della view (setColorFilter con alpha nel colore non darebbe un velo trasparente)
-      rv.setInt(R.id.st_tint, "setColorFilter", hsl(hue, 0.92f, 0.52f));
-      rv.setFloat(R.id.st_tint, "setAlpha", alpha);
-      rv.setViewVisibility(R.id.st_tint, View.VISIBLE);
-      rv.setInt(R.id.st_icon, "setColorFilter", hsl(hue, 0.90f, isNight(ctx) ? 0.64f : 0.36f));
-    } else {
-      rv.setViewVisibility(R.id.st_tint, View.GONE);
-      rv.setInt(R.id.st_icon, "setColorFilter", ContextCompat.getColor(ctx, R.color.widget_flame_idle));
+  /** misura del widget in dp (verticale: larghezza minima x altezza massima; orizzontale: il contrario) */
+  private static float[] size(Context ctx, Bundle o, int kind) {
+    float w = 0, h = 0;
+    if (o != null) {
+      boolean land = ctx.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+      w = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+      h = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
     }
-    rv.setContentDescription(R.id.st_root, "Costanza: " + n + (n == 1 ? " allenamento" : " allenamenti"));
-    rv.setOnClickPendingIntent(R.id.st_root, open(ctx, 200, "progress"));
+    if (w < 40 || h < 40) { w = kind == KIND_STREAK ? 160 : 340; h = 160; }
+    return new float[] {Math.min(w, 900), Math.min(h, 900)};
+  }
+
+  static RemoteViews build(Context ctx, Model m, int kind, float w, float h) {
+    RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_art);
+    String mode = m.look == null ? "auto" : m.look.optString("mode", "auto");
+    // tema "auto": due immagini, il telefono mostra quella giusta (alpha in values / values-night). Tema fisso: la stessa in entrambe.
+    Bitmap light = mode.equals("dark") ? null : draw(ctx, m, kind, WidgetArt.Pal.of(m.look, false), w, h);
+    Bitmap dark = mode.equals("light") ? light : draw(ctx, m, kind, WidgetArt.Pal.of(m.look, true), w, h);
+    rv.setImageViewBitmap(R.id.w_light, light == null ? dark : light);
+    rv.setImageViewBitmap(R.id.w_dark, dark);
+    rv.setContentDescription(android.R.id.background, describe(m, kind));
+    rv.setOnClickPendingIntent(android.R.id.background, open(ctx, 100 * (kind + 1), kind == KIND_NEXT ? m.route : kind == KIND_STREAK ? "progress" : "plan"));
     return rv;
   }
 
-  private static final int[] COL = {R.id.wk_col0, R.id.wk_col1, R.id.wk_col2, R.id.wk_col3, R.id.wk_col4, R.id.wk_col5, R.id.wk_col6};
-  private static final int[] LET = {R.id.wk_l0, R.id.wk_l1, R.id.wk_l2, R.id.wk_l3, R.id.wk_l4, R.id.wk_l5, R.id.wk_l6};
-  private static final int[] DOT = {R.id.wk_d0, R.id.wk_d1, R.id.wk_d2, R.id.wk_d3, R.id.wk_d4, R.id.wk_d5, R.id.wk_d6};
+  static Bitmap draw(Context ctx, Model m, int kind, WidgetArt.Pal p, float w, float h) {
+    return kind == KIND_NEXT ? WidgetArt.next(ctx, m, p, w, h) : kind == KIND_STREAK ? WidgetArt.streak(ctx, m, p, w, h) : WidgetArt.week(ctx, m, p, w, h);
+  }
 
-  static RemoteViews buildWeek(Context ctx, Model m) {
-    RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_week);
-    int accentText = ContextCompat.getColor(ctx, R.color.widget_accent_text);
-    int text2 = ContextCompat.getColor(ctx, R.color.widget_text2);
-    String count;
-    if (m.weekGoal > 0) count = m.weekDone + " di " + m.weekGoal;
-    else count = m.weekDone == 0 ? "Nessun piano" : m.weekDone + (m.weekDone == 1 ? " fatto" : " fatti");
-    rv.setTextViewText(R.id.wk_count, count);
+  /** testo per i lettori di schermo (il contenuto e' un'immagine) */
+  private static String describe(Model m, int kind) {
+    if (kind == KIND_NEXT) return m.label + ", " + m.title + (m.sub.isEmpty() ? "" : ", " + m.sub) + ". " + m.cta;
+    if (kind == KIND_STREAK) return "Costanza: " + m.streak + (m.streak == 1 ? " settimana di fila" : " settimane di fila");
+    StringBuilder sb = new StringBuilder("Questa settimana: " + m.weekDone + (m.weekGoal > 0 ? " di " + m.weekGoal : " fatti"));
     for (int i = 0; i < 7; i++) {
-      Day d = m.days[i];
-      rv.setTextColor(LET[i], d.today ? accentText : text2);
-      rv.setInt(COL[i], "setBackgroundResource", d.today ? R.drawable.widget_today_bg : 0);
-      int res;
-      switch (d.state) {
-        case Day.DONE: res = R.drawable.wk_dot_done; break;
-        case Day.TODAY: res = R.drawable.wk_dot_today; break;
-        case Day.PLANNED: res = R.drawable.wk_dot_planned; break;
-        case Day.MISSED: res = R.drawable.wk_dot_missed; break;
-        default: res = 0;
-      }
-      if (res == 0) {
-        rv.setViewVisibility(DOT[i], View.INVISIBLE);
-      } else {
-        rv.setImageViewResource(DOT[i], res);
-        rv.setViewVisibility(DOT[i], View.VISIBLE);
-      }
-      rv.setContentDescription(COL[i], DAY_FULL[(i + 1) % 7] + (d.today ? " (oggi)" : "") + ": " + d.desc());
+      if (m.days[i].state != Day.REST) sb.append(". ").append(DAY_FULL[(i + 1) % 7]).append(m.days[i].today ? " (oggi)" : "").append(": ").append(m.days[i].desc());
     }
-    rv.setOnClickPendingIntent(R.id.wk_root, open(ctx, 300, "home"));
-    return rv;
+    return sb.toString();
   }
 
   // ------------------------------------------------------------------ modello calcolato dal JSON
@@ -298,12 +159,12 @@ public final class WidgetsHelper {
 
   static final class Day {
     static final int REST = 0, DONE = 1, TODAY = 2, PLANNED = 3, MISSED = 4;
-    int state = REST;
-    boolean today;
+    int state = REST, dom;
+    boolean today, planned, past;
     String desc() {
       switch (state) {
         case DONE: return "fatto";
-        case TODAY: return "da fare oggi";
+        case TODAY: return planned ? "da fare oggi" : "riposo";
         case PLANNED: return "previsto";
         case MISSED: return "mancato";
         default: return "riposo";
@@ -312,13 +173,18 @@ public final class WidgetsHelper {
   }
 
   static final class Entry {
-    String id = "", name = "Allenamento", time = "";
+    String id = "", name = "Allenamento", time = "", icon = "";
     int count, mins;
+    String[][] ex = {};
   }
 
   static final class Model {
     // widget "Prossimo allenamento"
-    String label = "", title = "", sub = "", cta = "", route = "home";
+    String label = "", title = "", sub = "", cta = "", route = "home", icon = "";
+    String[][] ex = {};          // primi esercizi: {nome, "4 x 8"}
+    int count, mins;
+    boolean active, doneToday;
+    JSONObject look;             // colori e tema dell'app (Theme.palette)
     // widget "Costanza": settimane di fila e allenamenti fatti in quelle settimane (mostrati)
     int streak, runN;
     // widget "Settimana"
@@ -334,7 +200,15 @@ public final class WidgetsHelper {
       } catch (JSONException e) {
         Log.w(TAG, "json non valido: " + e);
       }
+      if (root != null) m.look = root.optJSONObject("look");
       if (root == null) {
+        Calendar c0 = (Calendar) nowIn.clone();
+        int t0 = (c0.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+        c0.add(Calendar.DAY_OF_MONTH, -t0);
+        for (int i = 0; i < 7; i++) {
+          m.days[i].dom = c0.get(Calendar.DAY_OF_MONTH); m.days[i].today = i == t0; m.days[i].past = i < t0;
+          c0.add(Calendar.DAY_OF_MONTH, 1);
+        }
         m.label = "GYMFLOW"; m.title = "Apri l'app"; m.sub = "per caricare il tuo piano"; m.cta = "Apri"; m.route = "home";
         return m;
       }
@@ -377,7 +251,7 @@ public final class WidgetsHelper {
         String k = key(c);
         Integer n = perDay.get(k);
         Day d = m.days[i];
-        d.today = k.equals(todayKey);
+        d.today = k.equals(todayKey); d.dom = c.get(Calendar.DAY_OF_MONTH); d.past = k.compareTo(todayKey) < 0; d.planned = entryFor(sched, ovr, c) != null;
         if (n != null && n > 0) { d.state = Day.DONE; m.weekDone += n; }
         else if (d.today) d.state = Day.TODAY;
         else if (entryFor(sched, ovr, c) != null) d.state = k.compareTo(todayKey) > 0 ? Day.PLANNED : Day.MISSED;
@@ -407,6 +281,9 @@ public final class WidgetsHelper {
       }
       String nextShort = next == null ? "" : DAY_ABBR[nextDow] + " · " + next.name + (next.time.isEmpty() ? "" : " · " + next.time);
 
+      Entry shown = todayEntry != null ? todayEntry : next;
+      if (shown != null) m.icon = shown.icon;
+      m.active = active != null; m.doneToday = doneToday;
       if (active != null) {
         m.label = "IN CORSO";
         m.title = active.optString("name", "Allenamento");
@@ -424,13 +301,13 @@ public final class WidgetsHelper {
       } else if (todayEntry != null) {
         m.label = "OGGI" + (todayEntry.time.isEmpty() ? "" : " · " + todayEntry.time);
         m.title = todayEntry.name;
-        m.sub = detail(todayEntry);
+        m.sub = detail(todayEntry); m.count = todayEntry.count; m.mins = todayEntry.mins; m.ex = todayEntry.ex;
         if (todayEntry.id.isEmpty()) { m.cta = "Piano"; m.route = "plan"; }
         else { m.cta = "Inizia"; m.route = "workout?routineId=" + Uri.encode(todayEntry.id); }
       } else if (next != null) {
         m.label = "PROSSIMO · " + DAY_ABBR[nextDow].toUpperCase(Locale.ITALY) + (next.time.isEmpty() ? "" : " " + next.time);
         m.title = next.name;
-        m.sub = detail(next);
+        m.sub = detail(next); m.count = next.count; m.mins = next.mins; m.ex = next.ex;
         m.cta = "Piano"; m.route = "plan";
       } else {
         m.label = "NESSUN PIANO";
@@ -445,6 +322,15 @@ public final class WidgetsHelper {
       if (e == null) return null;
       Entry en = new Entry();
       en.id = e.optString("id", ""); en.name = e.optString("name", "Allenamento");
+      en.icon = e.optString("icon", "");
+      JSONArray x = e.optJSONArray("ex");
+      if (x != null) {
+        en.ex = new String[x.length()][2];
+        for (int i = 0; i < x.length(); i++) {
+          JSONArray r = x.optJSONArray(i);
+          en.ex[i][0] = r == null ? "" : r.optString(0); en.ex[i][1] = r == null ? "" : r.optString(1);
+        }
+      }
       en.time = e.optString("time", ""); en.count = e.optInt("count", 0); en.mins = e.optInt("mins", 0);
       return en;
     }
@@ -480,55 +366,6 @@ public final class WidgetsHelper {
       return key(c);
     } catch (NumberFormatException e) {
       return null;
-    }
-  }
-
-  /** HSL (hue in gradi, s e l in 0..1) -> colore ARGB opaco. */
-  private static int hsl(float h, float s, float l) {
-    float c = (1 - Math.abs(2 * l - 1)) * s;
-    float x = c * (1 - Math.abs((h / 60f) % 2 - 1));
-    float mm = l - c / 2;
-    float r, g, b;
-    if (h < 60) { r = c; g = x; b = 0; }
-    else if (h < 120) { r = x; g = c; b = 0; }
-    else { r = 0; g = c; b = x; }
-    return Color.rgb(Math.round((r + mm) * 255), Math.round((g + mm) * 255), Math.round((b + mm) * 255));
-  }
-
-  // ------------------------------------------------------------------ dati di esempio per selfTest
-
-  private static int[] weeklyOffsets(int weeks) {
-    int[] o = new int[weeks];
-    for (int i = 0; i < weeks; i++) o[i] = -7 * i;
-    return o;
-  }
-
-  /** JSON di prova: schedOffsets = giorni (rispetto a oggi) con una scheda, sessOffsets = giorni con una sessione. */
-  private static String sample(Calendar now, int[] schedOffsets, int[] sessOffsets, boolean active) {
-    try {
-      JSONObject root = new JSONObject();
-      root.put("v", 1).put("name", "Marco");
-      JSONObject sch = new JSONObject();
-      String[] names = {"Push", "Pull", "Legs", "Upper body", "Full body"};
-      int n = 0;
-      for (int off : schedOffsets) {
-        Calendar c = (Calendar) now.clone(); c.add(Calendar.DAY_OF_MONTH, off);
-        int dow = c.get(Calendar.DAY_OF_WEEK) - 1;
-        sch.put(String.valueOf(dow), new JSONObject().put("id", "r" + n).put("name", names[n % names.length]).put("time", "18:30").put("count", 6).put("mins", 40));
-        n++;
-      }
-      root.put("schedule", sch);
-      JSONArray ss = new JSONArray();
-      for (int off : sessOffsets) {
-        Calendar c = (Calendar) now.clone(); c.add(Calendar.DAY_OF_MONTH, off);
-        ss.put(key(c));
-      }
-      root.put("sessions", ss);
-      if (active) root.put("active", new JSONObject().put("name", "Push").put("startedAt", System.currentTimeMillis() - 1500000L));
-      else root.put("active", JSONObject.NULL);
-      return root.toString();
-    } catch (JSONException e) {
-      return "";
     }
   }
 }

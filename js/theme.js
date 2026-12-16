@@ -181,5 +181,14 @@
     }
   }
 
-  window.Theme = { init, apply, PRESETS, resolveTheme, BLU_NOTTE };
+  /** colori pronti per un tema ('light' | 'dark') con l'accento scelto: servono ai widget Android, che si disegnano fuori dall'app.
+      a/a2 = gradiente, l = riflesso chiaro, on = testo sopra l'accento, t = accento come testo, b = accento come testo su bianco */
+  function palette(theme) {
+    const s = (window.Store && Store.state && Store.state.settings) || {};
+    const rgb = effectiveAccent(s.accent, theme), hex = toHex(rgb);
+    const light = hex === BLU_NOTTE || hex === BLU_NOTTE_DARK ? [120, 160, 255] : mix(rgb, [255, 255, 255], 0.45);
+    return { a: hex, a2: toHex(accentTwo(s.accent, rgb, theme)), l: toHex(light), on: luminance(rgb) > 0.5 ? '#000000' : '#FFFFFF', t: toHex(accentText(rgb, theme)), b: toHex(accentText(rgb, 'light')) };
+  }
+
+  window.Theme = { init, apply, palette, PRESETS, resolveTheme, BLU_NOTTE };
 })();

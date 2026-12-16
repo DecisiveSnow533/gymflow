@@ -1,22 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Colori dei widget della Home (tema chiaro). Versione scura in values-night/colors.xml -->
+<!-- Colori della notifica del recupero. Versione scura in values-night/colors.xml. (I colori dei widget arrivano dall'app: vedi WidgetArt) -->
 <resources>
-    <color name="widget_card">#FFFFFF</color>
-    <color name="widget_text">#1D1D1F</color>
-    <color name="widget_text2">#6E6E73</color>
-    <!-- secondario piu' scuro: serve sopra lo sfondo rosso della Costanza (contrasto AA) -->
-    <color name="widget_text2_strong">#3C3C43</color>
-    <color name="widget_accent">#0A84FF</color>
-    <!-- accento per il testo piccolo (contrasto AA su bianco) -->
-    <color name="widget_accent_text">#0066CC</color>
-    <color name="widget_today_soft">#1A0A84FF</color>
-    <color name="widget_missed">#D1D1D6</color>
-    <color name="widget_flame_idle">#8E8E93</color>
-    <color name="widget_hero">#0B0C10</color>
-    <color name="widget_hero_text">#FFFFFF</color>
-    <color name="widget_hero_text2">#B8FFFFFF</color>
-    <color name="widget_hero_label">#A6FFFFFF</color>
-
     <!-- Notifica del recupero (tema chiaro). Grigi neutri semitrasparenti (stile iOS/M3): stanno bene anche se la
          tendina del telefono non segue il tema; l'accento arriva dall'app (vedi RestTimer) -->
     <color name="notif_container">#1F767680</color>

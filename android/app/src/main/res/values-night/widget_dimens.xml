@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- quale delle due immagini del widget si vede col tema del telefono -->
+<resources>
+    <item name="w_light" format="float" type="dimen">0</item>
+    <item name="w_dark" format="float" type="dimen">1</item>
+</resources>
