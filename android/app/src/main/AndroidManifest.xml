@@ -70,6 +70,36 @@
                 android:resource="@xml/widget_week_info" />
         </receiver>
 
+        <receiver
+            android:name=".widgets.RankWidget"
+            android:exported="true"
+            android:label="@string/widget_rank_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_rank_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.VolumeWidget"
+            android:exported="true"
+            android:label="@string/widget_volume_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_volume_info" />
+        </receiver>
+
         <!-- Recupero: pulsanti della notifica (-15 s, +15 s, Salta) e allarme di fine -->
         <receiver
             android:name=".RestReceiver"

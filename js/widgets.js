@@ -8,7 +8,8 @@
     "sessions":["2026-12-02", ...],                                                                  // data locale di OGNI sessione salvata (ultimi ~400 gg)
     "active":{"name":"Push","startedAt":1700000000000} | null,
     "look":{"mode":"light|dark|auto","light":{a,a2,l,on,t,b},"dark":{…}}}                              // colori dell'app (Theme.palette)
-   v5.4: ogni allenamento porta anche "icon" (interno dell'SVG 24x24 dell'icona della scheda) e "ex" (primi esercizi: [nome, "4 × 8"]). */
+   v5.4: ogni allenamento porta anche "icon" (interno dell'SVG 24x24 dell'icona della scheda) e "ex" (primi esercizi: [nome, "4 × 8"]).
+   v5.5: "rank" (rank atleta + colore di ogni muscolo) e "vol" (carico per giorno, ultime 9 settimane, nell'unità scelta). */
 (function () {
   const HISTORY_DAYS = 400;   // abbastanza per una costanza lunga senza inviare tutta la cronologia
 
@@ -40,6 +41,26 @@
       const t = ((Store.state || {}).settings || {}).theme;
       return { mode: t === 'light' || t === 'dark' ? t : 'auto', light: Theme.palette('light'), dark: Theme.palette('dark') };
     } catch (e) { return null; }
+  }
+
+  /** rank atleta e colori dei muscoli (widget "Rank"): stessi calcoli della pagina Rank */
+  function rank() {
+    try {
+      const G = window.GF_RANKS, o = G.overall(), body = {}, all = G.list(null, true);
+      all.forEach(m => { body[m.muscleId] = [m.rank.color, m.rank.color2]; });
+      const top = all.filter(m => m.points > 0).slice(0, 3).map(m => [m.label, m.rank.name, m.rank.color, m.rank.color2]);
+      return { name: o.name, tier: o.tierId, div: o.div || 0, c1: o.color, c2: o.color2, p: +o.progress.toFixed(3), next: o.nextName || '', miss: o.nextAt ? Math.max(1, Math.ceil(o.nextAt - o.points)) : 0, body, top };
+    } catch (e) { return null; }
+  }
+  /** carico sollevato giorno per giorno (widget "Volume"): le settimane le somma il lato nativo, così resta giusto anche dopo lunedì */
+  function volume() {
+    const days = {}, from = Date.now() - 64 * 86400000;
+    ((Store.state || {}).sessions || []).forEach(s => {
+      const t = Date.parse(s && s.date); if (!isFinite(t) || t < from) return;
+      const k = Store.dayKey(new Date(t)); days[k] = (days[k] || 0) + (Store.sessionVolume(s) || 0);
+    });
+    Object.keys(days).forEach(k => { days[k] = Math.round(Store.toDisplay(days[k])); });
+    return { unit: Store.unit(), days };
   }
 
   function buildData() {
@@ -78,7 +99,7 @@
       overrides[k] = r ? entry(r, o.time) : null;
     }
 
-    return { v: 1, name: (st.settings && st.settings.name) || '', schedule, overrides, sessions, active, look: look() };
+    return { v: 1, name: (st.settings && st.settings.name) || '', schedule, overrides, sessions, active, look: look(), rank: rank(), vol: volume() };
   }
 
   function push() {

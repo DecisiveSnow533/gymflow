@@ -6,4 +6,8 @@
     <string name="widget_streak_desc">Da quante settimane di fila ti alleni.</string>
     <string name="widget_week_name">Settimana</string>
     <string name="widget_week_desc">I giorni della settimana con gli allenamenti fatti e quelli in programma.</string>
+    <string name="widget_rank_name">Rank</string>
+    <string name="widget_rank_desc">Il tuo rank, quanto manca al prossimo e la sagoma con il livello di ogni muscolo.</string>
+    <string name="widget_volume_name">Volume</string>
+    <string name="widget_volume_desc">Quanto hai sollevato questa settimana, a confronto con le ultime otto.</string>
 </resources>

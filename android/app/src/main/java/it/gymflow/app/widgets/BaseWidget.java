@@ -7,7 +7,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import it.gymflow.app.WidgetsHelper;
 
-/** Base dei tre widget: disegna con WidgetsHelper e si riaggiorna al cambio di data/ora/fuso (mezzanotte). */
+/** Base dei widget: disegna con WidgetsHelper e si riaggiorna al cambio di data/ora/fuso (mezzanotte). */
 abstract class BaseWidget extends AppWidgetProvider {
   abstract int kind();
 

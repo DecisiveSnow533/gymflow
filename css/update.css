@@ -1,55 +1,63 @@
-/* GymFlow — "Aggiornamento disponibile" (prefisso upd-) · 5.3.2: avviso compatto in stile iOS.
-   Piccolo riquadro centrato (270–300 px) su un velo scuro, marchio nel colore scelto, versione, una riga di testo,
-   al massimo 3 novità brevi, due pulsanti affiancati divisi da linee sottili come gli avvisi di iPhone.
-   Entrata: velo che sfuma + riquadro che passa da 1,08 a 1 (solo opacity/transform). */
+/* GymFlow — "Nuova versione" (prefisso upd-) · 5.5.0: foglio pieno che sale dal basso, attaccato allo schermo, compatto:
+   marchio nel colore scelto, versione, al massimo 3 novità, un pulsante primario e "Più tardi". Dietro il velo è quasi pieno,
+   così si vede solo il foglio. Si animano solo opacity e transform. */
 .upd-backdrop {
   position: fixed; inset: 0; z-index: 250;
-  display: grid; place-items: center;
-  padding: calc(var(--safe-t) + 24px) calc(var(--safe-r) + 24px) calc(var(--safe-b) + 24px) calc(var(--safe-l) + 24px);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: calc(var(--safe-t) + 24px) 0 0;
 }
 .upd-backdrop::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: rgba(0, 0, 0, .32); opacity: 0; transition: opacity .25s ease-out;
+  background: rgba(8, 8, 12, .84); opacity: 0; transition: opacity .35s ease-out;
 }
-html[data-theme="dark"] .upd-backdrop::before { background: rgba(0, 0, 0, .55); }
+html[data-theme="dark"] .upd-backdrop::before { background: rgba(0, 0, 0, .9); }
 .upd-backdrop.open::before { opacity: 1; }
 
 .upd-card {
-  width: min(300px, 100%); max-height: 100%; overflow: hidden auto; overscroll-behavior: contain;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--bg-elev) 96%, transparent);
-  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(0, 0, 0, .06);
-  color: var(--fg); text-align: center;
-  opacity: 0; transform: scale(1.08);
-  transition: opacity .2s ease-out, transform .32s var(--ease);
+  position: relative; isolation: isolate;
+  display: flex; flex-direction: column; gap: 16px;
+  width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px calc(20px + var(--safe-r)) calc(8px + var(--safe-b)) calc(20px + var(--safe-l));
+  border-radius: 28px 28px 0 0;
+  background: var(--bg-elev);
+  box-shadow: 0 -18px 50px -20px rgba(0, 0, 0, .4);
+  transform: translate3d(0, 100%, 0);
+  transition: transform .48s var(--ease-ios);
 }
-html[data-theme="dark"] .upd-card { box-shadow: 0 24px 60px -18px rgba(0, 0, 0, .7), 0 0 0 .5px rgba(255, 255, 255, .08); }
-.upd-backdrop.open .upd-card { opacity: 1; transform: none; }
+html[data-theme="dark"] .upd-card { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09), 0 -18px 50px -20px rgba(0, 0, 0, .8); }
+.upd-backdrop.open .upd-card { transform: none; }
+.upd-card.dragging { transition: none; }
+.upd-card:focus { outline: none; }
+.upd-handle { flex: none; width: 34px; height: 4px; margin: 0 auto -2px; border-radius: 2px; background: var(--fg-3); opacity: .45; touch-action: none; }
 
-.upd-body { display: flex; flex-direction: column; align-items: center; padding: 20px 18px 16px; }
-.upd-logo {
-  display: block; width: 48px; height: 48px; margin-bottom: 10px; border-radius: 23%; overflow: hidden; background: var(--mark-bg);
-  box-shadow: 0 10px 22px -10px rgba(var(--accent-rgb), .7);
-}
+/* testata: marchio a sinistra, versione e una riga accanto */
+.upd-hero { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; padding-top: 6px; touch-action: none; }
+.upd-logo { grid-row: 1 / span 2; width: 48px; height: 48px; border-radius: 23%; overflow: hidden; background: var(--mark-bg); }
 .upd-logo .gf-mark { display: block; width: 100%; height: 100%; }
-.upd-title { margin: 0; font-size: 17px; line-height: 1.25; font-weight: 650; letter-spacing: -.02em; }
+.upd-eyebrow { display: none; }
+.upd-title { align-self: end; margin: 0; font-size: 20px; line-height: 1.2; font-weight: 650; letter-spacing: -.03em; color: var(--fg); }
 .upd-ver { font-variant-numeric: tabular-nums; }
-.upd-text { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--fg-2); text-wrap: balance; }
-.upd-notes { width: 100%; margin: 12px 0 0; padding: 10px 12px; list-style: none; border-radius: 12px; background: var(--sheet-inner); text-align: left; display: flex; flex-direction: column; gap: 6px; }
-.upd-notes li { position: relative; padding-left: 14px; font-size: 12.5px; line-height: 1.35; color: var(--fg); letter-spacing: -.005em; }
-.upd-notes li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.upd-text { align-self: start; margin: 1px 0 0; font-size: 14px; line-height: 1.35; color: var(--fg-2); }
 
-/* pulsanti affiancati, divisi da linee sottili (avviso iOS) */
-.upd-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: .5px solid var(--sep); }
-.upd-btn { min-height: 46px; padding: 0 10px; font-size: 16px; color: var(--accent-text); display: grid; place-items: center; -webkit-tap-highlight-color: transparent; transition: background-color .15s ease-out; }
-.upd-btn:active { background: var(--fill); }
-.upd-later { font-weight: 500; border-right: .5px solid var(--sep); }
-.upd-go { font-weight: 650; }
-.upd-go:disabled { opacity: .8; }
-.upd-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: upd-spin .8s linear infinite; }
+.upd-notes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
+.upd-notes li { display: flex; align-items: flex-start; gap: 10px; font-size: 14.5px; line-height: 1.38; color: var(--fg); letter-spacing: -.01em; }
+.upd-li-ic { flex: none; display: grid; place-items: center; width: 18px; height: 20px; color: var(--accent-text); }
+.upd-li-ic svg { width: 15px; height: 15px; stroke-width: 2.4; }
+
+.upd-actions { display: flex; flex-direction: column; gap: 0; }
+.upd-actions .upd-go { min-height: 48px; font-size: 16px; }
+.upd-actions .upd-later { min-height: 44px; font-size: 15px; font-weight: 500; color: var(--fg-2); background: none; }
+.upd-go span { display: inline-flex; }
+.upd-go:disabled { opacity: .85; }
+.upd-spin { width: 17px; height: 17px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: upd-spin .8s linear infinite; }
 @keyframes upd-spin { to { transform: rotate(360deg); } }
 
-@media (max-height: 500px) { .upd-notes { display: none; } .upd-body { padding: 14px 16px 12px; } .upd-logo { width: 38px; height: 38px; margin-bottom: 6px; } }
-@media (prefers-reduced-motion: reduce) { .upd-backdrop::before, .upd-card { transition: none; } .upd-card { transform: none; } .upd-spin { animation: none; } }
-.upd-btn:focus { outline: none; }
-.upd-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 12px; }
+/* schermi larghi, e telefono in orizzontale: finestrella al centro */
+@media (min-width: 700px) and (min-height: 501px), (max-height: 500px) {
+  .upd-backdrop { align-items: center; padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 16px); }
+  .upd-handle { display: none; }
+  .upd-card { max-width: 380px; padding: 20px 20px 8px; border-radius: 26px; opacity: 0; transform: translate3d(0, 14px, 0) scale(.97); transition: opacity .2s ease-out, transform .42s var(--ease); }
+  .upd-backdrop.open .upd-card { opacity: 1; }
+  .upd-hero { padding-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .upd-backdrop::before, .upd-card { transition: none; } .upd-spin { animation: none; } }

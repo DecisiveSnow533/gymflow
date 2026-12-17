@@ -276,7 +276,9 @@
   }
   function buildTabbar() {
     const nav = $('#tabbar'); nav.innerHTML = '';
-    nav.append(h('span', { class: 'tab-lens', 'aria-hidden': 'true' }));   // la lente (posizionata con le misure vere delle schede)
+    // la lente: il contenitore si SPOSTA (--lx), la bolla dentro si INGRANDISCE. Mai le due cose sullo stesso elemento:
+    // la proprietà CSS "scale" moltiplica anche lo spostamento e la bolla scappava fuori dalla barra
+    nav.append(h('span', { class: 'tab-lens', 'aria-hidden': 'true' }, h('i', { class: 'lens-b' })));
     nav.classList.add('lens-init');
     // pulsanti (non link): su Android la pressione lunga su un link apre il menu del sistema e interrompe il trascinamento della lente
     TABS.forEach(t => nav.append(h('button', { class: 'tab', type: 'button', 'data-tab': t.id, 'aria-label': t.label, title: t.label, onClick: () => { if (t.id !== tabOf(currentName) || location.hash !== '#/' + t.id) navigate(t.id); } },
@@ -295,70 +297,85 @@
     const tab = nav.querySelectorAll('.tab')[Math.max(idx, 0)];
     if (!tab || !tab.offsetWidth) return;
     if (instant) nav.classList.add('lens-init');
-    nav.style.setProperty('--lw', tab.offsetWidth + 'px');
-    if (!nav.classList.contains('dragging')) nav.style.setProperty('--lx', tab.offsetLeft + 'px');
+    const lens = nav.querySelector('.tab-lens');
+    lens.style.setProperty('--lw', tab.offsetWidth + 'px');
+    if (!nav.classList.contains('dragging')) lens.style.setProperty('--lx', tab.offsetLeft + 'px');
     if (instant) requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.remove('lens-init')));
   }
 
-  /* Tieni premuto sulla capsula (o scorri di lato): la lente si ingrandisce e la trascini sulle altre schede;
-     lasciando il dito si apre la scheda sotto la lente. Solo nella capsula del telefono (non nella barra laterale). */
+  /* Tieni premuto sulla capsula (o scorri di lato): la lente diventa una bolla grande, centrata sotto il dito, e la trascini
+     sulle altre schede; lasciando il dito si apre la scheda sotto la bolla. Solo nella capsula del telefono. */
   function setupTabDrag(nav) {
     if (!nav || nav._drag) return; nav._drag = true;
     const capsule = () => !window.matchMedia || matchMedia('(max-width: 899px), (max-height: 500px)').matches;
-    const PAD = 6, GROW = 1.42;  // GROW = scale orizzontale della lente in css/core.css (.tabbar.dragging .tab-lens)
-    const HOLD = 180;            // ms di pressione prima che la lente si ingrandisca
+    const HOLD = 160;            // ms di pressione prima che la lente si ingrandisca
+    const lens = nav.querySelector('.tab-lens'), bubble = lens.querySelector('.lens-b');
     let timer = 0, down = null, drag = false, hover = -1, eatClick = false;
+    let geo = null, raf = 0, pos = 0, goal = 0, last = 0, squash = 0;      // misure prese una volta sola; posizione animata e obiettivo
     const tabs = () => [...nav.querySelectorAll('.tab')];
-    function place(x) {
-      const r = nav.getBoundingClientRect(), list = tabs();
-      if (!list.length) return;
-      const lw = list[0].offsetWidth, first = list[0].offsetLeft, last = list[list.length - 1].offsetLeft;
-      // la lente ingrandita (GROW in larghezza) non supera mai i bordi della capsula
-      const ext = lw * (GROW - 1) / 2;
-      const lx = Math.max(first + ext - PAD + 2, Math.min(last - ext + PAD - 2, x - r.left - lw / 2));
-      nav.style.setProperty('--lx', lx.toFixed(1) + 'px');
-      // scheda sotto il dito = quella col centro più vicino al centro della lente
-      const cx = lx + lw / 2;
+    function measure() {
+      const list = tabs(), r = nav.getBoundingClientRect();
+      geo = { left: r.left, w: list[0].offsetWidth, xs: list.map(t => t.offsetLeft), list };
+    }
+    /** il dito è in x: la bolla ci va sotto, ma il suo centro resta sempre fra la prima e l'ultima scheda */
+    function aim(x) {
+      const g = geo, n = g.xs.length;
+      goal = Math.max(g.xs[0], Math.min(g.xs[n - 1], x - g.left - g.w / 2));
       let i = 0, best = Infinity;
-      list.forEach((t, k) => { const d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - cx); if (d < best) { best = d; i = k; } });
+      g.xs.forEach((v, k) => { const d = Math.abs(v - goal); if (d < best) { best = d; i = k; } });
       if (i !== hover) {
-        hover = i;
-        list.forEach((a, k) => a.classList.toggle('hover', k === i));
-        if (drag) { try { haptic(5); } catch (e) { } }
+        const first = hover < 0; hover = i;
+        g.list.forEach((a, k) => a.classList.toggle('hover', k === i));
+        if (!first) { try { haptic(5); } catch (e) { } }
       }
+    }
+    // un fotogramma: insegue il dito in modo morbido (uguale a 60 o 120 Hz) e si allunga appena con la velocità
+    function frame(t) {
+      if (!drag) return;
+      const dt = Math.min(40, last ? t - last : 16); last = t;
+      const step = (goal - pos) * (1 - Math.exp(-dt / 38)); pos += step;
+      const v = Math.min(1, Math.abs(step) / dt / 1.1);
+      squash += (v - squash) * (1 - Math.exp(-dt / 70));
+      lens.style.setProperty('--lx', pos.toFixed(2) + 'px');
+      bubble.style.setProperty('--sq', squash.toFixed(3));
+      raf = requestAnimationFrame(frame);
     }
     function start() {
       if (!down || drag) return;
-      drag = true; eatClick = true;
+      measure(); drag = true; hover = -1; last = 0; squash = 0;
       if (typeof down.id === 'number') { try { nav.setPointerCapture(down.id); } catch (e) { } }
-      hover = -1;
-      try { place(down.x); } catch (e) { }
-      // la lente arriva sotto il dito con un breve scivolamento, poi lo segue senza ritardo
-      nav.classList.add('dragging', 'grab'); setTimeout(() => nav.classList.remove('grab'), 220);
+      // si parte da dove si trova la lente adesso (anche a metà di uno spostamento)
+      pos = lens.getBoundingClientRect().left - geo.left;
+      lens.style.setProperty('--lx', pos.toFixed(2) + 'px');
+      nav.classList.add('dragging');
+      aim(down.x);
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
       try { haptic(10); } catch (e) { }
     }
     function finish(cancel) {
       clearTimeout(timer);
       if (!down) return false;
-      const was = drag; down = null; drag = false;
+      const was = drag, mouse = typeof down.id === 'number'; down = null; drag = false;
       if (!was) return false;
-      nav.classList.remove('dragging', 'grab');
+      cancelAnimationFrame(raf);
+      nav.classList.remove('dragging'); bubble.style.removeProperty('--sq');
       tabs().forEach(a => a.classList.remove('hover'));
       const t = TABS[hover];
-      if (!cancel && t && t.id !== tabOf(currentName)) navigate(t.id); else placeLens();
-      setTimeout(() => { eatClick = false; }, 450);
+      if (!cancel && t && t.id !== tabOf(currentName)) navigate(t.id);
+      placeLens();
+      if (mouse) { eatClick = true; setTimeout(() => { eatClick = false; }, 60); }   // col dito il click è già annullato in touchend
       return true;
     }
     function begin(id, x, y) {
-      down = { id, x, y }; drag = false;
+      down = { id, x, x0: x, y }; drag = false;
       clearTimeout(timer); timer = setTimeout(start, HOLD);
     }
-    function moveTo(x, y) {
+    function moveTo(x) {
       if (!down) return false;
-      if (drag) { place(x); return true; }
-      if (Math.abs(y - down.y) > 14) { clearTimeout(timer); down = null; return false; }      // gesto verticale: niente
-      if (Math.abs(x - down.x) > 8) { clearTimeout(timer); start(); place(x); return true; }  // scorrendo di lato parte subito
-      return false;
+      down.x = x;                                                             // il pollice può anche salire o scendere: non annulla niente
+      if (!drag && Math.abs(x - down.x0) > 7) { clearTimeout(timer); start(); } // scorrendo di lato parte subito
+      if (drag) aim(x);
+      return drag;
     }
 
     // DITO (Android/iPhone): eventi touch, i più affidabili nel WebView. Il tocco breve resta un normale tocco sulla scheda.
@@ -369,7 +386,7 @@
     nav.addEventListener('touchmove', e => {
       if (!down || down.id !== 'touch') return;
       const t = e.touches[0];
-      if (moveTo(t.clientX, t.clientY) || drag) e.preventDefault();
+      if (moveTo(t.clientX)) e.preventDefault();
     }, { passive: false });
     nav.addEventListener('touchend', e => { if (down && down.id === 'touch' && finish(false)) e.preventDefault(); }, { passive: false });
     nav.addEventListener('touchcancel', () => { if (down && down.id === 'touch') finish(true); });
@@ -379,7 +396,7 @@
       if (e.pointerType === 'touch' || !capsule() || (e.pointerType === 'mouse' && e.button !== 0)) return;
       begin(e.pointerId, e.clientX, e.clientY);
     });
-    nav.addEventListener('pointermove', e => { if (down && down.id === e.pointerId) moveTo(e.clientX, e.clientY); });
+    nav.addEventListener('pointermove', e => { if (down && down.id === e.pointerId) moveTo(e.clientX); });
     nav.addEventListener('pointerup', e => { if (down && down.id === e.pointerId) finish(false); });
     nav.addEventListener('pointercancel', e => { if (down && down.id === e.pointerId) finish(true); });
 
@@ -392,19 +409,13 @@
       const id = a.dataset.tab;
       a.classList.toggle('active', id === tabOf(currentName));
     });
-    // l'indicatore (lente di vetro) scivola sotto la tab attiva; mentre si sposta si allunga come una goccia (.moving)
+    // l'indicatore (lente di vetro) scivola sotto la tab attiva
     const idx = TABS.findIndex(t => t.id === tabOf(currentName)), nav = $('#tabbar');
     if (nav) {
-      if (idx >= 0 && lensIdx >= 0 && idx !== lensIdx) {
-        nav.classList.remove('moving'); void nav.offsetWidth; nav.classList.add('moving');
-        clearTimeout(lensTimer); lensTimer = setTimeout(() => nav.classList.remove('moving'), 220);
-      }
-      if (idx >= 0) lensIdx = idx;
       nav.style.setProperty('--i', Math.max(idx, 0)); nav.style.setProperty('--n', TABS.length); nav.classList.toggle('no-active', idx < 0);
       placeLens();
     }
   }
-  let lensIdx = -1, lensTimer = 0;
   /** scheda della tab bar a cui appartiene una pagina (le pagine interne accendono la loro scheda) */
   function tabOf(name) { return name === 'ranks' ? 'progress' : name; }
   // html.scrolled quando la pagina è scorsa: le viste possono compattare le intestazioni di vetro.
@@ -592,7 +603,7 @@
 
   const App = {
     $, $$, h, esc, icon, exIcon, exIconName, fmt, sheet, confirm, toast, haptic, navigate, pushBack, goBack, revealField, countUp, routineIcon, routineIconName, ROUTINE_ICONS,
-    VERSION: '5.4.0',
+    VERSION: '5.5.0',
     /** App.registerView('home', {render(container, params){ ...; return cleanupFn? }}) */
     registerView(name, v) { views[name] = v; },
     rerender: route,

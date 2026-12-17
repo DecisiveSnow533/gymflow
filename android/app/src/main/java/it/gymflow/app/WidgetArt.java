@@ -21,8 +21,12 @@ import android.util.DisplayMetrics;
 import androidx.core.graphics.PathParser;
 import it.gymflow.app.WidgetsHelper.Day;
 import it.gymflow.app.WidgetsHelper.Model;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -573,5 +577,257 @@ final class WidgetArt {
       n.type(ts, d.today ? 2 : 0, d.today ? q.fg : d.past ? q.fg3 : q.fg2, -.01f);
       n.center(num, cx, n.mid(dy));
     }
+  }
+
+  // ------------------------------------------------------------------ 4) Rank
+
+  /** sagoma (assets/widget/body.json, generata da js/bodymap.js): [0] fronte, [1] retro; viewBox 724 x 1448 */
+  private static final class Region {
+    String muscle;
+    boolean hair;
+    Path path;
+  }
+  private static Region[][] BODY;
+  private static Path[] EDGE;
+
+  private static synchronized void loadBody(Context ctx) {
+    if (BODY != null) return;
+    Region[][] out = new Region[2][];
+    Path[] edge = new Path[2];
+    try (InputStream in = ctx.getAssets().open("widget/body.json")) {
+      ByteArrayOutputStream buf = new ByteArrayOutputStream();
+      byte[] b = new byte[16384];
+      for (int k; (k = in.read(b)) > 0; ) buf.write(b, 0, k);
+      JSONObject o = new JSONObject(buf.toString("UTF-8"));
+      for (int s = 0; s < 2; s++) {
+        JSONArray a = o.getJSONArray(s == 0 ? "front" : "back");
+        out[s] = new Region[a.length()];
+        for (int i = 0; i < a.length(); i++) {
+          JSONArray r = a.getJSONArray(i);
+          Region g = new Region();
+          g.muscle = r.getString(0);
+          g.hair = r.getString(1).equals("hair");
+          g.path = PathParser.createPathFromPathData(r.getString(2));
+          out[s][i] = g;
+        }
+        edge[s] = PathParser.createPathFromPathData(o.getString(s == 0 ? "borderFront" : "borderBack"));
+      }
+      EDGE = edge;
+      BODY = out;
+    } catch (Exception e) {
+      BODY = new Region[2][0];                                      // senza sagoma il widget mostra solo il rank
+      EDGE = new Path[2];
+    }
+  }
+
+  /** una figura alta h (larga meta'), muscoli col gradiente del loro rank come nella pagina Rank */
+  private static void figure(Pen n, Pal q, JSONObject body, int side, float x, float y, float h) {
+    loadBody(n.ctx);
+    float k = h / 1448;
+    int base = q.dark ? 0xFF2D2D30 : 0xFFEDEDF0, edge = q.dark ? 0xFF434347 : 0xFFDEDEE2;
+    n.c.save();
+    n.c.translate(x - (side == 1 ? 724 * k : 0), y);
+    n.c.scale(k, k);
+    for (Region g : BODY[side]) {
+      Paint p = n.fill(g.hair ? edge : base);
+      JSONArray c = body == null || g.muscle.isEmpty() ? null : body.optJSONArray(g.muscle);
+      if (c != null) {
+        RectF r = new RectF();
+        g.path.computeBounds(r, true);
+        p.setShader(new LinearGradient(0, r.top, 0, r.bottom, hex(c.optString(0), base), hex(c.optString(1), base), Shader.TileMode.CLAMP));
+      }
+      n.c.drawPath(g.path, p);
+    }
+    if (EDGE[side] != null) n.c.drawPath(EDGE[side], n.stroke(edge, .9f / k));
+    n.c.restore();
+  }
+
+  private static int hex(String s, int def) {
+    try {
+      return Color.parseColor(s);
+    } catch (RuntimeException e) {
+      return def;
+    }
+  }
+
+  private static final String SHIELD = "M24 2.5 L43 9.6 c1.1 .4 1.8 1.4 1.8 2.6 V27 c0 12.4 -8.2 21.6 -19.6 26.2 a3.3 3.3 0 0 1 -2.4 0 C11.4 48.6 3.2 39.4 3.2 27 V12.2 c0 -1.2 .7 -2.2 1.8 -2.6 z";
+  private static final String INNER = "M24 7.4 L39.4 13.2 V27 c0 9.9 -6.4 17.5 -15.4 21.4 C15 44.5 8.6 36.9 8.6 27 V13.2 z";
+  private static final String SHINE = "M24 2.5 L43 9.6 c1.1 .4 1.8 1.4 1.8 2.6 V22 C34 18.5 16 18.5 3.2 24.5 V12.2 c0 -1.2 .7 -2.2 1.8 -2.6 z";
+  private static final String CROWN = "M14.5 31.5 L12.6 19.8 l6.1 4.9 L24 16.4 l5.3 8.3 6.1 -4.9 -1.9 11.7 z";
+
+  /** lo scudo di js/ranks.js (viewBox 48 x 56), largo w */
+  private static void badge(Pen n, JSONObject rk, float x, float y, float w) {
+    int c1 = hex(rk == null ? "" : rk.optString("c1"), 0xFFD6A574), c2 = hex(rk == null ? "" : rk.optString("c2"), 0xFF7A4B26), div = rk == null ? 0 : rk.optInt("div", 0);
+    n.c.save();
+    n.c.translate(x, y);
+    n.c.scale(w / 48, w / 48);
+    Path sh = PathParser.createPathFromPathData(SHIELD);
+    Paint p = n.fill(0xFF000000);
+    p.setShader(new LinearGradient(3, 2, 38, 54, c1, c2, Shader.TileMode.CLAMP));
+    n.c.drawPath(sh, p);
+    p = n.fill(0xFF000000);
+    p.setShader(new LinearGradient(0, 2, 0, 24, 0x62FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+    n.c.drawPath(PathParser.createPathFromPathData(SHINE), p);
+    p = n.stroke(0xFF000000, 1.3f);
+    p.setShader(new LinearGradient(0, 7, 0, 48, 0xB3FFFFFF, 0x1FFFFFFF, Shader.TileMode.CLAMP));
+    n.c.drawPath(PathParser.createPathFromPathData(INNER), p);
+    n.c.drawPath(sh, n.stroke(alpha(c2, .55f), 1));
+    if (div > 0) {
+      n.type(div == 3 ? 14.5f : 16, 2, 0xFFFFFFFF, -.02f);
+      n.t.setShadowLayer(1.2f, 0, .6f, 0x55000000);
+      n.center(div == 3 ? "III" : div == 2 ? "II" : "I", 24, n.mid(28));
+      n.t.clearShadowLayer();
+    } else if (rk != null && !rk.optString("tier").equals("legno")) {
+      n.c.drawPath(PathParser.createPathFromPathData(CROWN), n.fill(0xFFFFFFFF));
+    } else {
+      n.c.drawCircle(24, 28, 8.2f, n.stroke(0xE6FFFFFF, 2));
+      n.c.drawCircle(24, 28, 4.4f, n.stroke(0xBFFFFFFF, 1.8f));
+      n.c.drawCircle(24, 28, 1.4f, n.fill(0xFFFFFFFF));
+    }
+    n.c.restore();
+  }
+
+  private static void progress(Pen n, Pal q, float x, float y, float w, float h, float v) {
+    n.rr(x, y, w, h, h / 2, n.fill(q.fill));
+    if (v <= 0) return;
+    float ww = Math.max(h, w * Math.min(1, v));
+    Paint p = n.fill(0xFF000000);
+    p.setShader(new LinearGradient(x, 0, x + ww, 0, q.a, q.a2, Shader.TileMode.CLAMP));
+    n.rr(x, y, ww, h, h / 2, p);
+  }
+
+  static Bitmap rank(Context ctx, Model m, Pal q, float w, float h) {
+    Pen n = new Pen(ctx, w, h);
+    card(n, q);
+    JSONObject rk = m.rank, body = rk == null ? null : rk.optJSONObject("body");
+    JSONArray top = rk == null ? null : rk.optJSONArray("top");
+    float pad = Math.min(18, Math.max(14, w * .1f));
+    String name = m.rankName(), next = rk == null ? "Apri l'app" : m.rankMiss() > 0 ? m.rankMiss() + " pt per " + rk.optString("next") : "Livello massimo";
+    float v = rk == null ? 0 : (float) rk.optDouble("p", 0);
+
+    // figure a destra, se c'e' posto
+    float right = w - pad;
+    if (w >= 220 && h >= 96) {
+      float fh = Math.min(h - 24, (w * .46f)), fw = fh / 2, gap = fw * .04f, x1 = w - pad + fw * .1f - fw, x0 = x1 - gap - fw, fy = (h - fh) / 2;
+      boolean two = w >= 270 || fw < 62;
+      if (two) figure(n, q, body, 0, x0, fy, fh);
+      figure(n, q, body, two ? 1 : 0, x1, fy, fh);
+      right = (two ? x0 : x1) - 8 + fw * .08f;
+    }
+    float max = right - pad;
+
+    if (h < 130) {                                                  // basso: scudo e testo affiancati
+      float bw = Math.min(38, h * .34f), bh = bw * 56 / 48, tx = pad + bw + 11, by = (h - 14 - bh) / 2 - 2;
+      if (w < 180) {                                                // quadrato piccolo: scudo sopra, nome e barra sotto
+        badge(n, rk, pad - 1, pad - 3, bw);
+        n.fit(name, 19, 12, q.fg, max);
+        n.text(name, pad - .5f, h - pad - 15, max);
+        progress(n, q, pad, h - pad - 6, max, 6, v);
+        return n.bmp;
+      }
+      badge(n, rk, pad, by, bw);
+      n.type(12, 0, q.fg2, 0);
+      n.text("Rank", tx, by + bh * .34f, max - (tx - pad));
+      n.fit(name, 19, 12, q.fg, max - (tx - pad));
+      n.text(name, tx, by + bh * .34f + 19, max - (tx - pad));
+      progress(n, q, pad, h - pad - 6, max, 6, v);
+      return n.bmp;
+    }
+
+    boolean rows = h >= 224 && top != null && top.length() > 0;
+    float bw = h < 150 ? 38 : 46, bh = bw * 56 / 48, by = h - pad - 6;
+    badge(n, rk, pad - 1, pad - 2, bw);
+    n.type(12.5f, 1, q.fg2, 0);
+    if (rows) {                                                     // alto: sotto ci sono i muscoli piu' forti
+      float tx = pad + bw + 12;
+      n.text("Rank atleta", tx, pad + bh * .38f, max - (tx - pad));
+      n.fit(name, 25, 15, q.fg, max - (tx - pad));
+      n.text(name, tx, pad + bh * .38f + 24, max - (tx - pad));
+      float y0 = pad + bh + 10, y1 = by - 26, gap = Math.min(44, (y1 - y0) / top.length());
+      y0 += (y1 - y0 - gap * top.length()) / 2;
+      for (int i = 0; i < top.length(); i++) {
+        JSONArray t = top.optJSONArray(i);
+        float cy = y0 + gap * (i + .5f);
+        Paint p = n.fill(0xFF000000);
+        p.setShader(new LinearGradient(0, cy - 5, 0, cy + 5, hex(t.optString(2), q.a), hex(t.optString(3), q.a2), Shader.TileMode.CLAMP));
+        n.c.drawCircle(pad + 5, cy, 5, p);
+        n.caption(t.optString(1), 13, q.fg2, 0, -99, 99);
+        float rw = n.t.measureText(t.optString(1));
+        n.text(t.optString(1), right - rw, n.mid(cy), rw + 1);
+        n.type(14, 1, q.fg, -.015f);
+        n.text(t.optString(0), pad + 18, n.mid(cy), max - 18 - rw - 8);
+      }
+    } else {
+      float cb = by - 13;
+      n.caption(next, 12.5f, q.fg2, pad, cb, max);
+      n.fit(name, Math.min(27, 17 + (h - 130) * .34f), 14, q.fg, max);
+      n.text(name, pad - .5f, cb - 19, max);
+      progress(n, q, pad, by, max, 6, v);
+      return n.bmp;
+    }
+    n.caption(next, 12.5f, q.fg2, pad, by - 12, max);
+    progress(n, q, pad, by, max, 6, v);
+    return n.bmp;
+  }
+
+  // ------------------------------------------------------------------ 5) Volume
+
+  private static final String PULSE = "<path d=\"M3.4 12.4h3.5l2.6-7 4.9 13.6 2.6-6.6h3.6\"/>";
+
+  static Bitmap volume(Context ctx, Model m, Pal q, float w, float h) {
+    Pen n = new Pen(ctx, w, h);
+    card(n, q);
+    float pad = Math.min(18, Math.max(14, w * .1f)), max = w - pad * 2;
+    boolean low = h < 130, side = w >= 220 && h < 200;
+    int tot = m.vol[7], hi = 1;
+    for (int v : m.vol) hi = Math.max(hi, v);
+    String num = String.format(Locale.ITALY, "%,d", tot);
+    float left = side ? Math.min(w * .44f, 170) - pad : max;
+
+    // testata
+    icon(n, PULSE, pad + 8, pad + 7, 16, q.fg2, 2f);
+    n.type(13, 1, q.fg2, -.005f);
+    n.text("Volume", pad + 22, n.mid(pad + 7), left - 22);
+
+    // numero grande + unita'
+    n.type(13, 1, q.fg2, 0);
+    float uw = n.t.measureText(m.unit) + 4, ns = n.fit(num, low ? 28 : side ? 34 : 32, 16, q.fg, left - uw);
+    float ny = side ? (low ? h * .62f : h * .56f) : pad + 22 + ns * .78f;
+    float nw = n.text(num, pad - 1, ny, left - uw);
+    n.type(13, 1, q.fg2, 0);
+    n.text(m.unit, pad + nw + 3, ny, uw);
+
+    // variazione sulla scorsa settimana allo stesso punto
+    String sub = tot == 0 ? "Da iniziare" : "questa settimana";
+    if (m.volPct != null && m.volPct != 0) {
+      boolean up = m.volPct > 0;
+      String s = (up ? "+" : "−") + Math.abs(m.volPct) + "%";
+      n.type(12.5f, 1, up ? q.text : q.fg2, -.01f);
+      float cw = n.t.measureText(s) + 16, cy = side ? h - pad - 22 : ny + 10;
+      if (side || h >= 150) {
+        n.rr(pad, cy, cw, 22, 11, n.fill(up ? alpha(q.a, q.dark ? .24f : .12f) : q.fill));
+        n.type(12.5f, 1, up ? q.text : q.fg2, -.01f);
+        n.text(s, pad + 8, n.mid(cy + 11), cw);
+        n.type(12.5f, 0, q.fg2, -.01f);
+        if (left - cw - 7 > 50) n.text("vs scorsa", pad + cw + 7, n.mid(cy + 11), left - cw - 7);
+      }
+    } else if (side || h >= 150) {
+      n.caption(sub, 12.5f, q.fg2, pad, side ? h - pad - 6 : ny + 22, left);
+    }
+
+    // colonne delle ultime 8 settimane: l'ultima (questa) col gradiente dell'accento
+    float x0 = side ? pad + left + 14 : pad, cw = w - pad - x0, y1 = h - pad, y0 = side ? pad + 2 : ny + (h >= 150 ? 42 : 12);
+    if (y1 - y0 < 14) return n.bmp;
+    float g = side ? 7 : 5, bw = (cw - g * 7) / 8, r = Math.min(bw / 2, 7);
+    for (int i = 0; i < 8; i++) {
+      float bh = Math.max(Math.min(bw, 7), (y1 - y0) * m.vol[i] / hi), bx = x0 + i * (bw + g);
+      Paint p = n.fill(m.vol[i] == 0 ? q.fill : alpha(q.a, q.dark ? .34f : .22f));
+      if (i == 7 && m.vol[i] > 0) {
+        p = n.fill(0xFF000000);
+        p.setShader(new LinearGradient(0, y1 - bh, 0, y1, q.a2, q.a, Shader.TileMode.CLAMP));
+      }
+      n.rr(bx, y1 - bh, bw, bh, r, p);
+    }
+    return n.bmp;
   }
 }

@@ -13,7 +13,9 @@ import android.os.Bundle;
 import android.util.Log;
 import android.widget.RemoteViews;
 import it.gymflow.app.widgets.NextWorkoutWidget;
+import it.gymflow.app.widgets.RankWidget;
 import it.gymflow.app.widgets.StreakWidget;
+import it.gymflow.app.widgets.VolumeWidget;
 import it.gymflow.app.widgets.WeekWidget;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -27,7 +29,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Widget della Home (Prossimo allenamento, Costanza, Settimana).
+ * Widget della Home (Prossimo allenamento, Costanza, Settimana, Rank, Volume).
  * L'app web manda un piccolo JSON (js/widgets.js) che qui viene salvato; TUTTI i calcoli dipendenti dalla data
  * (oggi, prossimo, settimana corrente, costanza) si fanno qui a ogni ridisegno, cosi' i widget restano corretti
  * dopo mezzanotte anche senza aprire l'app.
@@ -48,7 +50,8 @@ public final class WidgetsHelper {
   /** Nome della extra con cui i widget aprono l'app su una rotta (es. "home", "workout"). */
   public static final String EXTRA_ROUTE = "gf_route";
 
-  public static final int KIND_NEXT = 0, KIND_STREAK = 1, KIND_WEEK = 2;
+  public static final int KIND_NEXT = 0, KIND_STREAK = 1, KIND_WEEK = 2, KIND_RANK = 3, KIND_VOLUME = 4;
+  private static final Class<?>[] PROVIDERS = {NextWorkoutWidget.class, StreakWidget.class, WeekWidget.class, RankWidget.class, VolumeWidget.class};
 
   // ------------------------------------------------------------------ API pubblica
 
@@ -60,16 +63,14 @@ public final class WidgetsHelper {
 
   /** Ridisegna tutti i widget con i dati salvati. */
   public static void refresh(Context ctx) {
-    updateKind(ctx, KIND_NEXT);
-    updateKind(ctx, KIND_STREAK);
-    updateKind(ctx, KIND_WEEK);
+    for (int kind = 0; kind < PROVIDERS.length; kind++) updateKind(ctx, kind);
   }
 
   /** Ridisegna tutti i widget di un tipo. */
   public static void updateKind(Context ctx, int kind) {
     Context app = ctx.getApplicationContext();
     AppWidgetManager mgr = AppWidgetManager.getInstance(app);
-    int[] ids = mgr.getAppWidgetIds(new ComponentName(app, providerClass(kind)));
+    int[] ids = mgr.getAppWidgetIds(new ComponentName(app, PROVIDERS[kind]));
     if (ids != null && ids.length > 0) update(app, mgr, ids, kind);
   }
 
@@ -95,10 +96,6 @@ public final class WidgetsHelper {
 
   // ------------------------------------------------------------------ interno
 
-  private static Class<?> providerClass(int kind) {
-    return kind == KIND_NEXT ? NextWorkoutWidget.class : kind == KIND_STREAK ? StreakWidget.class : WeekWidget.class;
-  }
-
   private static String load(Context ctx) {
     return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_JSON, "");
   }
@@ -120,7 +117,7 @@ public final class WidgetsHelper {
       w = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
       h = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
     }
-    if (w < 40 || h < 40) { w = kind == KIND_STREAK ? 160 : 340; h = 160; }
+    if (w < 40 || h < 40) { w = kind == KIND_STREAK || kind == KIND_VOLUME ? 160 : 340; h = 160; }
     return new float[] {Math.min(w, 900), Math.min(h, 900)};
   }
 
@@ -133,18 +130,26 @@ public final class WidgetsHelper {
     rv.setImageViewBitmap(R.id.w_light, light == null ? dark : light);
     rv.setImageViewBitmap(R.id.w_dark, dark);
     rv.setContentDescription(android.R.id.background, describe(m, kind));
-    rv.setOnClickPendingIntent(android.R.id.background, open(ctx, 100 * (kind + 1), kind == KIND_NEXT ? m.route : kind == KIND_STREAK ? "progress" : "plan"));
+    rv.setOnClickPendingIntent(android.R.id.background, open(ctx, 100 * (kind + 1), kind == KIND_NEXT ? m.route : kind == KIND_WEEK ? "plan" : kind == KIND_RANK ? "ranks" : "progress"));
     return rv;
   }
 
   static Bitmap draw(Context ctx, Model m, int kind, WidgetArt.Pal p, float w, float h) {
-    return kind == KIND_NEXT ? WidgetArt.next(ctx, m, p, w, h) : kind == KIND_STREAK ? WidgetArt.streak(ctx, m, p, w, h) : WidgetArt.week(ctx, m, p, w, h);
+    switch (kind) {
+      case KIND_NEXT: return WidgetArt.next(ctx, m, p, w, h);
+      case KIND_STREAK: return WidgetArt.streak(ctx, m, p, w, h);
+      case KIND_RANK: return WidgetArt.rank(ctx, m, p, w, h);
+      case KIND_VOLUME: return WidgetArt.volume(ctx, m, p, w, h);
+      default: return WidgetArt.week(ctx, m, p, w, h);
+    }
   }
 
   /** testo per i lettori di schermo (il contenuto e' un'immagine) */
   private static String describe(Model m, int kind) {
     if (kind == KIND_NEXT) return m.label + ", " + m.title + (m.sub.isEmpty() ? "" : ", " + m.sub) + ". " + m.cta;
     if (kind == KIND_STREAK) return "Costanza: " + m.streak + (m.streak == 1 ? " settimana di fila" : " settimane di fila");
+    if (kind == KIND_RANK) return "Rank atleta: " + m.rankName() + (m.rankMiss() > 0 ? ", mancano " + m.rankMiss() + " punti a " + m.rank.optString("next") : "");
+    if (kind == KIND_VOLUME) return "Volume della settimana: " + m.vol[7] + " " + m.unit + (m.volPct == null ? "" : ", " + m.volPct + "% rispetto alla scorsa");
     StringBuilder sb = new StringBuilder("Questa settimana: " + m.weekDone + (m.weekGoal > 0 ? " di " + m.weekGoal : " fatti"));
     for (int i = 0; i < 7; i++) {
       if (m.days[i].state != Day.REST) sb.append(". ").append(DAY_FULL[(i + 1) % 7]).append(m.days[i].today ? " (oggi)" : "").append(": ").append(m.days[i].desc());
@@ -185,6 +190,14 @@ public final class WidgetsHelper {
     int count, mins;
     boolean active, doneToday;
     JSONObject look;             // colori e tema dell'app (Theme.palette)
+    // widget "Rank": come arriva dall'app (js/widgets.js rank()), null se non c'e' ancora
+    JSONObject rank;
+    String rankName() { return rank == null ? "Nessun rank" : rank.optString("name", "Legno"); }
+    int rankMiss() { return rank == null ? 0 : rank.optInt("miss", 0); }
+    // widget "Volume": carico delle ultime 8 settimane (7 = questa) e variazione sulla scorsa allo stesso giorno
+    final int[] vol = new int[8];
+    Integer volPct;
+    String unit = "kg";
     // widget "Costanza": settimane di fila e allenamenti fatti in quelle settimane (mostrati)
     int streak, runN;
     // widget "Settimana"
@@ -200,7 +213,7 @@ public final class WidgetsHelper {
       } catch (JSONException e) {
         Log.w(TAG, "json non valido: " + e);
       }
-      if (root != null) m.look = root.optJSONObject("look");
+      if (root != null) { m.look = root.optJSONObject("look"); m.rank = root.optJSONObject("rank"); }
       if (root == null) {
         Calendar c0 = (Calendar) nowIn.clone();
         int t0 = (c0.get(Calendar.DAY_OF_WEEK) + 5) % 7;
@@ -265,6 +278,23 @@ public final class WidgetsHelper {
         m.streak++;
         for (int i = 0; i < 7; i++) { Calendar c = (Calendar) w.clone(); c.add(Calendar.DAY_OF_MONTH, i); Integer n = perDay.get(key(c)); if (n != null) m.runN += n; }
         w.add(Calendar.DAY_OF_MONTH, -7);
+      }
+
+      // volume: somma per settimana; il confronto con la scorsa si ferma allo stesso giorno (oggi compreso solo se ti sei gia' allenato)
+      JSONObject vo = root.optJSONObject("vol"), vd = vo == null ? null : vo.optJSONObject("days");
+      if (vd != null) {
+        m.unit = vo.optString("unit", "kg");
+        int prev = 0, upTo = (todayDow + 6) % 7 - (perDay.containsKey(todayKey) ? 0 : 1);
+        for (int wk = 0; wk < 8; wk++) {
+          for (int i = 0; i < 7; i++) {
+            Calendar c = (Calendar) mon.clone();
+            c.add(Calendar.DAY_OF_MONTH, (wk - 7) * 7 + i);
+            int v = vd.optInt(key(c), 0);
+            m.vol[wk] += v;
+            if (wk == 6 && i <= upTo) prev += v;
+          }
+        }
+        if (prev > 0 && m.vol[7] > 0) m.volPct = Math.round((m.vol[7] - prev) * 100f / prev);
       }
 
       // allenamento in corso

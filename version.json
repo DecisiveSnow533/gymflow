@@ -1,8 +1,8 @@
 {
-  "version": "5.4.0",
+  "version": "5.5.0",
   "notes": [
-    "Widget rifatti nello stile dell'app, con il tuo colore e il tuo tema",
-    "Prossimo allenamento: se lo ingrandisci vedi anche gli esercizi",
-    "Costanza mostra le settimane di fila, Settimana anche le date"
+    "Barra in basso sistemata: la bolla segue il dito",
+    "Due widget nuovi: Rank e Volume",
+    "Avviso di aggiornamento più piccolo e pulito"
   ]
 }
